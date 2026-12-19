@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="240" viewBox="0 0 560 240">
+  <title>Illustrated postcard of the Point Reyes coast</title>
+  <rect width="560" height="240" fill="#ebe1f2"/><circle cx="388" cy="57" r="29" fill="#f2d49d"/>
+  <path d="M0 154q99-45 203-21t218 0 139 0v107H0" fill="#a8c9cd"/>
+  <path d="M0 94q77-49 140-9t110 40l-98 45-152 8z" fill="#afa9c2"/><path d="m0 109 85-24 85 48-84 16L0 188z" fill="#93a198"/>
+  <path d="M0 238q75-84 169-79t131-15q-41 57-116 57T77 240z" fill="#e3c3a7"/>
+  <path d="M560 112q-74-7-125 50t-118 78h243z" fill="#99af9f"/><path d="M519 240q-69-27-33-50t43-45q-47 13-75 41t8 54z" fill="#e4d3b6"/>
+  <g stroke="#e0e8e3" stroke-width="3" stroke-linecap="round" fill="none"><path d="M198 178q29-10 57-8m19-15 44-4m-36 54 59-10"/></g>
+  <g stroke="#8e8098" fill="none" stroke-width="2"><path d="m305 52 8-4 7 4m15-19 6-3 6 3"/></g>
+</svg>

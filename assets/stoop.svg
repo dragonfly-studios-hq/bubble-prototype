@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="240" viewBox="0 0 560 240">
+  <title>Sunset on Juniper Row, an illustrated neighborhood postcard</title>
+  <defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#e1d1ef"/><stop offset="1" stop-color="#fae2cf"/></linearGradient>
+    <g id="window"><rect width="17" height="24" rx="6" fill="#ffebbc" stroke="#765873" stroke-width="2"/><path d="M8.5 0v24M0 11h17" fill="none" stroke="#ac8487" stroke-width="1.4"/></g>
+  </defs>
+  <rect width="560" height="240" fill="url(#sky)"/><circle cx="430" cy="58" r="30" fill="#ffdd9b"/>
+  <path d="M0 178q85-70 171-32t175-3 214-3v100H0" fill="#d2c2d6"/>
+  <path d="M0 208q150-24 292-6t268-6v44H0" fill="#b9aac7"/>
+  <g stroke="#72566f" stroke-linejoin="round" stroke-width="2">
+    <path d="M84 190V86h85v104" fill="#ddaeb5"/><path d="M79 85h94v7H79z" fill="#ab8096"/>
+    <path d="M177 184V62h96v122" fill="#bea2d2"/><path d="m171 67 54-30 54 30-3 5H175z" fill="#997aa9"/>
+    <path d="M280 187V94h75v93" fill="#e7c2a8"/><path d="m274 94 44-25 43 25v6h-87z" fill="#bb94a4"/>
+    <path d="M354 190v-80h53v80" fill="#c6b7cd"/><path d="M350 107h61v7h-61z" fill="#a08ba6"/>
+  </g>
+  <g href="#window" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#window" x="96" y="103"/><use xlink:href="#window" x="135" y="103"/><use xlink:href="#window" x="97" y="144"/>
+    <use xlink:href="#window" x="189" y="84"/><use xlink:href="#window" x="238" y="84"/><use xlink:href="#window" x="189" y="125"/>
+    <use xlink:href="#window" x="289" y="110"/><use xlink:href="#window" x="328" y="110"/><use xlink:href="#window" x="374" y="127"/>
+  </g>
+  <g fill="#775b79"><path d="M127 188v-38a11 11 0 0 1 22 0v38zM226 183v-46a13 13 0 0 1 26 0v46zM308 188v-32a10 10 0 0 1 20 0v32z"/></g>
+  <path d="M0 190q160-9 319-1t241-5v17q-190 15-560 0z" fill="#f3d9bd"/>
+  <g stroke="#89788b" stroke-width="3" fill="none"><path d="M117 189h43m-47 4h51m52-8h43m-47 4h51m38-1h36"/></g>
+  <g stroke="#72677b" stroke-width="4" fill="none"><path d="M57 193v-55m0 25-16-15m16 8 11-14m381 49v-70m0 31-16-17m16 9 13-16"/></g>
+  <g fill="#94ac9c"><circle cx="58" cy="130" r="26"/><circle cx="39" cy="138" r="16"/><circle cx="74" cy="141" r="17"/><circle cx="449" cy="109" r="31"/><circle cx="427" cy="123" r="20"/><circle cx="467" cy="125" r="21"/></g>
+  <g fill="none" stroke="#a496ad" stroke-linecap="round" stroke-width="2"><path d="M12 40q95 35 191-11M470 39l7-3 6 3m9-14 6-3 5 3"/></g>
+</svg>

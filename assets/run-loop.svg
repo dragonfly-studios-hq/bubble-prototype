@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240" role="img" aria-label="Illustrated waterfront running route">
+  <rect width="600" height="240" fill="#e1ecdd"/><path d="M0 0h600v79q-96-31-173 7t-172 37Q120 139 0 196Z" fill="#b5d7db"/><path d="M0 196q128-63 249-69t181-38q71-32 170-9" fill="none" stroke="#faf6e9" stroke-width="15"/>
+  <path d="M93 171q91-41 158-42 96-3 168-37l51-14" stroke="#654091" stroke-width="5" stroke-dasharray="9 6" fill="none"/><g stroke="#654091" fill="#fff" stroke-width="4"><circle cx="93" cy="171" r="7"/><circle cx="470" cy="78" r="7"/></g>
+  <g fill="#344c4e" font-family="sans-serif"><text x="24" y="34" font-size="12" letter-spacing="2">RUN CLUB / SATURDAY NOTES</text><text x="22" y="69" font-size="30" font-family="Georgia,serif">The fog loop</text><text x="80" y="203" font-size="16">East Beach</text><text x="431" y="111" font-size="16">Warming Hut</text><text x="398" y="215" font-style="italic" font-size="15">5K · out and back</text></g>
+</svg>

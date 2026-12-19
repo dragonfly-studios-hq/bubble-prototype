@@ -3,47 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#6744bf">
-  <title>Bubble — Member experience</title>
-  <link rel="stylesheet" href="studio.css">
-  <script defer src="frames.js"></script>
-  <script defer src="studio.js"></script>
+  <meta name="theme-color" content="#6642ae">
+  <meta name="description" content="Step into six circles of friends and neighbors. Explore their conversations, share an activity, or join their next plan in the Bubble interactive demo.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <title>Bubble · Your people, lately</title>
+  <link rel="stylesheet" href="bubble.css">
+  <script defer src="demo.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="store.js"></script>
+  <script defer src="bubble.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="#6744bf" d="M2 14A12 12 0 1 1 10 25L3 28l1-8a12 12 0 0 1-2-6Z"/><circle cx="23" cy="24" r="6" fill="#bda6eb" stroke="#fff" stroke-width="2"/></svg>bubble<span class="brand-dot">.</span></div>
-    <span class="division">Design studio</span>
-    <span class="prototype-tag"><i></i> Interactive prototype</span>
-  </header>
-  <main class="workbench">
-    <aside class="index" aria-label="Screen index">
-      <p class="eyebrow">Experience study &nbsp; / &nbsp; 01</p>
-      <h1>Inside a bubble.</h1>
-      <p class="intro">A private place for the people you see around the block or across the dinner table.</p>
-      <p class="eyebrow screen-label">Member screens</p>
-      <nav id="screen-list" aria-label="Choose a design frame"></nav>
-      <div class="index-footer"><span class="swatch"></span> Plum collection <span>·</span> v0.1</div>
-    </aside>
-    <section class="canvas" aria-label="Interactive member screen">
-      <div class="frame-bar">
-        <label for="frame-picker">Frame</label>
-        <select id="frame-picker" aria-label="Choose a design frame"></select>
-        <span>390 × 808</span>
-      </div>
-      <div id="device">
-        <div id="drawing"></div>
-        <div id="controls" role="group" aria-label="Screen actions"></div>
-      </div>
-      <noscript>Enable JavaScript for the walkthrough, or open the individual SVGs in the frames folder.</noscript>
-    </section>
-    <aside class="notes" aria-label="Design notes">
-      <p class="eyebrow" id="frame-number"></p>
-      <h2 id="frame-title"></h2>
-      <p id="frame-note"></p>
-      <div class="try"><p class="eyebrow">Try it</p><p id="frame-hint"></p></div>
-      <a id="svg-link" download>↓ &nbsp; Default frame as editable SVG</a>
-    </aside>
-  </main>
-  <div id="message" role="status" aria-live="polite"></div>
+  <div class="shell">
+    <aside id="sidebar" aria-label="Your bubbles"></aside>
+    <main>
+      <div class="trail"><a class="home-link" href="#/home">Home</a><button id="mobile-switch" data-do="switch" aria-label="Choose a bubble">My bubbles ▾</button><span aria-hidden="true">/</span><strong id="crumb"></strong><a id="mobile-profile" href="#/people/Utkarsh" data-do="profile:Utkarsh" aria-label="Open my profile"></a></div>
+      <p id="storage-warning" role="alert" hidden></p>
+      <div id="workspace" aria-busy="true"><p class="empty">Opening Bubble…</p></div>
+    </main>
+  </div>
+  <dialog id="panel" aria-labelledby="panel-title"><div id="sheet"></div></dialog>
+  <div class="toast" id="status" role="status" aria-live="polite"></div>
+  <noscript>Enable JavaScript to explore the Bubble demo.</noscript>
 </body>
 </html>
