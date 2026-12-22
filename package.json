@@ -1,0 +1,13 @@
+{
+  "name": "bubble-prototype",
+  "private": true,
+  "scripts": {
+    "test:accounts": "node tools/accounts-db.cjs && node tools/accounts-browser.cjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

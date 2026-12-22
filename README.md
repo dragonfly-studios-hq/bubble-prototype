@@ -1,10 +1,31 @@
 # Bubble
 
-A working, mobile-friendly social website demo. Walk through a fictional week in San Francisco as **Utkarsh Roy**, across six private circles. Browse feeds, join threads, post an activity, RSVP, vote, look at profiles, or start a new bubble. There is no signup, backend, API key, or external runtime dependency.
+Bubble has two separate experiences. The **account beta** supports real email registration, display names, private bubbles, and invitations through Supabase. The **mock walkthrough** lets visitors explore feeds, plans, and DMs as Utkarsh Roy without a backend. The account portal never reads the demo fixtures or its IndexedDB snapshot.
 
 ![Bubble home, showing Utkarsh’s six circles](preview.png)
 
-## Host it and share the link
+## Enable real registration and invitations
+
+1. **Database:** Create a Supabase project. In its SQL Editor, run [`supabase/migrations/202612200001_accounts.sql`](supabase/migrations/202612200001_accounts.sql) once, as the project database owner. Keep `bubble_private` out of the Data API’s exposed schemas. The `public` schema must be exposed for the account RPCs. The browser has no direct access to membership or invitation tables.
+2. **Email sign-in:** In Supabase Authentication, enable the Email provider, allow new users to sign up, and turn **Confirm email** on. Leave anonymous sign-ins off. Keep the **Confirm signup** and **Magic link** templates pointing to `{{ .ConfirmationURL }}`. Configure **custom SMTP** for delivery to real users; the default service is restricted and rate-limited.
+3. **Callback:** In Authentication → URL Configuration, set **Site URL** to your live HTTPS origin. Add the exact account callback to **Redirect URLs**, for example `https://YOUR-SITE.netlify.app/account.html`. Include a deployment subdirectory if applicable. For local testing, also add `http://localhost:8000/account.html`. Open the emailed link in the **same browser** that requested it.
+4. **Build:** Get the project URL and **publishable** (`sb_publishable_…`) key from Supabase. If Netlify builds from Git, set `BUBBLE_SUPABASE_URL` and `BUBBLE_SUPABASE_PUBLISHABLE_KEY` in its build environment and redeploy; [`netlify.toml`](netlify.toml) sets the build and publish directory. For a manual build or Netlify Drop, run:
+
+   ```sh
+   cd ~/Hustle/bubble-prototype
+   npm ci
+   export BUBBLE_SUPABASE_URL='https://YOUR-PROJECT-REF.supabase.co'
+   export BUBBLE_SUPABASE_PUBLISHABLE_KEY='YOUR_SB_PUBLISHABLE_KEY'
+   python3 tools/package-site.py
+   ```
+
+   Use Node 22+ for the build. Upload `dist/site/` to your host. The settings are intentionally public; **never use a service-role key, secret key, database password, or SMTP credentials here**. SMTP credentials belong only in Supabase. Without the two build settings the package remains demo-only.
+
+**First two users:** Register with your email, follow the link, and set your display name. You start with no bubbles. Create one, enter your neighbor’s email, and choose **Create invitation link**. Copy the link into a message, or select **Open email draft** and send it yourself. Invitations are not automatically emailed. Your neighbor signs in with the specified email and explicitly accepts; use **Refresh** to see their name in the member list. An already signed-in recipient can also find the pending invite without the link. Links expire after seven days, are single-use, and can be revoked; reissuing one replaces the old link. Forwarding a link to a different email does not grant membership.
+
+Configured deployments open the account portal at `/` and `/account.html`. The **Explore the fictional demo** link opens the walkthrough; older `#/…` demo links still work. Real accounts do not yet have live posts, plans, or DMs.
+
+## Host only the mock demo
 
 1. From this directory run `python3 tools/package-site.py`. It produces **`dist/site/`** and **`dist/bubble-demo.zip`**. The ZIP has `index.html` at its root.
 2. Drag **`dist/site/`** onto [Netlify Drop](https://app.netlify.com/drop), or upload its contents to your static host. Only publish that folder, not the repository. No server functions, build step on the host, redirects, or environment variables are needed.
@@ -19,6 +40,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site
 
 Open <http://localhost:8000/>. Stop the preview with Ctrl+C. The localhost address is only for your own machine.
 
+**Preview as an app:** With the local server running, open <http://localhost:8000/app-preview.html> for a phone-sized, interactive view. To install on a phone, host the packaged site over HTTPS and open **`/demo.html`** directly (or choose **Open the demo full screen** from the preview). On iPhone, use Safari → Share → Add to Home Screen, leave **Open as Web App** enabled if shown, then tap **Add**. On Android, use Chrome → menu → **Install app** or **Add to Home screen**. Launch **Bubble** from the home screen. This is a standalone web app, not an App Store build; no developer registration is needed. It needs a connection to load, and its mock data stays local to the browser or installed app.
+
 ## A five-minute walkthrough
 
 | Stop | What to try |
@@ -30,18 +53,30 @@ Open <http://localhost:8000/>. Stop the preview with Ctrl+C. The localhost addre
 | GTA online · gaming friends | Read about the kart race that ended on the podium a little early. Open **Friday in the lobby** and vote on the crew’s next race. |
 | Cooking club · recipe exchange | Use **Inside the recipe thread** on Home. Read Nina’s scallion pancake recipe and her fix for dough that springs back. Reply, then post a **Made** activity of your own. |
 
-Feeds are chronological. Alongside text and captioned photos/videos, the activity composer offers **Ate, Watched, Bought, Went, Made, Read, Played, Listened, Tried, Working on, Spotted, and Celebrated**. “Just sharing” is the default. Open **Recommendations** next to **Plans** to see that bubble’s activity posts with an explicit verdict, newest first. Select an entry to open its original conversation.
+Each bubble’s chronological feed has two actions: **Create post** and **Create plan**. The post composer starts with no activity selected. Write a body or use **+ Photos or videos** for a plain post. Tap an activity chip to select it, or tap it again to clear it. You can add multiple attachments to either kind of post and remove them before sharing.
+
+**Try an activity post:** Choose **Create post → I read** and type `Ki` in **Post title**, or choose **I ate** and type `Ma`. Choose a match with a click or the arrow keys and Enter, or use your own title. The dropdown uses the selected activity, an offline catalog, and this bubble’s history; it does not search Google live or use your device location.
+
+Pick **Marufuku Ramen** and write `The tonkotsu ramen was amazing, but the karaage chicken was a miss.` The verdict dropdown suggests **Mixed · Marufuku Ramen**, with individual dish verdicts as alternatives. Keep or change the suggestion, then check **Add recommendation to this post** to publish it. Leaving the box unchecked keeps the post out of recommendation history. **Edit recommendation** in your post’s thread updates that history after posting.
+
+**Create plan** opens the separate planning form: choose dates or a date poll, a repeat schedule, meeting time, an in-person or online location, and optional voting choices. Once created, members can RSVP, vote, or link pictures to the gathering.
 
 **Utkarsh’s profile** includes an editable portrait, bio and interests, mock account details, and bubbles ranked by interaction. Other profiles disclose the names of shared bubbles only. Real-life relationship labels are self-described, not inferred. Utkarsh administers Landers St and can add/remove demo members, transfer admin when leaving, or end the bubble with confirmation.
 
+**Mobile navigation:** The floating glass bar has four destinations: **Home** for recent conversations and plans, **Bubbles** for your circles, **DMs** for private chats, and **Profile** for your account, profile editing, and bubbles ranked by activity. Each tab opens a full page; a member profile, post thread, plan or editor still opens as a sheet.
+
+**Direct messages:** Select **Messages** on desktop or **DMs** on mobile, then choose a chat. The desktop sidebar stays visible; on mobile, tap **DMs** or **All messages** to return to the inbox. **New message** and **Message** on a member’s profile let you start a conversation. People who share several bubbles have just one conversation; existing chats remain available after leaving a bubble. Messages are stored in this browser, not posted to a feed or delivered to another visitor. Resetting the demo restores the sample inbox.
+
 ## What this demo shares, and what it doesn’t
 
-Everyone who opens the hosted site starts as Utkarsh with the same seeded week (**June 10, 2026**, plans in Pacific time). Edits, replies, votes, memberships, and uploaded media persist in that browser using IndexedDB. They are **not** sent to other visitors. Local-only posts and plans will not resolve for someone else. Use **Home → Reset my demo** to restore the seed data for another presentation.
+Everyone who opens the **mock walkthrough** starts as Utkarsh with the same seeded week (**June 10, 2026**, plans in Pacific time). Demo edits, replies, votes, memberships, and uploaded media persist in that browser using IndexedDB. They are **not** sent to other visitors. Local-only posts and plans will not resolve for someone else. Use **Home → Reset my demo** to restore the seed data for another presentation. This does not reset or sign out a real account.
 
 “Private” describes the product experience, not access control on the hosted mock data. All bundled fixtures are public to anyone with the site URL. Use only demo content; this is not a service for storing real private conversations. External map and linked-picture URLs open only when selected.
 
 ## Design and development
 
 Edit `demo.js` for fixtures and templates, `bubble.js` for interactions and navigation, and `bubble.css` for styling. `store.js` handles browser persistence. Art and media are bundled under `assets/`.
+
+The real portal is in `account.html` and `account.js`. `npm ci && npm run test:accounts` runs the PostgreSQL migration and membership checks in PGlite and walks a configured package through a local browser/provider contract. These checks do **not** send email or certify a hosted Supabase configuration. Before inviting others, repeat the two-user walkthrough above with two mailboxes in separate browser profiles on the deployed HTTPS site.
 
 `node tools/smoke.cjs` exercises the walkthrough over local HTTP at a non-root path. After packaging, use `BUBBLE_SITE_DIR="$PWD/dist/site" node tools/smoke.cjs` to exercise the exact deployable folder. `node tools/export.cjs` regenerates the preview and editable SVG artboards in `frames/` for import into Figma. These development tools use Node.js and an isolated Google Chrome profile; set `CHROME_BIN` if Chrome isn’t installed in the usual macOS location.
