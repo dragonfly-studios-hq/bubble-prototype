@@ -5,6 +5,7 @@
     "apps/*"
   ],
   "scripts": {
+    "test:db": "supabase test db && node tools/concurrency.cjs",
     "test:accounts": "node tools/accounts-db.cjs && node tools/accounts-browser.cjs",
     "mobile": "npm run --workspace @bubble/mobile",
     "ios": "npm run --workspace @bubble/mobile ios"
@@ -13,7 +14,8 @@
     "@supabase/supabase-js": "2.120.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3"
+    "@electric-sql/pglite": "0.6.3",
+    "pg": "^8.23.1"
   },
   "overrides": {
     "react": "19.3.0",
