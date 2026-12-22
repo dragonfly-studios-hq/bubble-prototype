@@ -1,0 +1,58 @@
+export type BubbleErrorCode =
+  | 'unauthenticated'
+  | 'email_not_verified'
+  | 'profile_required'
+  | 'invalid_input'
+  | 'forbidden'
+  | 'not_found'
+  | 'invitation_unavailable'
+  | 'request_conflict'
+  | 'admin_limit'
+  | 'last_admin'
+  | 'too_many_pending'
+  | 'already_member'
+  | 'not_member'
+  | 'network'
+  | 'invalid_response'
+  | 'unknown';
+
+export class BubbleError extends Error {
+  readonly code: BubbleErrorCode;
+
+  constructor(code: BubbleErrorCode, message: string) {
+    super(message);
+    this.name = 'BubbleError';
+    this.code = code;
+  }
+}
+
+// The server's messages are part of the database contract (pgTAP asserts them), so they are matched here.
+const byMessage: [RegExp, BubbleErrorCode][] = [
+  [/verified email/i, 'email_not_verified'],
+  [/display name first/i, 'profile_required'],
+  [/different input/i, 'request_conflict'],
+  [/No active invitation|No invitation available/i, 'invitation_unavailable'],
+  [/at most three admins/i, 'admin_limit'],
+  [/at least one admin|take over as admin/i, 'last_admin'],
+  [/too many pending/i, 'too_many_pending'],
+  [/already a member/i, 'already_member'],
+  [/not an active member/i, 'not_member'],
+  [/Only a bubble admin|Use leave/i, 'forbidden'],
+  [/not found|not available|No referral available/i, 'not_found'],
+  [/^(Use a |Enter a |Choose |Provide |A request id)/, 'invalid_input'],
+];
+
+/** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */
+export function toBubbleError(error: unknown): BubbleError {
+  if (error instanceof BubbleError) return error;
+  const { message = '', code } = (error ?? {}) as { message?: string; code?: string };
+  if (code === '42501') return new BubbleError('forbidden', 'You do not have access to that.');
+  if (code === 'PGRST301' || code === 'PGRST302' || /JWT/.test(message)) {
+    return new BubbleError('unauthenticated', 'Your session has ended. Sign in again.');
+  }
+  for (const [pattern, mapped] of byMessage) if (pattern.test(message)) return new BubbleError(mapped, message);
+  if (/fetch|network|timed? ?out/i.test(message)) {
+    return new BubbleError('network', 'Could not reach Bubble. Check your connection and try again.');
+  }
+  return new BubbleError('unknown', message || 'Something went wrong. Try again.');
+}
