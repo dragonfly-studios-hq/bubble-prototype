@@ -2,11 +2,13 @@
   "name": "bubble-prototype",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "test:db": "supabase test db && node tools/concurrency.cjs",
     "test:accounts": "node tools/accounts-browser.cjs",
+    "shared": "npm run --workspace @bubble/shared",
     "mobile": "npm run --workspace @bubble/mobile",
     "ios": "npm run --workspace @bubble/mobile ios"
   },

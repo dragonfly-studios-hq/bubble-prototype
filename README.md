@@ -84,3 +84,5 @@ The real portal is in `account.html` and `account.js`. `npm ci && npm run test:a
 ## iOS app (in progress)
 
 The native app lives in `apps/mobile` (Expo, React Native, TypeScript) and is part of an npm workspace, so run `npm ci` at the repository root. From the root: `npm run ios` opens the iOS Simulator (needs Xcode), and `npm run mobile -- test`, `lint` or `typecheck` run its checks. It is independent of the static web demo and account portal above.
+
+`packages/shared` (`@bubble/shared`) holds what the apps share: generated database types, Zod schemas, error codes, request-ID helpers and a typed wrapper around the RPCs. Its tests run the real migration in PGlite (`npm run shared -- test`). After changing the schema, regenerate the types with `supabase start` and `npm run shared -- gen:types`.
