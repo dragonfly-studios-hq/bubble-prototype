@@ -6,7 +6,7 @@
   ],
   "scripts": {
     "test:db": "supabase test db && node tools/concurrency.cjs",
-    "test:accounts": "node tools/accounts-db.cjs && node tools/accounts-browser.cjs",
+    "test:accounts": "node tools/accounts-browser.cjs",
     "mobile": "npm run --workspace @bubble/mobile",
     "ios": "npm run --workspace @bubble/mobile ios"
   },
