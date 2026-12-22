@@ -2,14 +2,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createServer}=require('node:http'),{execFileSync}=require('node:child_process');
 const {inBrowser,root}=require('./browser.cjs');
-const {PGlite}=require('@electric-sql/pglite'),{setupDb}=require('./accounts-db.cjs');
+const {PGlite}=require('@electric-sql/pglite'),{setupDb}=require('./pglite-db.cjs');
 
 async function run(){
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bubble-account-build-'));
   const email='alice@example.test',neighbor='neighbor@example.test',db=new PGlite();
   const users={[email]:'00000000-0000-4000-8000-000000000001',[neighbor]:'00000000-0000-4000-8000-000000000002'};
   const sessionId=address=>'fixture-'+users[address];
-  const calls={bubble_account:[],bubble_save_name:['p_name'],bubble_create:['p_name'],bubble_invite:['p_bubble','p_email'],bubble_accept:['p_invite']};
+  const calls={get_account:['p_invite_token'],save_profile:['p_name'],create_bubble:['p_name','p_description','p_request'],create_invite:['p_bubble','p_email'],accept_invite:['p_token','p_invitation'],revoke_invite:['p_invitation']};
   let redirect,signup,exchanged=false;
   const server=createServer(async(req,res)=>{
     res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*');
