@@ -12,3 +12,4 @@ expo-env.d.ts
 /apps/mobile/android/
 *.tsbuildinfo
 supabase/.temp/
+supabase/.branches/

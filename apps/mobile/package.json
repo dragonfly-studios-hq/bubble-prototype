@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "ios": "expo start --ios",
+    "ios": "expo run:ios",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest"
@@ -35,6 +35,8 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "moduleNameMapper": { "^@/(.*)$": "<rootDir>/src/$1" }
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
   }
 }
