@@ -86,3 +86,15 @@ The real portal is in `account.html` and `account.js`. `npm ci && npm run test:a
 The native app lives in `apps/mobile` (Expo, React Native, TypeScript) and is part of an npm workspace, so run `npm ci` at the repository root. From the root: `npm run ios` opens the iOS Simulator (needs Xcode), and `npm run mobile -- test`, `lint` or `typecheck` run its checks. It is independent of the static web demo and account portal above.
 
 `packages/shared` (`@bubble/shared`) holds what the apps share: generated database types, Zod schemas, error codes, request-ID helpers and a typed wrapper around the RPCs. Its tests run the real migration in PGlite (`npm run shared -- test`). After changing the schema, regenerate the types with `supabase start` and `npm run shared -- gen:types`.
+
+### Signing in locally
+
+The app signs people in with an emailed link and keeps the session in the iOS keychain. `apps/mobile/.env.development` points it at the local Supabase stack (`http://127.0.0.1:54321`) with the local publishable key, so the Simulator works out of the box. For a physical device, put your Mac’s LAN address in `apps/mobile/.env.development.local` (git-ignored); use the hosted project URL and key for real builds.
+
+1. `supabase start` (Mailpit must be running; don’t exclude it), then `npm run ios`.
+2. Enter any email in the app. Open Mailpit at http://127.0.0.1:54324 and open the link in the message.
+3. The link opens `bubble://auth/callback`; the Simulator asks to open Bubble. Open it on the same device or install that requested the link, because the one-time code only works there.
+
+Invitation links look like `bubble://invite/<64-hex token>`. Opened signed out, the token is kept in the keychain and shown as an invitation after sign-in. Accepting it needs a profile, which arrives with the onboarding step. The iOS keychain survives uninstalling the app, so a stale session can reappear after a reinstall; use Sign out to clear it.
+
+Metro reloads need watch mode: run `npx expo start --dev-client` rather than `CI=1`, which freezes the bundle.
