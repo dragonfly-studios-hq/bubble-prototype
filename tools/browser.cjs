@@ -2,11 +2,10 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawn}=require('node:child_process'),{createServer}=require('node:http');
 const root=path.resolve(__dirname,'..');
-async function inBrowser(fn) {
-  const site=process.env.BUBBLE_SITE_DIR||root;
-  const mime={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webm:'video/webm'};
+async function inBrowser(fn,{site=process.env.BUBBLE_SITE_DIR||root,start='#/home',ready='.directory-card'}={}) {
+  const mime={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webm:'video/webm',png:'image/png',webmanifest:'application/manifest+json'};
   const server=createServer((req,res)=>{
-    const match=/^\/bubble\/((?:assets\/)?[\w-]+\.(html|css|js|svg|webm))?$/.exec(req.url);
+    const match=/^\/bubble\/((?:(?:assets|vendor)\/)?[\w-]+\.(html|css|js|svg|webm|png|webmanifest))?$/.exec(req.url.split('?')[0]);
     if(!match){res.writeHead(404).end();return;}
     const file=path.join(site,match[1]||'index.html');
     fs.readFile(file,(err,body)=>{if(err)res.writeHead(404).end();else res.writeHead(200,{'Content-Type':mime[match[2]||'html']}).end(body);});
@@ -46,9 +45,10 @@ async function inBrowser(fn) {
     const {targetId}=await rpc('Target.createTarget',{url:'about:blank'});
     ({sessionId:session}=await rpc('Target.attachToTarget',{targetId,flatten:true}));
     await rpc('Runtime.enable');await size(1360,960);
-    await rpc('Page.navigate',{url});
-    for(let i=0;i<100&&!await evaluate(`!!document.querySelector('#workspace[aria-busy=false]')`);i++)await new Promise(r=>setTimeout(r,40));
-    if(!await evaluate(`!!document.querySelector('.directory-card')`))throw Error('Home did not render: '+errors.join('; '));
+    await rpc('Page.navigate',{url:url+start});
+    const loaded=`!!document.querySelector(${JSON.stringify(ready)})`;
+    for(let i=0;i<100&&!await evaluate(loaded);i++)await new Promise(r=>setTimeout(r,40));
+    if(!await evaluate(loaded))throw Error('Page did not render: '+errors.join('; '));
     await fn({rpc,evaluate,size,url});
     if(errors.length)throw Error(errors.join('\n'));
   }finally{

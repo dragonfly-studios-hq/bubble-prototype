@@ -1,1 +1,15 @@
 /dist/
+node_modules/
+/.env
+/.env.*
+/.idea/
+.DS_Store
+
+# Expo
+.expo/
+expo-env.d.ts
+/apps/mobile/ios/
+/apps/mobile/android/
+*.tsbuildinfo
+supabase/.temp/
+supabase/.branches/

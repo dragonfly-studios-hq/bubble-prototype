@@ -1,0 +1,16 @@
+{
+  "id": "./bubble-demo",
+  "name": "Bubble Demo",
+  "short_name": "Bubble",
+  "description": "A fictional week in six friend circles. Explore posts, plans, and messages.",
+  "lang": "en",
+  "start_url": "./index.html#/home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f6fa",
+  "theme_color": "#6642ae",
+  "icons": [
+    { "src": "assets/bubble-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/bubble-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -13,11 +13,24 @@ const BubbleDemo = (() => {
     Nina:{name:'Nina Bell',color:'#dce5bc',handle:'ninab',bio:'Collecting recipes on little slips of paper.',interests:['Food markets','Travel']}
   };
   const account={email:'utkarsh.roy@example.test',joined:'March 2026'};
+  const dmThreads=new Map([
+    ['John',[
+      {author:'John',when:'2026-06-10T17:12:00',body:'Found the plum paint for your bench. Want me to bring a brush on Friday?'},
+      {author:me,when:'2026-06-10T17:19:00',body:'Yes please! I’ll bring the drop cloth so the steps don’t match the bench.'}
+    ]],
+    ['Nina',[
+      {author:me,when:'2026-06-10T18:33:00',body:'One last pancake question: can I freeze a couple before frying?'},
+      {author:'Nina',when:'2026-06-10T18:38:00',body:'Yep! Put parchment between them. Straight from freezer to pan works for me.'}
+    ]]
+  ]);
   const menus = {
     ate:{title:'Ate',verb:'I ate',prompt:'Where did you eat?',placeholder:'Marufuku Ramen',icon:'bowl'},
     watched:{title:'Watched',verb:'I watched',prompt:'What did you watch?',placeholder:'Dune 3',icon:'film'},
     bought:{title:'Bought',verb:'I bought',prompt:'What did you buy?',placeholder:'A secondhand pasta roller',icon:'bag'},
     went:{title:'Went to',verb:'I went',prompt:'Where did you go?',placeholder:'Sausalito by ferry',icon:'pin'},
+    ran:{title:'Ran',verb:'I ran',placeholder:'Sunset Spring 4K',icon:'flag'},
+    hiked:{title:'Hiked',verb:'I hiked',placeholder:'Lands End Trail',icon:'pin'},
+    concert:{title:'Live music',verb:'I saw a show',placeholder:'The Fillmore',icon:'music'},
     made:{title:'Made',verb:'I made',prompt:'What did you make?',placeholder:'Scallion pancakes',icon:'bowl'},
     read:{title:'Read',verb:'I read',prompt:'What did you read?',placeholder:'Project Hail Mary',icon:'book'},
     played:{title:'Played',verb:'I played',prompt:'What did you play?',placeholder:'A very competitive round of Codenames',icon:'game'},
@@ -27,7 +40,7 @@ const BubbleDemo = (() => {
     spotted:{title:'Spotted',verb:'I spotted',prompt:'What caught your eye?',placeholder:'A tiny free library',icon:'eye'},
     celebrated:{title:'Celebrated',verb:'I celebrated',prompt:'What are you celebrating?',placeholder:'Our first finish line together',icon:'flag'}
   };
-  const verdicts = ['Highly recommend','It was okay','Don’t recommend'];
+  const verdicts = ['Highly recommend','It was okay','Don’t recommend','Mixed'];
   const photo = {kind:'photo',src:'assets/stoop.svg',name:'A sketch of the stoop at sunset'};
   const coast = {kind:'photo',src:'assets/coast.svg',name:'The coast path above the bay'};
   function post(id,author,when,body,extra={}) {
@@ -123,5 +136,5 @@ const BubbleDemo = (() => {
       ],plans:[plan('supper','Sunday pasta swap','2026-06-14','17:30','Ferry Building, San Francisco',{host:'Ezra',note:'Meet at the market entrance, shop together, then head back to roll pasta. Vote for a filling.',choices:['Lemon ricotta','Roasted mushroom'],picks:{Nina:0,Utkarsh:1},rsvps:{Ezra:'Yes',Utkarsh:'Yes',Theo:'Maybe'}})]},
     {id:'choir',name:'Tuesday Choir',theme:'mint',kind:'Music friends',admin:'Maria',members:['Maria','John','Nina'],posts:[],plans:[]}
   ];
-  return {me,people,account,menus,verdicts,bubbles,post,plan,frequencies,repeatPlan};
+  return {me,people,account,menus,verdicts,bubbles,dmThreads,post,plan,frequencies,repeatPlan};
 })();

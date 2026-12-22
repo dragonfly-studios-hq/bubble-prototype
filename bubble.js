@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const {me,people,account,menus,verdicts,bubbles,post,plan,frequencies,repeatPlan}=BubbleDemo;
+  const {me,people,account,menus,verdicts,bubbles,dmThreads,post,plan,frequencies,repeatPlan}=BubbleDemo;
   const {icon,portrait}=BubbleArt;
   const $=s=>document.querySelector(s), panel=$('#panel'), sheet=$('#sheet');
   const esc=v=>String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -31,6 +31,7 @@
   function btn(act,html,cls='',attrs='') {
     const [verb,arg]=act.split(':');
     const href=verb==='home'?'#/home':verb==='profile'?`#/people/${arg}`:verb==='bubble'?`#/b/${arg}`:
+      verb==='inbox'?'#/messages':verb==='dm-new'?'#/messages/new':verb==='dm'?`#/messages/${arg}`:
       verb==='tab'?bPath(bubble,arg):verb==='plan'||verb==='thread'?`${bPath(bubble)}/${verb==='plan'?'plan':'post'}/${arg}`:null;
     return href?`<a href="${esc(href)}" class="${cls}" data-do="${esc(act)}" ${attrs}>${html}</a>`:
       `<button type="button" class="${cls}" data-do="${esc(act)}" ${attrs}>${html}</button>`;
@@ -40,20 +41,23 @@
   const empty=t=>`<p class="empty">${esc(t)}</p>`;
   const stack=names=>`<span aria-hidden="true" class="stack">${names.slice(0,3).map(n=>ava(n,true)).join('')}</span>`;
   const dateTile=d=>`<span class="date-tile"><small>${monthDay(d).split(' ')[0].toUpperCase()}</small><b>${Number(d.slice(-2))}</b></span>`;
-  const typeStamp=t=>`<span class="stamp ${t}">${icon(menus[t].icon,15)} ${menus[t].title}</span>`;
-  const verdict=v=>v?`<span class="verdict v${verdicts.indexOf(v)}">${['✦','≈','−'][verdicts.indexOf(v)]} &nbsp;${esc(v)}</span>`:'';
+  const typeStamp=(t,label)=>`<span class="stamp ${t}">${icon(menus[t].icon,15)} ${esc(label||menus[t].title)}</span>`;
+  const verdict=(v,target)=>v?`<span class="verdict v${verdicts.indexOf(v)}">${['✦','≈','−','≈'][verdicts.indexOf(v)]} &nbsp;${esc(v)}${target?' · '+esc(target):''}</span>`:'';
   const neutralUrl=s=>{try {const url=new URL(s);return url.protocol==='https:' ? url.href : null;}catch{return null;}};
   const mapUrl=p=>p.map||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.place)}`;
   const media=m=>!m?'':m.kind==='video'?`<video class="attachment" controls playsinline preload="none" ${m.poster?`poster="${esc(m.poster)}"`:''} src="${esc(m.src)}" aria-label="${esc(m.name)}"></video>`:`<img class="attachment" src="${esc(m.src)}" alt="${esc(m.name)}">`;
+  const postMedia=p=>p.attachments||(p.media?[p.media]:[]);
   const myBubbles=()=>bubbles.filter(b=>b.members.includes(me));
+  const canMessage=who=>who!==me&&Object.hasOwn(people,who)&&(dmThreads.has(who)||myBubbles().some(b=>b.members.includes(who)));
   const connections=new Map([['Maria','Friend']]),connectionOptions=['Just met','Acquaintance','Friend','Close friend','Family'];
-  let returnFromProfile=null;
+  let returnFromProfile=null,messageView=null;
   let bubble=myBubbles()[0], page='home', tab='feed', activePost=null, activePlan=null, draft=null, timer;
   let storageAvailable=true;
   const isAdmin=()=>bubble?.admin===me && bubble.members.includes(me);
   const key=()=>`local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
-  const basePath=()=>page==='home'||!bubble?'#/home':bPath(bubble,tab);
-  const pageTitle=()=>(page==='home'?'Your people, lately':bubble.name+(tab==='feed'?'':' · '+tabs[tab]))+' · Bubble';
+  const basePath=()=>page==='messages'?'#/messages'+(messageView?'/'+messageView:''):page==='bubble'?bPath(bubble,tab):'#/'+page;
+  const pageNames={home:'Your people, lately',bubbles:'Your bubbles',profile:'My profile'};
+  const pageTitle=()=>(page==='messages'?(messageView==='new'?'New message':messageView?people[messageView].name+' · Messages':'Messages'):pageNames[page]||bubble.name+(tab==='feed'?'':' · '+tabs[tab]))+' · Bubble';
   function setPath(hash,replace=false) {
     if(location.hash!==hash)history[replace?'replaceState':'pushState']({base:basePath()},'',hash);
   }
@@ -62,10 +66,9 @@
   }
   async function persist() {
     if(!storageAvailable)return;
-    try{await BubbleStore.write({bubbles,profile:people[me],connections:[...connections],clock:now().getTime()});}
+    try{await BubbleStore.write({bubbles,profile:people[me],connections:[...connections],dmThreads:[...dmThreads],clock:now().getTime()});}
     catch(e){storageWarning('This browser could not save your latest changes. They may be lost on refresh.');console.warn('Bubble save:',e);}
   }
-  const resetDraft=mode=>({mode,body:'',subject:'',with:'',type:'ate',verdict:'',media:null});
   function notice(s) {
     clearTimeout(timer);$('#status').textContent=s;timer=setTimeout(()=>$('#status').textContent='',2400);
   }
@@ -87,9 +90,10 @@
   function postCard(p,inThread=false) {
     const liked=p.hearts.includes(me);
     return `<article class="post" aria-label="Post by ${esc(p.author)}">
-      <div class="post-head">${profileLink(p.author,ava(p.author)+`<span class="meta"><strong>${esc(p.author)}</strong>${esc(when(p.when))}</span>`)}${p.type?typeStamp(p.type):''}</div>
-      ${p.type?`<h3>${esc((p.lead||(p.type==='ate'?'Ate at':menus[p.type].title))+' '+p.subject)}</h3>${p.with?`<div class="with">with ${esc(p.with)}</div>`:''}`:''}
-      ${p.body?`<p>${esc(p.body)}</p>`:''}${verdict(p.verdict)}${media(p.media)}
+      <div class="post-head">${profileLink(p.author,ava(p.author)+`<span class="meta"><strong>${esc(p.author)}</strong>${esc(when(p.when))}</span>`)}${p.type?typeStamp(p.type,p.activityLabel):''}</div>
+      ${p.type?`<h3>${esc(p.title||((p.lead||(p.type==='ate'?'Ate at':menus[p.type].title))+' '+p.subject))}</h3>${p.with?`<div class="with">with ${esc(p.with)}</div>`:''}`:''}
+      ${p.item?itemLinks(p.item):''}${p.body?`<p>${esc(p.body)}</p>`:''}${verdict(p.verdict,p.target)}${postMedia(p).map(media).join('')}
+      ${(inThread||p.verdict)&&p.type&&p.author===me?btn('edit-verdict:'+p.id,'Edit recommendation','link-btn'):''}
       <div class="post-actions">${btn('heart:'+p.id,icon('heart',16)+` ${p.hearts.length}`,'reaction',pressed(liked)+` aria-label="${liked?'Remove':'Add'} heart on ${esc(p.author)}’s post"`)}
       ${inThread?`<small class="sub">${p.replies.length} ${p.replies.length===1?'reply':'replies'}</small>`:btn('thread:'+p.id,icon('message',16)+' '+(p.replies.length?p.replies.length+' '+(p.replies.length===1?'reply':'replies'):'Reply'),'reaction')}</div>
       ${!inThread&&p.replies.length?btn('thread:'+p.id,`<strong>${esc(p.replies.at(-1).author)}</strong> ${esc(p.replies.at(-1).body)}`,'reply-preview'):''}</article>`;
@@ -105,37 +109,82 @@
   }
   function feedView() {
     return `<div class="section-top"><h2>Bubble feed</h2><small>${icon('clock',13)} Newest first</small></div>
-      <div class="compose-bar">${btn('compose:text',ava(me)+`<span class="prompt">What’s new with you, ${esc(me)}?</span>`,'compose-input')}
-      <div class="shortcuts">${btn('compose:text',icon('message',15)+' Text','flat')}${btn('compose:activity',icon('sparkle',15)+' Activity','flat')}${btn('compose:media',icon('media',15)+' Photo / video','flat')}</div></div>
+      <div class="compose-bar">${btn('compose',icon('message',16)+' Create post','primary')}${btn('plan-new',icon('calendar',16)+' Create plan','secondary')}</div>
       ${sortedPosts().map(p=>postCard(p)).join('')||empty('Your bubble is ready. Be the first to share something.')}`;
   }
   const badge=b=>`<span class="bubble-badge ${esc(b.theme)}" aria-hidden="true">${esc(b.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase())}</span>`;
+  function directoryView(standalone=false){
+    const mine=myBubbles(),heading=standalone?'h1':'h2';
+    return `<section class="${standalone?'bubbles-screen':'home-section'}"><div class="section-top"><${heading}>Your bubbles <span class="count">${mine.length}</span></${heading}>${btn('new-bubble',icon('plus',15)+' New bubble','secondary')}</div>
+      <div class="directory">${mine.map(b=>`<a class="directory-card" href="${bPath(b)}">${badge(b)}<small>${esc(b.kind)}</small><h3>${esc(b.name)}</h3><p>${esc(b.intro||'A private circle for your people.')}</p><footer>${stack(b.members)} ${b.members.length} members <span>↗</span></footer></a>`).join('')||empty('No bubbles yet. Start one with a friend.')}</div></section>`;
+  }
   function homeView() {
     const mine=myBubbles(),recent=mine.flatMap(b=>b.posts.map(p=>({b,p}))).sort((a,b)=>new Date(b.p.when)-new Date(a.p.when)).slice(0,4);
     const calendar=mine.flatMap(b=>{
       const p=b.plans.filter(p=>!past(p)).sort((a,b)=>(a.starts+a.time).localeCompare(b.starts+b.time))[0];return p?[{b,p}]:[];
     }).sort((a,b)=>(a.p.starts+a.p.time).localeCompare(b.p.starts+b.p.time)).slice(0,3);
     const stoop=mine.find(b=>b.id==='landers-st'),kitchen=mine.find(b=>b.id==='cooking-club');
-    return `<section class="welcome"><p class="eyebrow">Bubble / Wednesday edition · June 10</p><h1>Your people, lately.</h1>
+    return `<section class="welcome"><h1>Your people, lately.</h1>
       <p>Hi ${esc(me)}. Catch up with your circles, tell a small story, or make plans to see each other.</p>
       <div class="welcome-links">${stoop?`<a href="${bPath(stoop)}/plan/stoop">Join the Friday stoop ${icon('arrow',15)}</a>`:''}${kitchen?`<a href="${bPath(kitchen)}/post/pancakes">Inside the recipe thread ${icon('arrow',15)}</a>`:''}</div>
-      <small>Interactive demo · You’re exploring as ${esc(people[me].name)}. Changes stay in this browser.</small></section>
-      <section class="home-section"><div class="section-top"><h2>Your bubbles <span class="count">${mine.length}</span></h2>${btn('new-bubble',icon('plus',15)+' New bubble','secondary')}</div>
-      <div class="directory">${mine.map(b=>`<a class="directory-card" href="${bPath(b)}">${badge(b)}<small>${esc(b.kind)}</small><h3>${esc(b.name)}</h3><p>${esc(b.intro||'A private circle for your people.')}</p><footer>${stack(b.members)} ${b.members.length} members <span>↗</span></footer></a>`).join('')||empty('No bubbles yet. Start one with a friend.')}</div></section>
+      <small>Interactive demo · You’re exploring as ${esc(people[me].name)}. Changes stay in this browser. <a class="account-entry" href="account.html">Sign up or sign in to a real account</a></small></section>
+      ${directoryView()}
+      <a class="mobile-bubbles-link" href="#/bubbles">${icon('circles',18)} Your bubbles <span>${mine.length}</span>${icon('chevron',15)}</a>
       <div class="home-columns"><section><p class="eyebrow">From the feeds</p><h2>Latest conversations</h2>${recent.map(({b,p})=>`<a class="digest-row" href="${bPath(b)}/post/${p.id}">${ava(p.author)}<span><small>${esc(b.name)} · ${esc(p.author)}</small><strong>${esc(p.subject||p.body)}</strong><small>${p.replies.length} replies</small></span>${icon('chevron',15)}</a>`).join('')||empty('No conversations yet.')}</section>
       <section><p class="eyebrow">Make time</p><h2>Coming up together</h2>${calendar.map(({b,p})=>`<a class="digest-row" href="${bPath(b)}/plan/${p.id}">${dateTile(p.starts)}<span><small>${esc(b.name)}</small><strong>${esc(p.title)}</strong><small>${esc(clock(p.time))} · ${esc(p.place)}</small></span></a>`).join('')||empty('No upcoming plans yet.')}</section></div>
       <footer class="demo-footer">A fictional week. No sign-in, notifications, or shared accounts. ${btn('reset-demo','Reset my demo','link-btn')}</footer>`;
   }
+  const recentChats=()=>[...dmThreads].sort((a,b)=>new Date(b[1].at(-1).when)-new Date(a[1].at(-1).when));
+  function inboxView() {
+    return `<section class="inbox"><p class="eyebrow">One to one</p><div class="section-top"><h1 tabindex="-1">Messages</h1>${btn('dm-new',icon('plus',15)+' New message','primary')}</div>
+      <p class="sub">A place to talk outside your bubbles. Demo messages stay in this browser.</p>
+      <div class="dm-list">${recentChats().map(([who,log])=>{
+        const last=log.at(-1);
+        return btn('dm:'+who,ava(who)+`<span><strong>${esc(people[who].name)}</strong><small class="dm-preview">${last.author===me?'You: ':''}${esc(last.body)}</small></span><small>${esc(when(last.when))}</small>`,'digest-row');
+      }).join('')||empty('No messages yet. Start a conversation with someone from your bubbles.')}</div></section>`;
+  }
+  const backToInbox=()=>btn('inbox','← All messages','link-btn');
+  function recipientView() {
+    const contacts=Object.keys(people).filter(canMessage).sort((a,b)=>people[a].name.localeCompare(people[b].name));
+    return `<section class="inbox">${backToInbox()}<h1 tabindex="-1">New message</h1><p class="sub">Choose someone from your bubbles or an existing conversation.</p><div class="dm-list">${contacts.map(who=>
+      btn('dm:'+who,ava(who)+`<span><strong>${esc(people[who].name)}</strong><small>@${esc(people[who].handle)}</small></span>`,'digest-row')
+    ).join('')||empty('Join a bubble to start messaging its members.')}</div></section>`;
+  }
+  function conversationView(who) {
+    const log=dmThreads.get(who)||[];
+    return `<section class="dm-thread"><header>${backToInbox()}<div class="dm-heading">${ava(who)}<div><p class="eyebrow">Direct message</p><h1 tabindex="-1">${esc(people[who].name)}</h1></div></div>
+      <p class="sub">Demo messages stay in this browser and never appear in a bubble feed.</p></header>
+      <div class="dm-history">
+      <ol class="dm-log" aria-label="Message history">${log.map(m=>`<li class="${m.author===me?'outgoing':'incoming'}"><small>${m.author===me?'You':esc(who)} · ${esc(when(m.when))}</small><p>${esc(m.body)}</p></li>`).join('')}</ol>
+      ${log.length?'':empty('No messages yet. Say hello to '+who+'.')}</div>
+      <form id="dm-form" data-peer="${esc(who)}"><label>Message to ${esc(who)}<textarea required name="body" maxlength="2000" placeholder="Write a message…"></textarea></label><button class="primary">Send message</button></form></section>`;
+  }
   function paint() {
-    const home=page==='home';
-    $('#crumb').textContent=home?'Overview':bubble.name;
+    const home=page==='home',inbox=page==='messages';
+    $('.shell').classList.toggle('messages-page',inbox);
+    $('#crumb').textContent=home?'Overview':inbox?'Messages':pageNames[page]||bubble.name;
     document.title=pageTitle();
-    $('#mobile-profile').innerHTML=ava(me);
+    const active=page==='bubble'?'bubbles':page;
+    for(const a of $('#mobile-tabs').children){
+      if(a.hash==='#/'+active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    }
     $('#sidebar').innerHTML=`<a href="#/home" aria-label="Bubble home"><img class="wordmark" src="assets/bubble-wordmark.svg" width="126" height="36" alt="Bubble"></a>
       ${btn('home',icon('home',18)+' Home','nav-home '+(home?'selected':''))}
+      ${btn('inbox',icon('message',18)+' Messages','nav-home nav-inbox'+(inbox?' selected':''),inbox&&!messageView?'aria-current="page"':'')}
+      ${inbox&&messageView&&messageView!=='new'&&dmThreads.size?`<nav class="sidebar-chats" aria-label="Recent chats">${recentChats().map(([who])=>btn('dm:'+who,
+        ava(who,true)+esc(people[who].name),'sidebar-chat',who===messageView?'aria-current="page"':'')).join('')}</nav>`:''}
       <div class="navtitle"><span class="eyebrow">Your bubbles</span><span class="count">${myBubbles().length}</span></div>${bubbleList()}
       <div class="sidebar-bottom"><p>Interactive demo · June 2026</p>${profileLink(me,ava(me)+`<span><strong>${esc(people[me].name)}</strong><small>My profile</small></span>`,'profile')}</div>`;
     if(home){$('#workspace').innerHTML=homeView();return;}
+    if(page==='bubbles'){$('#workspace').innerHTML=directoryView(true);return;}
+    if(page==='profile'){
+      $('#workspace').innerHTML=`<section class="profile-screen"><h1>${esc(people[me].name)}</h1>${profileContent(me)}</section>`;return;
+    }
+    if(inbox){
+      $('#workspace').innerHTML=messageView==='new'?recipientView():messageView?conversationView(messageView):inboxView();
+      const log=$('.dm-history');if(log)log.scrollTop=log.scrollHeight;
+      return;
+    }
     const plans=nextPlans(),items=recommendations(),names=bubble.members.filter(n=>n!==me);
     const tabLink=(id,symbol,count)=>btn('tab:'+id,icon(symbol,17)+' '+tabs[id]+(count===undefined?'':` <span class="count">${count}</span>`),
       'tab '+(tab===id?'selected':''),tab===id?'aria-current="page"':'');
@@ -172,9 +221,8 @@
       <g text-anchor="middle" fill="#503d5d" font-family="Arial, sans-serif" font-size="11">
         <text x="99" y="103">Only you</text><text x="168" y="103">Shared</text><text x="237" y="103">Only ${esc(who)}</text></g></svg>`;
   }
-  function showProfile(who) {
+  function profileContent(who) {
     const person=people[who],mine=myBubbles(),self=who===me;
-    setPath('#/people/'+who);document.title=person.name+' · Bubble';
     const head=`<div class="profile-card">${ava(who)}<div><strong>@${esc(person.handle)}</strong><p>${esc(person.bio)}</p>
       <div class="interest-list">${person.interests.map(i=>`<span>${esc(i)}</span>`).join('')}</div></div></div>`;
     let body;
@@ -188,7 +236,7 @@
     }else{
       const theirs=bubbles.filter(b=>b.members.includes(who)),shared=mine.filter(b=>b.members.includes(who));
       const a=mine.length-shared.length,n=shared.length,c=theirs.length-n;
-      body=`<section><h3>Your circles with ${esc(who)}</h3>
+      body=`${canMessage(who)?btn('dm:'+who,icon('message',16)+' Message','secondary',`aria-label="Message ${esc(person.name)}"`):''}<section><h3>Your circles with ${esc(who)}</h3>
         <button type="button" class="venn-button" data-do="shared-bubbles" aria-controls="shared-list" aria-expanded="false" aria-label="Shared bubbles with ${esc(who)}: ${a} only yours, ${n} shared, ${c} only theirs. Show or hide the shared list.">
         ${sharedDiagram(who,a,n,c)}<span class="venn-caption">Show shared bubbles (${n})</span></button>
         <div id="shared-list" hidden>${shared.map(b=>bubbleRow(b,`${b.members.length} members`)).join('')||empty('No shared bubbles right now.')}</div></section>
@@ -196,7 +244,11 @@
         <select id="connection" data-person="${esc(who)}"><option value="">Not set</option>${connectionOptions.map(v=>`<option ${connections.get(who)===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
         <p class="sub">Your own description, not a score based on shared bubbles.</p></section>`;
     }
-    displaySheet(person.name,self?'My profile':'Member profile',`${returnFromProfile?btn('profile-back','← '+returnFromProfile.label,'link-btn'):''}${head}${body}`,true);
+    return head+body;
+  }
+  function showProfile(who) {
+    setPath('#/people/'+who);document.title=people[who].name+' · Bubble';
+    displaySheet(people[who].name,who===me?'My profile':'Member profile',`${returnFromProfile?btn('profile-back','← '+returnFromProfile.label,'link-btn'):''}${profileContent(who)}`,true);
   }
   function openProfile(who) {
     if(!Object.hasOwn(people,who))return notice('This profile is unavailable.');
@@ -231,11 +283,14 @@
       p.photo=photo;
     }
     p.bio=data.get('bio').trim();p.interests=[...new Set(data.get('interests').split(',').map(s=>s.trim()).filter(Boolean))];
-    persist();paint();showProfile(me);notice('Profile updated.');
+    persist();paint();finishProfileEdit();notice('Profile updated.');
+  }
+  function finishProfileEdit(){
+    if(page==='profile'&&location.hash==='#/profile')dismiss();else showProfile(me);
   }
   function recommendationList(items) {
     return `<p class="history-intro">Activity posts with a verdict, newest first. Select one to open its conversation.</p><div class="history-list">${items.length?items.map(p=>
-      btn('thread:'+p.id,icon(menus[p.type].icon)+`<span><strong>${esc(p.subject)}</strong><small>${esc(p.author)} · ${esc(when(p.when))} · ${esc(p.verdict)}</small></span><span class="end-icon">${icon('chevron',15)}</span>`,'history-row')
+      btn('thread:'+p.id,icon(menus[p.type].icon)+`<span><strong>${esc(p.target||p.subject)}</strong><small>${esc(p.author)} · ${esc(when(p.when))} · ${esc(p.verdict)}${p.target&&p.target!==p.subject?' · '+esc(p.subject):''}</small></span><span class="end-icon">${icon('chevron',15)}</span>`,'history-row')
     ).join(''):empty('No recommendations in this bubble yet. Add a verdict to an activity post to start the history.')}</div>`;
   }
   function details(section) {
@@ -321,18 +376,85 @@
       <form class="reply-box" id="reply-form"><label>Reply in this thread<textarea name="reply" required maxlength="2000" placeholder="Say something to ${esc(p.author)}…"></textarea></label><button class="primary">Send reply</button></form></section>`,true,keep);
   }
   function composer() {
-    const d=draft, m=menus[d.type];
-    displaySheet('Share with your bubble',bubble.name,`<div class="segmented">${[['text','Text'],['activity','Activity'],['media','Photo / video']].map(([v,t])=>btn('mode:'+v,t,d.mode===v?'active':'',pressed(d.mode===v))).join('')}</div>
-      <form id="post-form">${d.mode==='activity'?`<fieldset><legend>What did you do?</legend><div class="chip-row">${Object.entries(menus).map(([v,o])=>btn('template:'+v,icon(o.icon,15)+' '+o.verb,'chip',pressed(d.type===v))).join('')}</div></fieldset>
-      <label>${m.prompt}<input required maxlength="100" name="subject" placeholder="${m.placeholder}" value="${esc(d.subject)}"></label><label>With <small>(optional)</small><input name="with" maxlength="120" placeholder="Alyssa and Ryan" value="${esc(d.with)}"></label>`:''}
-      ${d.mode==='media'?`<label>Choose a photo or video<input type="file" id="post-media" accept="image/*,video/*"></label>${media(d.media)}`:''}
-      <label>${d.mode==='media'?'Caption (optional)':d.mode==='activity'?'The story (optional)':'Your post'}<textarea ${d.mode==='text'?'required':''} name="body" maxlength="3000" placeholder="${d.mode==='activity'?'What stood out?':'What would you tell your bubble?'}">${esc(d.body)}</textarea></label>
-      ${d.mode==='activity'?`<label>Recommendation (optional)<select name="verdict"><option value="">Just sharing</option>${verdicts.map(v=>`<option ${v===d.verdict?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`:''}
+    draft={item:null,choice:null,attachments:[]};
+    displaySheet('Create post',bubble.name,`<form id="post-form">
+      <fieldset><legend>Activity (optional)</legend><div class="chip-row activity-options">
+      <input type="hidden" name="activity" value="">
+      ${Object.entries(menus).map(([v,m])=>btn('activity:'+v,icon(m.icon,15)+' '+esc(m.verb),'chip',pressed(false))).join('')}
+      </div></fieldset>
+      <div id="title-fields" hidden><label for="activity-input">Post title</label>
+      <input id="activity-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="activity-matches" aria-describedby="activity-hint" autocomplete="off" required disabled maxlength="160" name="subject">
+      <div id="activity-matches" role="listbox" aria-label="Matching items" hidden></div>
+      <small id="activity-hint" class="sub">Pick a suggestion or write your own title.</small><div id="selected-item"></div>
+      <div id="game-format" hidden><label>Game type<select name="gameFormat"><option value="">All games</option><option>Video game</option><option>Board game</option></select></label></div>
+      </div>
+      <label>Post body<textarea name="body" maxlength="3000" placeholder="What would you tell your bubble?"></textarea></label>
+      <div id="recommendation-fields" hidden><label>Recommendation<select name="verdict"></select></label>
+      <label class="recommend-check"><input type="checkbox" name="includeVerdict"> Add recommendation to this post</label></div>
+      <div class="post-uploads">${btn('add-media',icon('plus',16)+' Photos or videos','secondary','aria-label="Add photos or videos"')}
+      <input hidden type="file" id="post-media" accept="image/*,video/*" multiple><div id="upload-status" role="status"></div><div id="post-attachments"></div></div>
       <button class="primary">Share post ${icon('arrow',15)}</button></form>`);
+    closeMatches();
   }
-  function rememberDraft() {
-    const values=new FormData($('#post-form'));
-    for(const k of ['body','subject','with','verdict'])if(values.has(k))draft[k]=values.get(k);
+  function itemLinks(item){
+    const url=neutralUrl(item.url);
+    return `<div class="item-links">${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(item.name)} ↗</a>`:''}
+      ${item.source&&byPost(item.source)?btn('thread:'+item.source,'Original post','link-btn'):''}</div>`;
+  }
+  function verdictOptions(picks,value,target,placeholder){
+    if(value&&target&&!picks.some(p=>p.value===value&&p.target===target))picks.push({value,target});
+    const opt=(v,t='')=>`<option value="${esc(t?JSON.stringify([v,t]):v)}"${t?` data-target="${esc(t)}" data-verdict="${esc(v)}"`:''} ${v===value&&t===(target||'')?'selected':''}>${esc(v||placeholder)}${t?' · '+esc(t):''}</option>`;
+    return opt('')+(picks.length?`<optgroup label="Suggested from your story">${picks.map(p=>opt(p.value,p.target)).join('')}</optgroup>`:'')+verdicts.map(v=>opt(v)).join('');
+  }
+  function selectedVerdict(select){
+    const o=select.selectedOptions[0];return {verdict:o.dataset.verdict||o.value,target:o.dataset.target||''};
+  }
+  function refreshVerdict(){
+    const f=$('#post-form').elements,picks=BubbleSmart.recommendations(f.body.value,f.subject.value.trim());
+    const suggested=picks.find(p=>p.value==='Mixed')||picks[0];
+    f.verdict.innerHTML=verdictOptions(picks,draft.choice?.verdict??suggested?.value,draft.choice?.target??suggested?.target,'Choose a verdict');
+  }
+  function switchActivity(button,activity){
+    const f=button.form.elements,type=f.activity.value===activity?'':activity;
+    f.activity.value=type;
+    for(const chip of button.parentElement.querySelectorAll('button'))chip.setAttribute('aria-pressed',String(!!type&&chip===button));
+    draft.item=draft.choice=null;f.subject.value='';f.gameFormat.value='';f.includeVerdict.checked=false;
+    $('#title-fields').hidden=$('#recommendation-fields').hidden=f.subject.disabled=!type;
+    closeMatches();
+    if(type){f.subject.placeholder=menus[type].placeholder;refreshActivity(false);}
+  }
+  let matches=[],highlight=-1;
+  function closeMatches(){
+    matches=[];highlight=-1;
+    const input=$('#activity-input');if(!input)return;
+    input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+    $('#activity-matches').hidden=true;$('#activity-matches').replaceChildren();
+  }
+  function refreshActivity(search){
+    const input=$('#activity-input'),f=input.form.elements;
+    closeMatches();
+    if(search&&!draft.item){
+      matches=BubbleSmart.suggestions(f.activity.value,input.value,sortedPosts(),f.gameFormat.value);
+      $('#activity-matches').innerHTML=matches.map((s,i)=>`<button role="option" aria-selected="false" id="match-${i}" tabindex="-1" type="button" data-do="match:${i}"><strong>${esc(s.name)}</strong><small>${esc(s.detail)}</small></button>`).join('');
+      $('#activity-matches').hidden=!matches.length;input.setAttribute('aria-expanded',String(!!matches.length));
+    }
+    $('#game-format').hidden=f.activity.value!=='played'||!!draft.item;
+    const related=draft.item?BubbleSmart.related(draft.item):[];
+    $('#selected-item').innerHTML=draft.item?`<span>Linked: ${esc(draft.item.name)}</span> ${btn('unlink','Remove link','link-btn')}
+      ${related.length?`<label class="field-label">Link a specific ${draft.item.kind==='venue'?'show':'episode'} instead<select name="related"><option value="">Keep ${esc(draft.item.name)}</option>${related.map((s,i)=>`<option value="${i}">${esc(s.name)} · ${esc(s.detail)}</option>`).join('')}</select></label>`:''}`:'';
+    refreshVerdict();
+  }
+  function pickMatch(i){
+    const s=matches[i];if(!s)return;
+    const input=$('#activity-input');input.value=s.name;draft.item=s;
+    refreshActivity(false);input.focus();
+  }
+  function editVerdict(p){
+    if(!p||p.author!==me||!p.type)return notice('Only the author can edit this recommendation.');
+    displaySheet('Edit recommendation',bubble.name,`<p>${esc(p.title||p.subject)}</p><form id="verdict-form" data-id="${esc(p.id)}"><label>Recommendation<select name="verdict">${verdictOptions(BubbleSmart.recommendations(p.body,p.subject),p.verdict,p.target,'Just sharing')}</select></label><button class="primary">Save recommendation</button></form>`,true);
+  }
+  function renderAttachments(){
+    $('#post-attachments').innerHTML=draft.attachments.map((m,i)=>`<div>${media(m)}${btn('remove-media:'+i,'Remove '+esc(m.name),'link-btn')}</div>`).join('');
   }
   function votes(p,kind,title,options) {
     if(!options.length)return '';
@@ -357,8 +479,9 @@
       <section><h3>Plan pictures · ${p.pictures.length}</h3><div class="gallery">${p.pictures.map(picture).join('')}</div>${btn('link-pictures',icon('plus',15)+' Link pictures','secondary')}</section>`,true,keep);
   }
   function pictures() {
-    const p=byPlan(activePlan), photos=bubble.posts.filter(v=>v.media?.kind==='photo'&&!p.pictures.some(m=>m.src===v.media.src));
-    displaySheet('Link pictures',p.title,`${btn('plan:'+p.id,'← Back to plan','link-btn')}<section><h3>From this bubble</h3>${photos.length?`<div class="gallery">${photos.map(v=>btn('attach:'+v.id,`<img src="${esc(v.media.src)}" alt=""><small>${esc(v.author)} · ${esc(v.body||v.media.name)}</small>`,'picture-tile')).join('')}</div>`:empty('No unlinked bubble photos. Choose a picture or add a link below.')}</section>
+    const p=byPlan(activePlan), photos=bubble.posts.flatMap(v=>postMedia(v).flatMap((m,i)=>
+      m.kind==='photo'&&!p.pictures.some(a=>a.src===m.src)?[btn(`attach:${v.id}:${i}`,`<img src="${esc(m.src)}" alt=""><small>${esc(v.author)} · ${esc(v.body||m.name)}</small>`,'picture-tile')]:[]));
+    displaySheet('Link pictures',p.title,`${btn('plan:'+p.id,'← Back to plan','link-btn')}<section><h3>From this bubble</h3>${photos.length?`<div class="gallery">${photos.join('')}</div>`:empty('No unlinked bubble photos. Choose a picture or add a link below.')}</section>
       <section><label class="field-label">Choose pictures from your device<input id="plan-files" type="file" accept="image/*" multiple></label></section>
       <form id="picture-url"><label>Or paste a picture link<input type="url" name="url" required placeholder="https://…"></label><button class="primary">Link picture</button></form>`,true);
   }
@@ -373,7 +496,7 @@
     $('#repeat-hint').textContent=poll?'Choose a single date to enable repeats.':repeat?'Each gathering starts at the same local time and has its own guest list.':'';
   }
   function newPlan() {
-    displaySheet('Make a plan',bubble.name,`<form id="plan-form">
+    displaySheet('Create plan',bubble.name,`<form id="plan-form">
       <label>What’s the plan?<input name="title" required maxlength="90" placeholder="Dinner, a weekend away…"></label>
       <fieldset><legend>When?</legend><div id="ranges">${dateFields(0)}</div>${btn('add-range','+ Add another date option','link-btn')}</fieldset>
       <fieldset><legend>Repeat schedule</legend><label>Repeats<select name="repeat"><option value="once">Does not repeat</option>${Object.entries(frequencies).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
@@ -382,15 +505,24 @@
       <label><span id="place-label">Meeting place</span><input required name="place" maxlength="160" placeholder="A restaurant, address, or landmark"></label>
       <label id="map-field">Map link (optional)<input type="url" name="map" placeholder="https://…"></label>
       <label>Options to vote on (optional)<textarea name="choices" maxlength="800" placeholder="One option per line, e.g. two restaurants"></textarea></label>
-      <label>Details (optional)<textarea name="note" maxlength="2000"></textarea></label><button class="primary">Create plan</button></form>`);
+      <label>Details (optional)<textarea name="note" maxlength="2000"></textarea></label><p class="sub">Once you create the plan, members can RSVP, vote, and link pictures.</p><button class="primary">Create plan</button></form>`);
   }
   function error(input,message) {
+    if(input.id==='post-media'){if(input.isConnected)$('#upload-status').textContent=message;return;}
     input.setCustomValidity(message);input.reportValidity();
     input.setCustomValidity('');
   }
   function submit(e) {
     const form=e.target,f=new FormData(form),text=k=>String(f.get(k)||'').trim();
     e.preventDefault();
+    if(form.id==='dm-form'){
+      const who=form.dataset.peer,body=text('body');
+      if(!canMessage(who))return notice('This conversation is unavailable.');
+      if(!body)return error(form.elements.body,'Write a message first.');
+      if(!dmThreads.has(who))dmThreads.set(who,[]);
+      dmThreads.get(who).push({author:me,body,when:now().toISOString()});
+      persist();paint();$('#dm-form textarea').focus();return;
+    }
     if(form.id==='profile-form')return saveProfile(form,f);
     if(form.id==='membership-form'){changeMembership(form,f);return;}
     if(form.id==='new-bubble-form'){
@@ -399,14 +531,22 @@
       const b={id:key(),name,kind:text('kind'),intro:text('intro'),theme:'lilac',admin:me,members:[me,...members],posts:[],plans:[]};
       bubbles.push(b);persist();selectBubble(b);notice('Created '+name+'.');return;
     }
+    if(form.id==='verdict-form'){
+      const p=byPost(form.dataset.id);
+      if(!p||p.author!==me||!p.type)return notice('Only the author can edit this recommendation.');
+      Object.assign(p,selectedVerdict(form.elements.verdict));persist();paint();thread(p.id);notice('Recommendation updated.');return;
+    }
     if(form.id==='post-form') {
-      rememberDraft();
-      const {mode,body,type,subject,verdict,media,with:companions}=draft;
-      if(mode==='activity'&&!subject.trim())return error(form.elements.subject,'Add a name for your activity.');
-      if(mode==='text'&&!body.trim())return error(form.elements.body,'Write something first.');
-      if(mode==='media'&&!media)return error($('#post-media'),'Choose a photo or video first.');
-      const extra=mode==='activity'?{type,subject:subject.trim(),verdict,with:companions.trim()}:mode==='media'?{media}:{};
-      bubble.posts.unshift(post(key(),me,now().toISOString(),body.trim(),extra));
+      if($('#post-media').disabled)return notice('Wait for your attachments to finish loading.');
+      const type=text('activity'),title=text('subject'),body=text('body'),{item,attachments}=draft;
+      if(type&&!title)return error(form.elements.subject,'Give your activity a title.');
+      if(!type&&!body&&!attachments.length)return error(form.elements.body,'Write a post or add a photo or video.');
+      const extra=type?{type,title,subject:title,item,attachments}:{attachments};
+      if(type&&form.elements.includeVerdict.checked){
+        if(!form.elements.verdict.value)return error(form.elements.verdict,'Choose a verdict, or uncheck Add recommendation.');
+        Object.assign(extra,selectedVerdict(form.elements.verdict));
+      }
+      bubble.posts.unshift(post(key(),me,now().toISOString(),body,extra));
       draft=null;tab='feed';persist();panel.close();setPath(basePath());paint();window.scrollTo(0,0);notice('Posted to '+bubble.name+'.');
     } else if(form.id==='reply-form') {
       if(!text('reply'))return error(form.elements.reply,'Write a reply first.');
@@ -444,12 +584,12 @@
     if(['edit-members','remove-member','end-bubble'].includes(verb)&&!isAdmin())return notice('Only the bubble admin can do that.');
     switch(verb) {
       case 'home': selectBubble(null);break;
-      case 'switch': displaySheet('My bubbles','Signed in as '+people[me].name,bubbleList());break;
+      case 'inbox': case 'dm': case 'dm-new': setPath(button.hash);route();break;
       case 'new-bubble': displaySheet('Start a bubble','Your circles',`<form id="new-bubble-form"><label>Bubble name<input name="name" maxlength="50" required placeholder="Sunday sketch club"></label>
         <label>What kind of circle?<select name="kind"><option>Friend circle</option><option>Neighborhood</option><option>Interest group</option></select></label>
         <label>What brings you together?<input name="intro" maxlength="120" placeholder="A quick sketch and a long coffee, every Sunday."></label>
         <fieldset><legend>Add people you know</legend><div class="member-checks">${Object.keys(people).filter(p=>p!==me).map(p=>`<label><input type="checkbox" name="member" value="${esc(p)}"> ${esc(people[p].name)}</label>`).join('')}</div></fieldset><button class="primary">Create bubble</button></form>`);break;
-      case 'reset-demo': displaySheet('Reset this browser’s demo?','Demo controls',`<p>Remove your local posts, pictures, votes, and profile edits and restore the original six bubbles. Other visitors won’t be affected.</p><div class="membership-actions">${btn('close','Keep exploring','secondary')}${btn('confirm-reset','Reset demo','primary danger')}</div>`);break;
+      case 'reset-demo': displaySheet('Reset this browser’s demo?','Demo controls',`<p>Remove your local messages, posts, pictures, votes, and profile edits and restore the original six bubbles. Other visitors won’t be affected.</p><div class="membership-actions">${btn('close','Keep exploring','secondary')}${btn('confirm-reset','Reset demo','primary danger')}</div>`);break;
       case 'confirm-reset': resetDemo();break;
       case 'bubble': {const next=myBubbles().find(b=>b.id===arg);if(!next)return notice('You’re not a member of this bubble.');selectBubble(next);break;}
       case 'tab': selectBubble(bubble,arg);break;
@@ -457,7 +597,7 @@
       case 'details': details(arg);break;
       case 'profile': openProfile(arg);break;
       case 'profile-edit': editProfile();break;
-      case 'profile-cancel': showProfile(me);break;
+      case 'profile-cancel': finishProfileEdit();break;
       case 'profile-back': returnFromProfile.open();break;
       case 'shared-bubbles': {
         const list=$('#shared-list');list.hidden=!list.hidden;button.setAttribute('aria-expanded',String(!list.hidden));
@@ -467,8 +607,13 @@
       case 'remove-member': confirmMembership('remove',arg);break;
       case 'leave-bubble': confirmMembership('leave');break;
       case 'end-bubble': confirmMembership('end');break;
-      case 'compose': draft=resetDraft(arg);composer();break;
-      case 'mode': case 'template': rememberDraft();if(verb==='mode')draft.mode=arg;else draft.type=arg;composer();break;
+      case 'compose': composer();break;
+      case 'activity': switchActivity(button,arg);break;
+      case 'add-media': $('#post-media').click();break;
+      case 'remove-media': draft.attachments.splice(Number(arg),1);renderAttachments();sheet.querySelector('[data-do="add-media"]').focus();break;
+      case 'match': pickMatch(Number(arg));break;
+      case 'unlink': draft.item=null;refreshActivity(false);$('#activity-input').focus();break;
+      case 'edit-verdict': editVerdict(byPost(arg));break;
       case 'heart': {
         const p=byPost(arg);p.hearts=p.hearts.includes(me)?p.hearts.filter(n=>n!==me):[...p.hearts,me];
         persist();paint();if(panel.open){const reply=$('#reply-form textarea')?.value;thread(arg,true);if(reply)$('#reply-form textarea').value=reply;}break;
@@ -481,24 +626,29 @@
       case 'rsvp': byPlan(activePlan).rsvps[me]=arg;persist();planView(activePlan,true);break;
       case 'vote': {const p=byPlan(activePlan);(arg==='date'?p.dates:p.picks)[me]=Number(val);persist();planView(activePlan,true);break;}
       case 'link-pictures': pictures();break;
-      case 'attach': byPlan(activePlan).pictures.push(byPost(arg).media);persist();paint();planView(activePlan);break;
+      case 'attach': byPlan(activePlan).pictures.push(postMedia(byPost(arg))[Number(val)]);persist();paint();planView(activePlan);break;
       case 'picture': {const p=byPlan(activePlan),m=p.pictures[Number(arg)];displaySheet('Plan picture',p.title,btn('plan:'+p.id,'← Back to plan','link-btn')+media(m)+`<p class="sub">${esc(m.name)}</p>`,true);break;}
       default: throw new Error('Unknown action: '+verb);
     }
   }
   function dismiss() {
-    panel.close();setPath(basePath(),true);document.title=pageTitle();
+    panel.close();setPath(basePath(),true);document.title=pageTitle();sheet.replaceChildren();
   }
   function route() {
     if(panel.open)panel.close();
     returnFromProfile=null;draft=null;activePost=activePlan=null;
     const parts=location.hash.slice(2).split('/'),[section,id,view,item]=parts;
-    bubble=null;page='home';tab='feed';
+    bubble=null;page='home';tab='feed';messageView=null;
     const next=section==='b'&&myBubbles().find(b=>b.id===id);
     const base=history.state?.base?.split('/');
     const baseTab=base?.[1]==='b'&&Object.hasOwn(tabs,base[3])?base[3]:'feed';
     let valid=false;
     if(!location.hash||location.hash==='#/home'){setPath('#/home',true);valid=true;}
+    if(parts.length===1&&(section==='bubbles'||section==='profile')){page=section;valid=true;}
+    if(section==='messages'){
+      page='messages';valid=parts.length===1||(parts.length===2&&(id==='new'||canMessage(id)));
+      if(valid)messageView=id||null;
+    }
     if(next){
       const tabPage=parts.length===3&&view!=='feed'&&Object.hasOwn(tabs,view);
       bubble=next;page='bubble';tab=tabPage?view:view==='plan'?'plans':item&&base?.[2]===id?baseTab:'feed';
@@ -508,10 +658,17 @@
     if(profile){
       const context=base?.[1]==='b'&&myBubbles().find(b=>b.id===base[2]);
       if(context){page='bubble';bubble=context;tab=baseTab;}
+      else if(base?.[1]==='messages'){
+        page='messages';if(base[2]==='new'||canMessage(base[2]))messageView=base[2];
+      }
+      else if(base?.[1]==='profile'||base?.[1]==='bubbles')page=base[1];
     }
     if(!valid&&!profile){setPath(basePath(),true);notice('That page isn’t available in your demo.');}
     paint();window.scrollTo(0,0);
     if(profile)showProfile(id);
+    else if(page==='messages'||page==='profile'||page==='bubbles'){
+      const heading=$('#workspace h1');heading.tabIndex=-1;heading.focus({preventScroll:true});
+    }
     else if(valid&&view==='post')thread(item);
     else if(valid&&view==='plan')planView(item);
     else if(valid&&view==='about')details(item);
@@ -534,10 +691,36 @@
     if(b){if(b.tagName==='A'&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0))return;e.preventDefault();use(b.dataset.do,b);}
     else if(e.target===panel)dismiss();
   });
-  panel.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
-  sheet.addEventListener('submit',submit);
+  panel.addEventListener('cancel',e=>{e.preventDefault();if(matches.length&&$('#activity-input'))closeMatches();else dismiss();});
+  document.addEventListener('submit',submit);
+  sheet.addEventListener('input',e=>{
+    const input=e.target;if(input.form?.id!=='post-form'||!input.form.elements.activity.value)return;
+    if(input.name==='subject'){
+      draft.item=null;refreshActivity(true);
+    }else if(input.name==='body')refreshVerdict();
+  });
+  sheet.addEventListener('pointerdown',e=>{if(e.target.closest('#activity-matches [role=option]'))e.preventDefault();});
+  sheet.addEventListener('focusout',e=>{if(e.target.id==='activity-input')closeMatches();});
+  sheet.addEventListener('keydown',e=>{
+    if(e.target.id!=='activity-input'||e.isComposing)return;
+    if(e.key==='ArrowDown'&&!matches.length){refreshActivity(true);}
+    if(!matches.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();highlight=highlight<0?(e.key==='ArrowDown'?0:matches.length-1):(highlight+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length;
+      $('#activity-matches').querySelectorAll('[role=option]').forEach((o,i)=>o.setAttribute('aria-selected',String(i===highlight)));
+      e.target.setAttribute('aria-activedescendant','match-'+highlight);$('#match-'+highlight).scrollIntoView({block:'nearest'});
+    }else if(e.key==='Enter'&&highlight>=0){e.preventDefault();pickMatch(highlight);}
+    else if(e.key==='Escape'){e.preventDefault();closeMatches();}
+  });
   sheet.addEventListener('change',async e=>{
     const input=e.target;
+    if(input.name==='gameFormat'){$('#activity-input').focus();refreshActivity(true);return;}
+    if(input.name==='related'&&input.value!==''){
+      const choice=BubbleSmart.related(draft.item)[Number(input.value)];if(!choice)return;
+      const title=$('#activity-input');title.value=title.value+' — '+choice.name;
+      draft.item=choice;refreshActivity(false);title.focus();return;
+    }
+    if(input.name==='verdict'&&input.form?.id==='post-form'){draft.choice=input.value?selectedVerdict(input):null;return;}
     if(input.id==='connection'){if(input.value)connections.set(input.dataset.person,input.value);else connections.delete(input.dataset.person);persist();return;}
     if(input.name==='repeat'){syncScheduleFields();return;}
     if(input.name==='venue'){
@@ -550,18 +733,28 @@
     if(input.id!=='post-media'&&input.id!=='plan-files')return;
     const files=[...input.files];if(!files.length)return;
     const isPost=input.id==='post-media';
+    if(isPost)input.value='';
     if(files.some(f=>!f.type.startsWith('image/')&&!(isPost&&f.type.startsWith('video/'))))return error(input,'Choose a supported media file.');
+    if(isPost){
+      input.disabled=input.form.querySelector('.primary').disabled=input.form.querySelector('[data-do="add-media"]').disabled=true;
+      $('#upload-status').textContent='Loading attachments…';
+    }
     const items=await Promise.all(files.map(async f=>({kind:f.type.startsWith('video/')?'video':'photo',name:f.name,src:await readFile(f,input)})));
-    if(!panel.open||!input.isConnected||items.some(m=>!m.src))return;
-    if(isPost){rememberDraft();draft.media=items[0];composer();}
+    if(!panel.open||!input.isConnected)return;
+    if(isPost)input.disabled=input.form.querySelector('.primary').disabled=input.form.querySelector('[data-do="add-media"]').disabled=false;
+    if(items.some(m=>!m.src))return;
+    if(isPost){draft.attachments.push(...items);renderAttachments();$('#upload-status').textContent='';}
     else {byPlan(activePlan).pictures.push(...items);persist();paint();planView(activePlan);}
   });
   async function boot() {
+    $('#mobile-tabs').innerHTML=[['home','Home','home'],['bubbles','Bubbles','circles'],['messages','DMs','message'],['profile','Profile','person']].map(([path,label,symbol])=>
+      `<a href="#/${path}">${icon(symbol,23)}<span>${label}</span></a>`).join('');
     try {
       const saved=await BubbleStore.load();
       if(saved){
         bubbles.splice(0,bubbles.length,...saved.bubbles);Object.assign(people[me],saved.profile);
         connections.clear();for(const [id,value] of saved.connections)connections.set(id,value);demoStart=saved.clock;
+        if(saved.dmThreads){dmThreads.clear();for(const [who,log] of saved.dmThreads)dmThreads.set(who,log);}
       }
     }catch(e){storageAvailable=false;storageWarning('Browser storage is unavailable. You can explore, but changes will reset on refresh.');console.warn('Bubble storage:',e);}
     window.addEventListener('hashchange',route);route();$('#workspace').setAttribute('aria-busy','false');

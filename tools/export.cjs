@@ -62,7 +62,10 @@ function artboard(selector,assets) {
       if(parseFloat(c.borderBottomWidth))body+=rect(x,y+h-parseFloat(c.borderBottomWidth),w,parseFloat(c.borderBottomWidth),0,c.borderBottomColor);
       if(parseFloat(c.borderTopWidth))body+=rect(x,y,w,parseFloat(c.borderTopWidth),0,c.borderTopColor);
     }
-    if(el.matches('input,textarea,select')){
+    if(el.matches('input[type=checkbox]')){
+      body+=rect(x,y,w,h,3,el.checked?'#6542ac':'white','stroke="#aa9bb5"');
+      if(el.checked)body+=`<text x="${n(x+2)}" y="${n(y+h-2)}" font-size="${n(h)}" fill="white">✓</text>`;
+    }else if(el.matches('input,textarea,select')){
       const v=el.tagName==='SELECT'?el.selectedOptions[0]?.textContent:el.type==='file'?'Choose file…':el.value||el.placeholder||(el.type==='date'?'mm/dd/yyyy':el.type==='time'?'--:--':'');
       if(v)body+=`<text x="${n(x+11)}" y="${n(y+Math.min(h/2+5,23))}" font-family="Arial" font-size="13" fill="${c.color}">${esc(v)}</text>`;
     }else for(const child of el.childNodes){
@@ -86,10 +89,13 @@ async function run({rpc,evaluate,size}) {
   };
   await size(1360,1260);await frame('23-home','.shell');await size(1360,960);
   fs.writeFileSync(path.join(root,'preview.png'),Buffer.from((await rpc('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  await click('inbox');await frame('25-messages','.shell');await click('dm:Nina');await frame('26-direct-message','.shell');await click('home');
   await click('bubble:landers-st');await size(1360,1260);await frame('01-bubble-feed','.shell');await size(1360,960);
   await click('profile:Utkarsh');await frame('19-my-profile');await click('profile-edit');await frame('20-edit-profile');await click('close');
   await click('profile:Maria');await frame('21-member-profile');await click('shared-bubbles');await frame('22-shared-bubbles');await click('close');
-  await click('compose:activity');await frame('02-activity-post');await click('close');
+  await click('compose');
+  await click('activity:ate');await evaluate(`(()=>{const f=document.querySelector('#post-form').elements;f.subject.value='Marufuku Ramen';f.body.value='The broth was amazing.';f.body.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await frame('02-activity-post');await click('close');
   await click('thread:ramen');await frame('03-conversation');await click('close');
   await click('details:members');await frame('04-members');
   await click('edit-members');await frame('14-edit-members');await click('remove-member:John');await frame('15-remove-member');await click('edit-members');await click('details:members');
@@ -104,7 +110,14 @@ async function run({rpc,evaluate,size}) {
   await click('plan:stoop');await frame('08-dinner-plan');await click('link-pictures');await frame('09-link-pictures');await click('close');
   await click('plan:coast');await frame('10-trip-dates');await click('close');
   await click('tab:feed');await size(390,844);await frame('11-mobile-feed','.shell');
-  await click('switch');await frame('12-mobile-bubbles');await click('close');
-  await click('compose:media');await frame('13-captioned-media');
+  await evaluate(`document.querySelector('#mobile-tabs [href="#/bubbles"]').click()`);
+  await evaluate(`new Promise(resolve=>{if(document.querySelector('.bubbles-screen'))resolve();else window.addEventListener('hashchange',resolve,{once:true})})`);
+  await frame('12-mobile-bubbles','.shell');await click('bubble:landers-st');
+  await click('compose');
+  const {root:doc}=await rpc('DOM.getDocument'),{nodeId}=await rpc('DOM.querySelector',{nodeId:doc.nodeId,selector:'#post-media'});
+  await rpc('DOM.setFileInputFiles',{nodeId,files:[path.join(root,'assets','coast.svg')]});
+  await evaluate(`(async()=>{const el=document.querySelector('#post-attachments');if(!el.firstChild)await new Promise(resolve=>{const o=new MutationObserver(()=>{o.disconnect();resolve();});o.observe(el,{childList:true});});document.querySelector('[name=body]').value='A postcard from the coast.';})()`);
+  assets[await evaluate(`document.querySelector('#post-attachments img').src`)]=assets['assets/coast.svg'];
+  await frame('13-captioned-media');
 }
 inBrowser(run).catch(err=>{console.error(err);process.exitCode=1;});

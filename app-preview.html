@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bubble · Phone preview</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f1eafb;color:#30243c;font:16px/1.5 system-ui,sans-serif}
+    main{display:flex;align-items:center;justify-content:center;gap:clamp(28px,6vw,96px);min-height:100dvh;padding:20px}
+    section{max-width:31ch}h1{font:400 42px/1.05 Georgia,serif;margin:20px 0 12px}p{color:#594e63}
+    a{color:#53358e;font-weight:650}iframe{display:block;width:402px;height:min(856px,calc(100dvh - 40px));border:6px solid #332e38;border-radius:44px;background:#f8f6fa;box-shadow:0 0 0 2px #998f9f,0 14px 48px #392e432b}
+    @media(max-width:720px){main{display:block;padding:0}section{max-width:none;padding:10px 14px}section img,h1,p{display:none}iframe{width:100%;height:calc(100dvh - 48px);border:0;border-radius:0}}
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <img src="assets/bubble-wordmark.svg" width="126" height="36" alt="Bubble">
+      <h1>Phone preview</h1>
+      <p>Use the floating tab bar to switch between Home, Bubbles, DMs, and Profile. Open a circle, make a plan, or try a chat. Changes stay on this device.</p>
+      <a href="./index.html#/home">Open the demo full screen</a>
+      <p>On your phone, open the full-screen demo over HTTPS. In Safari, tap Share → Add to Home Screen. In Android Chrome, use the menu → Install app or Add to Home screen.</p>
+    </section>
+    <iframe src="./index.html#/home" title="Interactive Bubble phone preview"></iframe>
+  </main>
+</body>
+</html>

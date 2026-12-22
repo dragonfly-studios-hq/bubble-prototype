@@ -1,0 +1,6 @@
+[build]
+  command = "python3 tools/package-site.py"
+  publish = "dist/site"
+
+[build.environment]
+  NODE_VERSION = "22"

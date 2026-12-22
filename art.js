@@ -1,6 +1,8 @@
 const BubbleArt = (() => {
   const lines = {
     home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7"/>',
+    circles:'<circle cx="9" cy="13" r="6.5"/><path d="M10 5a6.4 6.4 0 1 1 7.5 10.1"/>',
+    person:'<circle cx="12" cy="7.6" r="3.8"/><path d="M4.8 20c.6-4.1 3-6.2 7.2-6.2s6.6 2.1 7.2 6.2z"/>',
     game:'<path d="M7 7h10q4 0 5 10 0 4-4 1l-2-2H8l-2 2q-4 3-4-1Q3 7 7 7Z"/><path d="M6 11h5m-2.5-2.5v5m6.5-2.5h.1m3 2h.1"/>',
     music:'<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/>',
     tools:'<path d="m4 20 7-7m0-4 6 6 3-3-7-7-4-1-3 3z"/>',

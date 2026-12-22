@@ -3,6 +3,15 @@ const {inBrowser,root}=require('./browser.cjs');
 inBrowser(async({rpc,evaluate,size,url})=>{
   const click=a=>evaluate(`(document.querySelector('dialog[open] [data-do="${a}"]')||document.querySelector('[data-do="${a}"]')).click()`);
   const value=(selector,v)=>evaluate(`document.querySelector(${JSON.stringify(selector)}).value=${JSON.stringify(v)}`);
+  const change=async(selector,v)=>{
+    await value(selector,v);await evaluate(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new Event('change',{bubbles:true}))`);
+  };
+  const activity=v=>click('activity:'+v);
+  const type=async(sel,s)=>{
+    await evaluate(`document.querySelector(${JSON.stringify(sel)}).focus()`);await value(sel,s);
+    await evaluate(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new Event('input',{bubbles:true}))`);
+  };
+  const includeVerdict=()=>evaluate(`document.querySelector('[name=includeVerdict]').click()`);
   const submit=id=>evaluate(`document.querySelector('#${id}').requestSubmit()`);
   const text=sel=>evaluate(`document.querySelector(${JSON.stringify(sel)}).innerText`);
   const top=()=>text('.post');
@@ -11,17 +20,42 @@ inBrowser(async({rpc,evaluate,size,url})=>{
     throw Error('Timed out waiting for '+expression);
   };
   const reload=async()=>{
-    await evaluate('window.beforeReload=true');await rpc('Page.reload');
+    // Let pending IndexedDB transactions finish before discarding the document.
+    await evaluate('BubbleStore.load().then(()=>{window.beforeReload=true})');await rpc('Page.reload');
     await wait(`!window.beforeReload && !!document.querySelector('#workspace[aria-busy=false]')`);
   };
-  const file=async(selector,name)=>{
+  const file=async(selector,...names)=>{
     const {root:doc}=await rpc('DOM.getDocument');
     const {nodeId}=await rpc('DOM.querySelector',{nodeId:doc.nodeId,selector});
-    await rpc('DOM.setFileInputFiles',{nodeId,files:[path.join(root,'assets',name)]});
-    await wait(`!!document.querySelector('#post-form .attachment')`);
+    await rpc('DOM.setFileInputFiles',{nodeId,files:names.map(name=>path.join(root,'assets',name))});
+    await wait(`!!document.querySelector('#post-form .attachment') && !document.querySelector('#post-media').disabled`);
   };
   const names=['Landers St','SF Fam','Undergrad bubs','Run club','GTA online','Cooking club'];
   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.directory-card h3'),n=>n.textContent)`),names);
+  const allMessages=()=>evaluate(`document.querySelector('#workspace [data-do=inbox]').click()`);
+  const mainPaneChat=()=>evaluate(`(()=>{
+    const side=document.querySelector('#sidebar').getBoundingClientRect(), main=document.querySelector('main').getBoundingClientRect();
+    return !!document.querySelector('main #dm-form') && !document.querySelector('dialog[open]') &&
+      (innerWidth>680 ? side.width>0 && main.left>=side.right : side.width===0 && main.width===document.documentElement.clientWidth) &&
+      document.querySelector('#dm-form button').getBoundingClientRect().bottom<=(innerWidth>680?innerHeight:document.querySelector('#mobile-tabs').getBoundingClientRect().top);
+  })()`);
+  await click('inbox');assert.match(await text('.dm-list'),/Nina Bell[\s\S]+John Park/);assert.ok(!await evaluate(`document.querySelector('#dm-form')`));
+  await click('dm:Nina');await evaluate(`document.querySelector('.sidebar-chats [data-do="dm:John"]').click()`);
+  assert.equal(await text('main h1'),'John Park');assert.equal(await text('.sidebar-chat[aria-current=page]'),'John Park');await allMessages();
+  await click('dm-new');assert.equal(await text('main h1'),'New message');assert.doesNotMatch(await text('.dm-list'),/Utkarsh Roy/);
+  await click('dm:Nina');assert.match(await text('.dm-log'),/pancake question[\s\S]+parchment/);assert.ok(await mainPaneChat());
+  await evaluate('history.back()');await wait(`location.hash==='#/messages/new' && document.querySelector('main h1')?.textContent==='New message'`);
+  await allMessages();await click('home');
+  await click('bubble:landers-st');await click('profile:Maria');await click('dm:Maria');
+  assert.match(await text('main'),/Say hello to Maria/);
+  await value('#dm-form textarea','   ');await submit('dm-form');assert.equal(await evaluate(`document.querySelectorAll('.dm-log li').length`),0);
+  const message='Saving you a seat <near the window>.';
+  await value('#dm-form textarea',message);await submit('dm-form');await reload();
+  assert.equal(await evaluate('location.hash'),'#/messages/Maria');assert.equal(await text('.dm-log p'),message);
+  await allMessages();assert.match(await text('.dm-list .digest-row'),/Maria Cruz[\s\S]+You: Saving you a seat/);await click('home');
+  await click('bubble:sf-fam');assert.doesNotMatch(await text('#workspace'),/Saving you a seat/);
+  await click('profile:Maria');await click('dm:Maria');assert.equal(await text('.dm-log p'),message);
+  await allMessages();await click('dm:John');assert.doesNotMatch(await text('.dm-log'),/Saving you a seat/);await click('home');
   const allTypes=new Set();
   for(const id of ['landers-st','sf-fam','undergrad-bubs','run-club','gta-online','cooking-club']){
     await click('bubble:'+id);assert.equal(await evaluate('location.hash'),'#/b/'+id);
@@ -56,13 +90,18 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   await click('thread:ramen');await value('[name=reply]','Window table, please.');await submit('reply-form');await click('close');
   await click('thread:library');assert.doesNotMatch(await text('dialog'),/Window table/);await click('close');
   await click('thread:ramen');await reload();assert.match(await text('dialog'),/Window table/);await click('close');
-  await click('compose:text');await value('[name=body]','A plain text note.');await submit('post-form');assert.match(await top(),/plain text/);
-  await click('compose:activity');await click('template:watched');await value('[name=subject]','A second feature');await value('[name=with]','Ryan');
-  await value('[name=verdict]','It was okay');await submit('post-form');
-  assert.match(await top(),/A second feature[\s\S]+Ryan[\s\S]+It was okay/);
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.compose-bar button'),b=>b.innerText.trim())`),['Create post','Create plan']);
+  await click('compose');assert.ok(await evaluate(`document.querySelector('#title-fields').hidden && document.querySelector('#recommendation-fields').hidden`));
+  assert.doesNotMatch(await text('.activity-options'),/just sharing/i);
+  await submit('post-form');assert.ok(await evaluate(`!!document.querySelector('#post-form')`));
+  await type('[name=body]','I read Ki. A plain text note.');await submit('post-form');assert.match(await top(),/plain text/);
+  assert.ok(!await evaluate(`document.querySelector('.post').querySelector('.stamp')`));
+  await click('compose');await activity('watched');await value('[name=subject]','A second feature');
+  await change('[name=verdict]','It was okay');await type('[name=body]','Ryan loved it.');await includeVerdict();await submit('post-form');
+  assert.match(await top(),/A second feature[\s\S]+Ryan loved it[\s\S]+It was okay/);
   await click('profile:Utkarsh');assert.ok((await profileOrder()).indexOf('Landers St')<before.indexOf('Landers St'));await click('close');
-  await click('compose:activity');assert.equal(await evaluate(`document.querySelectorAll('[data-do^="template:"]').length`),12);
-  await click('template:spotted');await value('[name=subject]','A very bold hummingbird');await submit('post-form');
+  await click('compose');await activity('spotted');await type('[name=subject]','A very bold hummingbird');await type('[name=body]','It was amazing!');
+  assert.match(await evaluate(`document.querySelector('[name=verdict]').selectedOptions[0].text`),/Highly recommend/);await submit('post-form');
   assert.doesNotMatch(await top(),/recommend|okay/i);
   await click('details:members');assert.match(await text('.people-list'),/Claire Nolan/);
   await click('details:recommendations');assert.match(await text('dialog'),/A second feature/);assert.doesNotMatch(await text('dialog'),/plain text|hummingbird/);await click('close');
@@ -72,13 +111,55 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   await click('thread:ramen');await reload();assert.match(await text('dialog'),/Window table/);await click('close');
   assert.equal(await evaluate(`document.querySelector('.tabs [aria-current=page]').dataset.do`),'tab:recommendations');
   await click('bubble:gta-online');await click('tab:recommendations');assert.match(await text('#workspace'),/No recommendations in this bubble yet/);
-  await click('bubble:landers-st');
+  await click('bubble:sf-fam');await click('compose');await activity('read');
+  await type('#activity-input','My own title');await includeVerdict();await submit('post-form');
+  assert.ok(await evaluate(`!!document.querySelector('#post-form')`));await includeVerdict();
+  await type('#activity-input','Mar');assert.equal(await text('#activity-matches'),'');
+  await type('#activity-input','Ki');
+  assert.match(await text('#activity-matches'),/The Kite Runner[\s\S]+King Lear/);
+  for(const key of ['ArrowDown','Enter'])await rpc('Input.dispatchKeyEvent',{type:'keyDown',key});
+  assert.equal(await evaluate(`document.querySelector('#activity-input').value`),'The Kite Runner');
+  await activity('watched');await type('#activity-input','Sev');assert.match(await text('#activity-matches'),/Severance/);assert.equal(await text('#selected-item'),'');
+  await activity('played');await type('#activity-input','Sta');await change('[name=gameFormat]','Board game');
+  assert.match(await text('#activity-matches'),/Star Realms/);assert.doesNotMatch(await text('#activity-matches'),/Stardew/);
+  await activity('ran');await type('#activity-input','Sun');assert.match(await text('#match-0'),/Sunset Spring 4K/);
+  await activity('listened');await type('#activity-input','Hid');await click('match:0');
+  await value('[name=related]','0');await evaluate(`document.querySelector('[name=related]').dispatchEvent(new Event('change',{bubbles:true}))`);
+  assert.match(await text('#selected-item'),/Gift of Other People/);
+  await activity('ate');await type('#activity-input','Ma');
+  assert.match(await text('#match-0'),/Marufuku Ramen[\s\S]+Japantown/);await click('match:0');
+  await type('[name=body]','I ordered the tonkotsu ramen and it was amazing, but the karage chicken was a miss.');
+  assert.equal(await evaluate(`document.querySelector('[name=verdict]').selectedOptions[0].text`),'Mixed · Marufuku Ramen');
+  assert.ok(!await evaluate(`document.querySelector('[name=includeVerdict]').checked`));
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('optgroup option'),o=>o.text)`),[
+    'Highly recommend · tonkotsu ramen','Don’t recommend · karage chicken','Mixed · Marufuku Ramen'
+  ]);
+  await evaluate(`document.querySelector('optgroup option').selected=true`);await includeVerdict();await file('#post-media','coast.svg','stoop.webm');await submit('post-form');
+  assert.equal(await text('.post h3'),'Marufuku Ramen');assert.match(await top(),/Highly recommend · tonkotsu ramen/);
+  assert.equal(await evaluate(`document.querySelector('.post').querySelectorAll('.attachment').length`),2);
+  assert.match(await evaluate(`document.querySelector('.post .item-links a').href`),/^https:\/\/www.google.com\/maps\/search/);
+  await click('tab:recommendations');await evaluate(`document.querySelector('.history-row').click()`);
+  await evaluate(`document.querySelector('dialog [data-do^="edit-verdict:"]').click()`);
+  await evaluate(`document.querySelector('option[data-target="karage chicken"]').selected=true`);await submit('verdict-form');
+  await reload();assert.match(await text('dialog .verdict'),/Don’t recommend · karage chicken/);await click('close');
+  assert.match(await text('.history-row'),/karage chicken[\s\S]+Don’t recommend/);
+  await evaluate(`document.querySelector('.history-row').click();document.querySelector('dialog [data-do^="edit-verdict:"]').click()`);
+  await value('[name=verdict]','');await submit('verdict-form');await click('close');assert.doesNotMatch(await text('#workspace'),/karage chicken/);
+  await click('bubble:landers-st');await click('compose');await activity('ate');await type('#activity-input','Mar');
+  assert.match(await text('#match-0'),/John in this bubble/);await click('match:0');
+  await type('[name=body]','Dinner there next Fri at 7');assert.ok(!await evaluate(`document.querySelector('#plan-form')`));
+  await submit('post-form');await evaluate(`document.querySelector('.post .item-links [data-do="thread:ramen"]').click()`);
+  assert.match(await text('dialog'),/John[\s\S]+broth alone/);assert.ok(!await evaluate(`document.querySelector('dialog [data-do^="edit-verdict:"]')`));await click('close');
+  await click('bubble:landers-st');await click('compose');await file('#post-media','coast.svg','stoop.webm');
+  await click('remove-media:0');await submit('post-form');await reload();
+  assert.ok(await evaluate(`document.querySelector('.post').querySelectorAll('video').length===1 && !document.querySelector('.post').querySelector('h3,img.attachment')`));
   for(const [name,sel] of [['coast.svg','img'],['stoop.webm','video']]){
-    await click('compose:media');await file('#post-media',name);await value('[name=body]','Caption '+name);await submit('post-form');
+    await click('compose');await file('#post-media',name);await activity('read');await type('[name=subject]','Kindred');await value('[name=body]','Caption '+name);await activity('read');
+    assert.ok(await evaluate(`document.querySelector('#title-fields').hidden && !document.querySelector('.activity-options [aria-pressed=true]')`));await submit('post-form');
     assert.match(await top(),/Caption/);assert.ok(await evaluate(`!!document.querySelector('.post ${sel}.attachment')`));
   }
   assert.equal(await evaluate(`(async()=>{const v=document.querySelector('video');v.muted=true;await v.play();v.pause();return Math.round(v.duration)})()`),3);
-  await click('tab:plans');await click('plan-new');
+  await click('plan-new');
   await value('[name=title]','Two possible weekends');await value('[name=starts]','2026-07-03');await value('[name=ends]','2026-07-05');
   await click('add-range');await value('.date-fields:last-child [name=starts]','2026-07-10');await value('.date-fields:last-child [name=ends]','2026-07-12');
   await value('[name=time]','17:00');await value('[name=place]','North steps');await value('[name=choices]','Ramen\nTacos');await submit('plan-form');
@@ -87,7 +168,7 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   await click('vote:date:1');await click('vote:option:0');await click('rsvp:Yes');await click('rsvp:Maybe');
   await reload();assert.equal(await evaluate(`document.querySelector('[data-do="vote:date:1"]').getAttribute('aria-pressed')`),'true');
   assert.match(await text('dialog'),/Yes · 0[\s\S]+Maybe · 1/);
-  await click('link-pictures');await click('attach:porch');assert.match(await text('dialog'),/Plan pictures · 1/);
+  await click('link-pictures');await click('attach:porch:0');assert.match(await text('dialog'),/Plan pictures · 1/);
   await click('link-pictures');await value('[name=url]','https://example.com/album/sunset.jpg');await submit('picture-url');
   assert.match(await text('dialog'),/Plan pictures · 2/);await click('close');
   await click('plan-new');await click('add-range');
@@ -102,7 +183,7 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   const seriesDates=await evaluate(`Array.from(document.querySelector('#series-gathering').options,o=>o.textContent)`);
   assert.deepEqual(seriesDates,['1. Jan 31, 2028 · 7:00 PM','2. Feb 29, 2028 · 7:00 PM','3. Mar 31, 2028 · 7:00 PM']);
   const gathering=i=>evaluate(`(()=>{const s=document.querySelector('#series-gathering');s.selectedIndex=${i};s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  await click('rsvp:Yes');await click('vote:option:1');await click('link-pictures');await click('attach:porch');
+  await click('rsvp:Yes');await click('vote:option:1');await click('link-pictures');await click('attach:porch:0');
   await gathering(1);assert.match(await text('dialog'),/Yes · 0[\s\S]+Plan pictures · 0/);
   assert.match(await text('dialog'),/Watch party lobby · Online/);
   assert.equal(await evaluate(`document.querySelector('[data-do="vote:option:1"]').getAttribute('aria-pressed')`),'false');
@@ -113,8 +194,20 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   await click('bubble:cooking-club');assert.doesNotMatch(await text('main'),/A second feature|North steps|Marufuku Ramen/);
   await click('details:members');await click('details:recommendations');assert.doesNotMatch(await text('dialog'),/A second feature/);
   await click('details:history');assert.doesNotMatch(await text('dialog'),/Two possible weekends/);await click('close');
-  await size(375,812);await click('switch');assert.match(await text('dialog'),/Landers St[\s\S]+SF Fam[\s\S]+Cooking club/);
-  await click('bubble:landers-st');await reload();assert.match(await top(),/Caption stoop.webm/);
+  assert.ok(await evaluate(`getComputedStyle(document.querySelector('#mobile-tabs')).display==='none'`));
+  await size(375,812);
+  const mobileTab=async path=>{
+    await evaluate(`document.querySelector('#mobile-tabs [href="#/${path}"]').click()`);
+    await wait(`location.hash==='#/${path}' && document.querySelector('#mobile-tabs [aria-current=page]')?.hash==='#/${path}'`);
+  };
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#mobile-tabs a'),a=>a.innerText)`),['Home','Bubbles','DMs','Profile']);
+  await mobileTab('home');assert.match(await text('main h1'),/Your people/);
+  await mobileTab('profile');assert.equal(await text('main h1'),'Utkarsh Roy');assert.match(await text('main .profile-card'),/A photo a day/);
+  await click('profile-edit');await click('profile-cancel');assert.ok(!await evaluate(`document.querySelector('dialog[open]')`));
+  await mobileTab('bubbles');await reload();assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('main .directory-card h3'),e=>e.textContent)`),names);
+  await evaluate('history.back()');await wait(`location.hash==='#/profile' && !!document.querySelector('main .profile-list')`);
+  await mobileTab('bubbles');await evaluate(`document.querySelector('main .directory-card').click()`);await wait(`!!document.querySelector('.compose-bar')`);
+  assert.equal(await text('#mobile-tabs [aria-current=page]'),'Bubbles');await reload();assert.match(await top(),/Caption stoop.webm/);
   assert.equal(await evaluate(`(async()=>{const v=document.querySelector('video');v.muted=true;await v.play();v.pause();return Math.round(v.duration)})()`),3);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   await click('details:members');await click('edit-members');await value('[name=person]','Nina');await submit('membership-form');
@@ -131,10 +224,14 @@ inBrowser(async({rpc,evaluate,size,url})=>{
     assert.doesNotMatch(await text('dialog'),/Edit members|End bubble for everyone/);
     await click('leave-bubble');await submit('membership-form');
   }
-  assert.match(await text('#workspace'),/No bubbles yet/);
-  await evaluate(`document.querySelector('#mobile-profile').click()`);assert.match(await text('.profile-list'),/No bubbles yet/);await click('close');
+  await mobileTab('bubbles');assert.match(await text('#workspace'),/No bubbles yet/);
+  await mobileTab('profile');assert.match(await text('.profile-list'),/No bubbles yet/);
   await reload();assert.match(await text('#workspace'),/No bubbles yet/);
+  await mobileTab('messages');await click('dm:Maria');assert.equal(await text('.dm-log p'),message);assert.ok(await mainPaneChat());assert.equal(await text('#mobile-tabs [aria-current=page]'),'DMs');await allMessages();
+  await evaluate(`location.hash='/messages/Claire'`);await wait(`location.hash==='#/messages'&&!document.querySelector('dialog[open]')`);
+  await click('home');
   await click('reset-demo');await click('confirm-reset');await wait(`document.querySelectorAll('.directory-card').length===6`);
+  await click('inbox');assert.doesNotMatch(await text('.dm-list'),/Maria Cruz|Saving you a seat/);await click('home');
   await click('bubble:landers-st');
   await click('details:members');await click('end-bubble');await value('[name=confirmation]','wrong bubble');await submit('membership-form');
   assert.match(await text('#panel-title'),/End Landers St/);
@@ -148,5 +245,18 @@ inBrowser(async({rpc,evaluate,size,url})=>{
   await rpc('Page.navigate',{url:url+'#/b/landers-st/post/ramen'});await wait(`location.hash==='#/home'`);
   assert.doesNotMatch(await text('#workspace'),/Landers St/);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  const manifest=await rpc('Page.getAppManifest');
+  assert.deepEqual(manifest.errors,[]);
+  const launch=new URL(JSON.parse(manifest.data).start_url,manifest.url).href;
+  await size(1360,960);await rpc('Page.navigate',{url:url+'app-preview.html'});
+  await wait(`!!document.querySelector('iframe')?.contentDocument?.querySelector('.directory-card')`);
+  assert.equal(await evaluate(`document.querySelector('section a').href`),launch);
+  assert.equal(await evaluate(`document.querySelector('iframe').contentWindow.innerWidth`),390);
+  await evaluate(`document.querySelector('iframe').contentDocument.querySelector('#mobile-tabs [href="#/bubbles"]').click()`);
+  await wait(`!!document.querySelector('iframe').contentDocument.querySelector('.bubbles-screen')`);
+  await evaluate(`document.querySelector('iframe').contentDocument.querySelector('.directory-card').click()`);
+  await wait(`!!document.querySelector('iframe').contentDocument.querySelector('.compose-bar')`);
+  await rpc('Page.navigate',{url:launch});await wait(`!!document.querySelector('.directory-card')`);
+  assert.deepEqual((await rpc('Page.getInstallabilityErrors')).installabilityErrors,[]);
   console.log('Bubble walkthrough passed.');
 }).catch(err=>{console.error(err);process.exitCode=1;});
