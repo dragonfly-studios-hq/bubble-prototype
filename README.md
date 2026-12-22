@@ -80,3 +80,7 @@ Edit `demo.js` for fixtures and templates, `bubble.js` for interactions and navi
 The real portal is in `account.html` and `account.js`. `npm ci && npm run test:accounts` runs the PostgreSQL migration and membership checks in PGlite and walks a configured package through a local browser/provider contract. These checks do **not** send email or certify a hosted Supabase configuration. Before inviting others, repeat the two-user walkthrough above with two mailboxes in separate browser profiles on the deployed HTTPS site.
 
 `node tools/smoke.cjs` exercises the walkthrough over local HTTP at a non-root path. After packaging, use `BUBBLE_SITE_DIR="$PWD/dist/site" node tools/smoke.cjs` to exercise the exact deployable folder. `node tools/export.cjs` regenerates the preview and editable SVG artboards in `frames/` for import into Figma. These development tools use Node.js and an isolated Google Chrome profile; set `CHROME_BIN` if Chrome isn’t installed in the usual macOS location.
+
+## iOS app (in progress)
+
+The native app lives in `apps/mobile` (Expo, React Native, TypeScript) and is part of an npm workspace, so run `npm ci` at the repository root. From the root: `npm run ios` opens the iOS Simulator (needs Xcode), and `npm run mobile -- test`, `lint` or `typecheck` run its checks. It is independent of the static web demo and account portal above.

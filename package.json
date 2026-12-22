@@ -1,13 +1,22 @@
 {
   "name": "bubble-prototype",
   "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "test:accounts": "node tools/accounts-db.cjs && node tools/accounts-browser.cjs"
+    "test:accounts": "node tools/accounts-db.cjs && node tools/accounts-browser.cjs",
+    "mobile": "npm run --workspace @bubble/mobile",
+    "ios": "npm run --workspace @bubble/mobile ios"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-test-renderer": "19.3.0"
   }
 }
