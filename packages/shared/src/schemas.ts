@@ -19,6 +19,10 @@ export const decision = z.enum(['approve', 'decline']);
 export const requestId = z.uuid('A request id is required.');
 
 export const postKind = z.enum(['update', 'major_update', 'activity']);
+// Limits from the design: 4 files per post, 20 MB each after compression, 30 s videos. The server enforces them too.
+export const MEDIA_LIMITS = { maxFiles: 4, maxBytes: 20 * 1024 * 1024, maxVideoMs: 30_000 } as const;
+export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4']);
+export const mediaIds = z.array(z.guid()).max(MEDIA_LIMITS.maxFiles, 'Use up to 4 files in a post.');
 export const activityType = z.enum([
   'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music',
 ]);
@@ -76,6 +80,16 @@ export const referralReview = z.union([issuedInvitation, z.object({ status: z.li
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
 export const activity = z.object({ type: activityType, title: z.string(), verdict: verdict.nullable() });
+export const attachment = z.object({
+  id,
+  path: z.string(),
+  contentType: mediaType,
+  byteSize: z.number(),
+  durationMs: z.number().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+});
+export const uploadReservation = z.object({ mediaId: id, path: z.string() });
 export const post = z.object({
   id,
   bubbleId: id,
@@ -89,6 +103,7 @@ export const post = z.object({
   replyCount: z.number(),
   reactions,
   activity: activity.nullable(),
+  attachments: z.array(attachment),
 });
 export const reply = z.object({
   id,
@@ -119,6 +134,9 @@ export type PostKind = z.infer<typeof postKind>;
 export type ActivityType = z.infer<typeof activityType>;
 export type Verdict = z.infer<typeof verdict>;
 export type Activity = z.infer<typeof activity>;
+export type Attachment = z.infer<typeof attachment>;
+export type MediaType = z.infer<typeof mediaType>;
+export type UploadReservation = z.infer<typeof uploadReservation>;
 export type ActivityInput = z.infer<typeof activityInput>;
 export type Recommendation = z.infer<typeof recommendation>;
 export type RecommendationPage = z.infer<typeof recommendationPage>;

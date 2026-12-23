@@ -1,5 +1,7 @@
 import type { ActivityType, FeedCursor, Post, ReactionKey, Reply, Verdict } from '@bubble/shared';
 
+import { describeAttachments } from '@/media/rules';
+
 export const REACTIONS: { key: ReactionKey; emoji: string; label: string }[] = [
   { key: 'like', emoji: '👍', label: 'Like' },
   { key: 'love', emoji: '❤️', label: 'Love' },
@@ -44,8 +46,13 @@ export const activityHeadline = (post: Pick<Post, 'activity'>) =>
   post.activity ? `${activityLabel(post.activity.type)} ${post.activity.title}` : null;
 
 /** One readable line for screen readers and tests: the headline (activity), verdict and text. */
-export function postSummary(post: Pick<Post, 'activity' | 'body'>): string {
-  const parts = [activityHeadline(post), post.activity?.verdict ? verdictLabel(post.activity.verdict) : null, post.body];
+export function postSummary(post: Pick<Post, 'activity' | 'body' | 'attachments'>): string {
+  const parts = [
+    activityHeadline(post),
+    post.activity?.verdict ? verdictLabel(post.activity.verdict) : null,
+    post.body,
+    describeAttachments(post.attachments),
+  ];
   return parts.filter(Boolean).join('. ');
 }
 

@@ -1,6 +1,7 @@
 import type { Post, ReactionKey } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
 import { ReactionBar } from './ReactionBar';
 import { activityHeadline, formatWhen, kindLabel, postSummary, VERDICTS } from './rules';
@@ -42,6 +43,7 @@ export function PostCard({ post, onOpen, onToggle, busy }: Props) {
         ) : null}
         {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
       </Pressable>
+      <MediaGrid attachments={post.attachments} />
       <ReactionBar reactions={post.reactions} disabled={busy} onToggle={onToggle} />
       {onOpen ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${replies}. Open thread`} onPress={onOpen} hitSlop={6}>

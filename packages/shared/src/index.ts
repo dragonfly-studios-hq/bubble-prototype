@@ -8,12 +8,14 @@ export type {
   Activity,
   ActivityInput,
   ActivityType,
+  Attachment,
   Bubble,
   BubbleMember,
   CreateBubbleInput,
   FeedCursor,
   FeedPage,
   IssuedInvitation,
+  MediaType,
   Post,
   PostKind,
   PostThread,
@@ -26,6 +28,7 @@ export type {
   ReceivedInvitation,
   ReferralReview,
   Role,
+  UploadReservation,
   Verdict,
 } from './schemas';
 export type { Database, Json } from './database.types';

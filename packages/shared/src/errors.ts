@@ -39,7 +39,7 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/already a member/i, 'already_member'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else/i, 'version_conflict'],
-  [/Only a bubble admin|Only the author|Use leave/i, 'forbidden'],
+  [/Only a bubble admin|Only the author|Use leave|row-level security/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
   [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |A request id)/, 'invalid_input'],
 ];

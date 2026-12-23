@@ -35,8 +35,14 @@ export type Database = {
 "add_reply":
 { Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
                            },
+"begin_upload":
+{ Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_request": string,"p_width": number }; Returns: Json
+                           },
 "close_bubble":
 { Args: { "p_bubble": string }; Returns: undefined
+                           },
+"complete_upload":
+{ Args: { "p_byte_size": number,"p_duration_ms": number,"p_media": string }; Returns: undefined
                            },
 "create_bubble":
 { Args: { "p_description": string,"p_name": string,"p_request": string }; Returns: Json
@@ -45,7 +51,7 @@ export type Database = {
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
 "create_post":
-{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_kind": string,"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
+{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
                            },
 "decline_invite":
 { Args: { "p_invitation": string }; Returns: undefined
@@ -58,6 +64,9 @@ export type Database = {
                            },
 "edit_post":
 { Args: { "p_body": string,"p_post": string,"p_version": number }; Returns: Json
+                           },
+"forget_media":
+{ Args: { "p_ids": (string)[] }; Returns: undefined
                            },
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
@@ -80,6 +89,9 @@ export type Database = {
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
+"reject_upload":
+{ Args: { "p_media": string }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "p_bubble": string,"p_user": string }; Returns: undefined
                            },
@@ -100,6 +112,12 @@ export type Database = {
                            },
 "set_verdict":
 { Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
+                           },
+"stale_media":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"upload_info":
+{ Args: { "p_media": string,"p_user": string }; Returns: Json
                            }
           }
           Enums: {

@@ -1,0 +1,78 @@
+import { File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+
+import {
+  JPEG_QUALITY,
+  UNREADABLE_PROBLEM,
+  isGif,
+  isVideo,
+  limitProblem,
+  resizeFor,
+  type PickedAsset,
+  type PreparedFile,
+} from './rules';
+
+export type Picked = { files: PreparedFile[]; problems: string[] };
+
+const sizeOf = (uri: string) => {
+  try {
+    return new File(uri).size ?? 0;
+  } catch {
+    return 0;
+  }
+};
+
+/** Turns one picked asset into a file that can upload, or throws a message to show the person. */
+async function prepare(asset: PickedAsset): Promise<PreparedFile> {
+  if (isVideo(asset)) {
+    const durationMs = Math.round(asset.duration ?? 0);
+    const byteSize = asset.fileSize ?? sizeOf(asset.uri);
+    // A video with no readable length can't be checked against the 30 second limit.
+    const problem = durationMs > 0 ? limitProblem({ byteSize, durationMs }) : UNREADABLE_PROBLEM;
+    if (problem) throw new Error(problem);
+    return { uri: asset.uri, contentType: 'video/mp4', byteSize, durationMs, width: asset.width, height: asset.height };
+  }
+  if (isGif(asset)) {
+    const byteSize = asset.fileSize ?? sizeOf(asset.uri);
+    const problem = limitProblem({ byteSize, durationMs: null });
+    if (problem) throw new Error(problem);
+    return { uri: asset.uri, contentType: 'image/gif', byteSize, durationMs: null, width: asset.width, height: asset.height };
+  }
+  const context = ImageManipulator.manipulate(asset.uri);
+  const resize = resizeFor(asset.width, asset.height);
+  if (resize) context.resize(resize);
+  const saved = await (await context.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY });
+  const byteSize = sizeOf(saved.uri);
+  const problem = limitProblem({ byteSize, durationMs: null });
+  if (problem) throw new Error(problem);
+  return { uri: saved.uri, contentType: 'image/jpeg', byteSize, durationMs: null, width: saved.width, height: saved.height };
+}
+
+/**
+ * Opens the system photo picker for up to `slots` photos or videos. Photos are shrunk and re-encoded as JPEG,
+ * GIFs are kept as they are, and videos are exported as H.264 so they upload as MP4. Anything that can't be sent
+ * comes back as a message instead of a file.
+ */
+export async function pickFiles(slots: number): Promise<Picked> {
+  if (slots <= 0) return { files: [], problems: [] };
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images', 'videos'],
+    allowsMultipleSelection: true,
+    selectionLimit: slots,
+    orderedSelection: true,
+    videoExportPreset: ImagePicker.VideoExportPreset.H264_960x540,
+    quality: 1,
+  });
+  if (result.canceled) return { files: [], problems: [] };
+  const files: PreparedFile[] = [];
+  const problems: string[] = [];
+  for (const asset of result.assets.slice(0, slots)) {
+    try {
+      files.push(await prepare(asset));
+    } catch (error) {
+      problems.push(error instanceof Error && error.message ? error.message : UNREADABLE_PROBLEM);
+    }
+  }
+  return { files, problems };
+}
