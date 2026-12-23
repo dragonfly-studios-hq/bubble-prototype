@@ -13,10 +13,12 @@ type Props = {
   onToggle(key: ReactionKey, on: boolean): void;
   /** Starts a private message to the author about this post. Omit on your own posts. */
   onReplyPrivately?(): void;
+  /** Opens the report form. Omit on your own posts. */
+  onReport?(): void;
   busy?: boolean;
 };
 
-export function PostCard({ post, onOpen, onToggle, onReplyPrivately, busy }: Props) {
+export function PostCard({ post, onOpen, onToggle, onReplyPrivately, onReport, busy }: Props) {
   const major = post.kind === 'major_update';
   const headline = activityHeadline(post);
   const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
@@ -57,6 +59,11 @@ export function PostCard({ post, onOpen, onToggle, onReplyPrivately, busy }: Pro
           <Text style={styles.replies}>Reply privately</Text>
         </Pressable>
       ) : null}
+      {onReport ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Report post by ${post.authorName}`} onPress={onReport} hitSlop={6}>
+          <Text style={styles.report}>Report</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -73,4 +80,5 @@ const styles = StyleSheet.create({
   headline: { color: colors.ink, fontSize: 19, fontWeight: '700' },
   verdict: { alignSelf: 'flex-start', backgroundColor: colors.wash, borderRadius: 8, color: colors.brand, fontSize: 14, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3 },
   replies: { color: colors.brand, fontSize: 15, fontWeight: '600' },
+  report: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
 });

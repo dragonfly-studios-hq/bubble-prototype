@@ -670,6 +670,62 @@ describe('notifications against the real migration', () => {
   });
 });
 
+describe('safety against the real migration', () => {
+  const asked = (n: number) => `70000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let club: string;
+  let postId: string;
+  let replyId: string;
+
+  beforeAll(async () => {
+    club = (await cara.createBubble({ name: 'Safety club', requestId: asked(1) })).bubbleId;
+    await bob.acceptInvite({ token: (await cara.createInvite(club, 'bob@example.test')).token });
+    postId = (await cara.createPost({ bubbleId: club, kind: 'update', body: 'A post', requestId: asked(2) })).id;
+    replyId = (await bob.addReply({ postId, body: 'Not nice', requestId: asked(3) })).id;
+  });
+
+  it('mutes and unmutes a bubble you belong to', async () => {
+    expect(await bob.listMutes()).toEqual([]);
+    expect(await bob.setMute(club, true)).toEqual([club]);
+    expect(await bob.listMutes()).toEqual([club]);
+    expect(await bob.setMute(club, false)).toEqual([]);
+    expect(await code(alice.setMute(club, true))).toBe('not_found');
+  });
+
+  it('reports to admins without naming the reporter, and lets them remove or keep the content', async () => {
+    const receipt = await cara.report({ replyId }, 'harassment', 'rude');
+    expect(receipt.status).toBe('received');
+    expect((await cara.report({ replyId }, 'harassment')).id).toBe(receipt.id);
+    const open = await cara.listReports(club);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ kind: 'reply', reason: 'harassment', excerpt: 'Not nice', postId, author: { displayName: 'Bob' } });
+    expect(JSON.stringify(open)).not.toMatch(/reporter/i);
+    expect(await code(bob.listReports(club))).toBe('forbidden');
+    await cara.resolveReport(receipt.id, 'remove');
+    expect(await cara.listReports(club)).toEqual([]);
+    expect((await bob.getPost(postId)).replies).toHaveLength(0);
+  });
+
+  it('keeps a private-message report away from bubble admins and rejects bad targets', async () => {
+    const sent = await bob.sendDm({ recipientId: uid(3), body: 'Hello there', requestId: asked(4) });
+    expect((await cara.report({ messageId: sent.message.id }, 'spam')).status).toBe('received');
+    expect(await cara.listReports(club)).toEqual([]);
+    expect(await code(bob.report({ messageId: sent.message.id }, 'spam'))).not.toBe('resolved');
+    expect(await code(cara.report({ postId }, 'spam'))).not.toBe('resolved');
+    // @ts-expect-error a report needs a known reason
+    expect(await code(cara.report({ postId }, 'boring'))).toBe('invalid_input');
+  });
+
+  it('requests, shows and cancels account deletion', async () => {
+    expect(await alice.getAccountDeletion()).toBeNull();
+    const requested = await alice.requestAccountDeletion();
+    expect(new Date(requested.deleteAfter).getTime() - new Date(requested.requestedAt).getTime()).toBe(7 * 86_400_000);
+    expect(await alice.getAccountDeletion()).toEqual(requested);
+    expect((await alice.requestAccountDeletion()).requestedAt).toBe(requested.requestedAt);
+    await alice.cancelAccountDeletion();
+    expect(await alice.getAccountDeletion()).toBeNull();
+  });
+});
+
 describe('error mapping and ids', () => {
   it('maps transport and auth failures', () => {
     expect(toBubbleError(new TypeError('Failed to fetch')).code).toBe('network');

@@ -224,6 +224,7 @@ export default function Home() {
         ) : null}
       </ScrollView>
       <View style={styles.footer}>
+        <Button label="Account" variant="quiet" onPress={() => router.push('/account')} />
         <Button label="Sign out" variant="quiet" onPress={() => signOut()} />
       </View>
     </SafeAreaView>

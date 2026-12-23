@@ -1,18 +1,25 @@
 import type { DmMessage } from '@bubble/shared';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatWhen } from '@/feed/rules';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
 import { messageSummary, sourceQuote } from './rules';
 
-/** One message, mine on the right. A private reply carries a quote of what it answers. */
-export function MessageBubble({ message, mine }: { message: DmMessage; mine: boolean }) {
+/**
+ * One message, mine on the right. A private reply carries a quote of what it answers. Pass `onReport` for
+ * someone else's message: pressing and holding it, or the Report action in VoiceOver, opens the report form.
+ */
+export function MessageBubble({ message, mine, onReport }: { message: DmMessage; mine: boolean; onReport?(): void }) {
   const quote = sourceQuote(message.source);
   const who = mine ? 'You' : message.senderName;
   return (
-    <View
+    <Pressable
       accessible
+      accessibilityActions={onReport ? [{ name: 'report', label: 'Report message' }] : undefined}
+      onAccessibilityAction={onReport ? () => onReport() : undefined}
+      onLongPress={onReport}
+      delayLongPress={400}
       accessibilityLabel={`${who}, ${formatWhen(message.createdAt)}: ${messageSummary(message)}`}
       style={[styles.row, mine ? styles.mine : styles.theirs]}>
       <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
@@ -30,7 +37,7 @@ export function MessageBubble({ message, mine }: { message: DmMessage; mine: boo
         {message.body ? <Text style={[styles.body, mine && styles.onBrand]}>{message.body}</Text> : null}
       </View>
       <Text style={styles.when}>{formatWhen(message.createdAt)}</Text>
-    </View>
+    </Pressable>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ReportTarget } from '@bubble/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +11,7 @@ import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
 import { DmComposer, type PrivateReply } from '@/messages/DmComposer';
 import { MessageBubble } from '@/messages/MessageBubble';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { sendBlockReason } from '@/messages/rules';
 import { useConversation } from '@/messages/useConversation';
 
@@ -23,6 +25,7 @@ export default function Conversation() {
   const convo = useConversation(params.userId);
   const block = useAction();
   const [refreshing, setRefreshing] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   // A private reply starts from a post or reply; sending, or dropping it, makes later messages ordinary.
   const [replyingTo, setReplyingTo] = useState<PrivateReply | null>(
     params.postId || params.replyId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, label: params.about ?? 'this post' } : null,
@@ -111,7 +114,13 @@ export default function Conversation() {
           inverted
           data={convo.messages}
           keyExtractor={(message) => message.id}
-          renderItem={({ item }) => <MessageBubble message={item} mine={item.senderId === myId} />}
+          renderItem={({ item }) => (
+            <MessageBubble
+              message={item}
+              mine={item.senderId === myId}
+              onReport={item.senderId === myId ? undefined : () => setReporting({ messageId: item.id })}
+            />
+          )}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           onEndReached={() => void convo.loadOlder()}
@@ -147,6 +156,7 @@ export default function Conversation() {
           />
         )}
       </KeyboardAvoidingView>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </SafeAreaView>
   );
 }
