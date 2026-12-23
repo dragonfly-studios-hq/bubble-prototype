@@ -32,6 +32,9 @@ export type Database = {
             "accept_invite":
 { Args: { "p_invitation"?: string,"p_token"?: string }; Returns: Json
                            },
+"add_reply":
+{ Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
+                           },
 "close_bubble":
 { Args: { "p_bubble": string }; Returns: undefined
                            },
@@ -41,17 +44,35 @@ export type Database = {
 "create_invite":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
+"create_post":
+{ Args: { "p_body": string,"p_bubble": string,"p_kind": string,"p_request": string }; Returns: Json
+                           },
 "decline_invite":
 { Args: { "p_invitation": string }; Returns: undefined
                            },
+"delete_post":
+{ Args: { "p_post": string }; Returns: undefined
+                           },
+"delete_reply":
+{ Args: { "p_reply": string }; Returns: undefined
+                           },
+"edit_post":
+{ Args: { "p_body": string,"p_post": string,"p_version": number }; Returns: Json
+                           },
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
+                           },
+"get_post":
+{ Args: { "p_post": string }; Returns: Json
                            },
 "get_profile":
 { Args: { "p_user": string }; Returns: Json
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
+                           },
+"list_feed":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
@@ -70,6 +91,9 @@ export type Database = {
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
+                           },
+"set_reaction":
+{ Args: { "p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json
                            }
           }
           Enums: {

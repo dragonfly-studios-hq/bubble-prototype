@@ -12,6 +12,7 @@ export type BubbleErrorCode =
   | 'too_many_pending'
   | 'already_member'
   | 'not_member'
+  | 'version_conflict'
   | 'network'
   | 'invalid_response'
   | 'unknown';
@@ -37,9 +38,10 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/too many pending/i, 'too_many_pending'],
   [/already a member/i, 'already_member'],
   [/not an active member/i, 'not_member'],
-  [/Only a bubble admin|Use leave/i, 'forbidden'],
+  [/changed by someone else/i, 'version_conflict'],
+  [/Only a bubble admin|Only the author|Use leave/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
-  [/^(Use a |Enter a |Choose |Provide |A request id)/, 'invalid_input'],
+  [/^(Use a |Use 1–|Enter a |Choose |Provide |A request id)/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */
