@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { InvitationCard } from '@/account/InvitationCard';
 import { hasUnusableLink, orderInvitations } from '@/account/invitations';
-import { useAuth } from '@/auth/AuthProvider';
 import { EventCard } from '@/events/EventCard';
 import { ActionRow } from '@/home/ActionRow';
 import { PinnedBubbles } from '@/home/PinnedBubbles';
@@ -16,17 +15,16 @@ import { ThreadRow } from '@/home/ThreadRow';
 import { useHome } from '@/home/useHome';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
-import { unreadLabel } from '@/messages/rules';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { UnreadBadge } from '@/messages/UnreadBadge';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Backdrop } from '@/ui/Glass';
 import { Section } from '@/ui/Section';
 
 export default function Home() {
   const router = useRouter();
-  const { signOut } = useAuth();
   const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
   const { status, home, problem: homeProblem, refresh, setPins } = useHome();
   const [reordering, setReordering] = useState(false);
@@ -47,7 +45,6 @@ export default function Home() {
   );
 
   if (!account) return null;
-  const pinnedIds = new Set(home?.pins.map((pin) => pin.id));
 
   async function changePins(run: () => Promise<PinnedBubble[]>) {
     setPinBusy(true);
@@ -77,11 +74,12 @@ export default function Home() {
   const shownProblem = pinProblem ?? problem ?? (status === 'error' ? homeProblem : null);
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <Backdrop>
+    <SafeAreaView edges={['top']} style={styles.screen}>
       <ScrollView
         contentContainerStyle={styles.body}
+        contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}>
-        <Text style={styles.eyebrow}>Signed in as {account.email}</Text>
         <Text accessibilityRole="header" style={styles.title}>
           Hi, {account.displayName}
         </Text>
@@ -152,17 +150,6 @@ export default function Home() {
           </Pressable>
         ) : null}
 
-        {home ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={home.unreadMessages > 0 ? `Messages, ${unreadLabel(home.unreadMessages)}` : 'Messages'}
-            onPress={() => router.push('/messages')}
-            style={({ pressed }) => [styles.messages, pressed && styles.pressed]}>
-            <Text style={styles.messagesLabel}>Messages</Text>
-            <UnreadBadge count={home.unreadMessages} />
-          </Pressable>
-        ) : null}
-
         {home && home.recent.length > 0 ? (
           <Section title="Recent conversations">
             {home.recent.map((thread) => (
@@ -183,39 +170,11 @@ export default function Home() {
           </Section>
         ) : null}
 
-        <Section title="Your bubbles">
-          {account.bubbles.length === 0 ? <Text style={styles.copy}>You’re not in any bubbles yet.</Text> : null}
-          {account.bubbles.map((bubble) => {
-            const pinned = pinnedIds.has(bubble.id);
-            return (
-              <View key={bubble.id} style={styles.bubbleRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={bubble.name}
-                  onPress={() => openBubble(bubble.id)}
-                  style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
-                  <Text style={styles.bubbleName}>{bubble.name}</Text>
-                  <Text style={styles.bubbleMeta}>
-                    {bubble.members.length} {bubble.members.length === 1 ? 'member' : 'members'}
-                    {bubble.role === 'admin' ? ' · Admin' : ''}
-                  </Text>
-                </Pressable>
-                {home ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={pinned ? `Unpin ${bubble.name}` : `Pin ${bubble.name}`}
-                    accessibilityState={{ disabled: pinBusy, selected: pinned }}
-                    disabled={pinBusy}
-                    onPress={() => void changePins(() => api.setPin(bubble.id, !pinned))}
-                    style={[styles.pin, pinned && styles.pinOn, pinBusy && styles.pressed]}>
-                    <Text style={[styles.pinText, pinned && styles.pinTextOn]}>{pinned ? 'Pinned' : 'Pin'}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })}
-          <Button label="Create a bubble" variant={account.bubbles.length === 0 ? 'primary' : 'quiet'} onPress={() => router.push('/create-bubble')} />
-        </Section>
+        <Button
+          label="Create a bubble"
+          variant={account.bubbles.length === 0 ? 'primary' : 'quiet'}
+          onPress={() => router.push('/create-bubble')}
+        />
 
         {shownProblem ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -223,30 +182,17 @@ export default function Home() {
           </Text>
         ) : null}
       </ScrollView>
-      <View style={styles.footer}>
-        <Button label="Account" variant="quiet" onPress={() => router.push('/account')} />
-        <Button label="Sign out" variant="quiet" onPress={() => signOut()} />
-      </View>
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   body: { gap: 24, paddingHorizontal: 24, paddingVertical: 24 },
-  footer: { paddingHorizontal: 28, paddingBottom: 12 },
-  eyebrow: { color: colors.brand, fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
-  title: { color: colors.ink, fontSize: 40, fontWeight: '700', marginTop: -16 },
+  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
   copy: { color: colors.quiet, fontSize: 16 },
-  bubbleRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  bubble: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flex: 1, gap: 2, padding: 16 },
   pressed: { opacity: 0.7 },
-  bubbleName: { color: colors.ink, fontSize: 19, fontWeight: '600' },
-  bubbleMeta: { color: colors.quiet, fontSize: 15 },
-  pin: { alignItems: 'center', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 44, minWidth: 64, paddingHorizontal: 10 },
-  pinOn: { backgroundColor: colors.wash, borderColor: colors.brand },
-  pinText: { color: colors.quiet, fontSize: 14, fontWeight: '700' },
-  pinTextOn: { color: colors.brand },
   messages: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'space-between', padding: 16 },
   messagesLabel: { color: colors.ink, fontSize: 19, fontWeight: '600' },
   notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },

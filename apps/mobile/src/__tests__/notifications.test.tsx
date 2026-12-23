@@ -79,7 +79,7 @@ describe('what a notification says and where it leads', () => {
   });
 
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
-    expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/messages');
+    expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'surprise' })).toBeNull();

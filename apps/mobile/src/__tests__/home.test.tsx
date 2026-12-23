@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BubbleError, type EventSummary, type Home, type HomeAction, type HomeThread } from '@bubble/shared';
 
-import Landing from '@/app/(signed-in)/index';
+import Landing from '@/app/(signed-in)/(tabs)/index';
 import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threadPreview, viewerTime, zonedParts } from '@/home/rules';
 import { api } from '@/lib/supabase';
 
@@ -141,15 +141,12 @@ describe('home screen', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Cara, 2 unread messages, See you at six' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-cara' } });
     expect(screen.getByRole('button', { name: /Book club, Grace/ })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Messages, 2 unread messages' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/messages');
   });
 
-  it('prefixes your own last message and keeps the Messages entry when nothing is unread', async () => {
+  it('prefixes your own last message', async () => {
     mockApi.getHome.mockResolvedValue(home({ recent: [dmThread(0, 'u-me')] }));
     render(<Landing />);
     expect(await screen.findByRole('button', { name: 'Cara, Message, You: See you at six' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Messages' })).toBeTruthy();
   });
 
   it('shows how many notifications are waiting and opens them', async () => {
@@ -168,7 +165,6 @@ describe('home screen', () => {
     expect(screen.queryByText('Pinned')).toBeNull();
     expect(screen.queryByText('Recent conversations')).toBeNull();
     expect(screen.queryByText('Coming up')).toBeNull();
-    expect(screen.getByText('Your bubbles')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create a bubble' })).toBeTruthy();
   });
 
@@ -197,16 +193,6 @@ describe('home screen', () => {
     await waitFor(() => expect(mockRefreshAccount).toHaveBeenCalled());
   });
 
-  it('pins a bubble and shows it in the pinned list', async () => {
-    mockApi.getHome.mockResolvedValue(home());
-    mockApi.setPin.mockResolvedValue([{ id: B2, name: 'Hiking' }]);
-    render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Pin Hiking' }));
-    expect(mockApi.setPin).toHaveBeenCalledWith(B2, true);
-    expect(await screen.findByRole('button', { name: 'Open Hiking' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Unpin Hiking' })).toBeTruthy();
-  });
-
   it('reorders pins and saves the new order', async () => {
     const pins = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
     mockApi.getHome.mockResolvedValue(home({ pins }));
@@ -231,14 +217,12 @@ describe('home screen', () => {
     await waitFor(() => expect(mockApi.getHome).toHaveBeenCalledTimes(2));
   });
 
-  it('keeps the bubbles and invitations usable when Home cannot load', async () => {
+  it('keeps invitations usable when Home cannot load', async () => {
     mockAccount.invitations = [{ id: '00000000-0000-4000-8000-00000000c002', bubbleName: 'Chess', invitedBy: null, expiresAt: '2030-01-01T00:00:00Z', fromLink: false }];
     mockApi.getHome.mockRejectedValue(new BubbleError('network', 'Could not reach Bubble.'));
     render(<Landing />);
     expect(await screen.findByText('Could not reach Bubble.')).toBeTruthy();
     expect(screen.getByText('Invitation to Chess')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Book club' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Pin Hiking' })).toBeNull();
     mockAccount.invitations = [];
   });
 });

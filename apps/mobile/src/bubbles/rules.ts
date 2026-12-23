@@ -30,3 +30,11 @@ export function orderMembers(members: BubbleMember[]): BubbleMember[] {
 
 // Custom-scheme link for now; a universal link replaces it once the web domain exists.
 export const inviteLink = (token: string) => `bubble://invite/${token}`;
+
+// Pinned bubbles keep the order they were pinned in; the rest stay in the order the account lists them.
+export function splitBubbles(bubbles: Bubble[], pinnedIds: string[]): { pinned: Bubble[]; others: Bubble[] } {
+  const byId = new Map(bubbles.map((bubble) => [bubble.id, bubble]));
+  const pinned = pinnedIds.flatMap((id) => byId.get(id) ?? []);
+  const taken = new Set(pinned.map((bubble) => bubble.id));
+  return { pinned, others: bubbles.filter((bubble) => !taken.has(bubble.id)) };
+}
