@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { setupDb } from '../../../tools/pglite-db.cjs';
-import { BubbleError, createApi, newRequestId, toBubbleError, type RpcClient } from '../src';
+import { BubbleError, createApi, createMediaApi, newRequestId, toBubbleError, type MediaClient, type MediaType, type RpcClient } from '../src';
 
 // Runs the real migration in PGlite and calls it through the same client wrapper the apps use,
 // so these tests fail if a schema here drifts from what the database actually returns.
@@ -201,9 +201,51 @@ describe('feed against the real migration', () => {
     expect(await code(eve.listRecommendations(bubbleId))).toBe('email_not_verified');
   });
 
+  it('reserves uploads and attaches finished files to posts', async () => {
+    const reserve = (n: number, contentType: MediaType = 'image/jpeg', durationMs: number | null = null) =>
+      bob.beginUpload({ bubbleId, contentType, byteSize: 5000, durationMs, requestId: asked(40 + n) });
+    // Stands in for the finish-upload function, which is the only thing allowed to mark a file ready.
+    const finish = (mediaId: string, durationMs: number | null = null) =>
+      db.query('select public.complete_upload($1, 4800, $2)', [mediaId, durationMs]);
+
+    const photo = await reserve(1);
+    expect(await reserve(1)).toEqual(photo);
+    expect(photo.path).toBe(`${bubbleId}/${photo.mediaId}`);
+    const draft = { bubbleId, kind: 'update' as const, body: '', requestId: asked(50), mediaIds: [photo.mediaId] };
+    expect(await code(bob.createPost(draft))).toBe('invalid_input');
+
+    await finish(photo.mediaId);
+    const post = await bob.createPost(draft);
+    expect(post.attachments).toEqual([
+      { id: photo.mediaId, path: photo.path, contentType: 'image/jpeg', byteSize: 4800, durationMs: null, width: null, height: null },
+    ]);
+    expect(await bob.createPost(draft)).toEqual(post);
+    expect((await cara.getPost(post.id)).post.attachments).toHaveLength(1);
+    expect(await code(cara.createPost({ ...draft, requestId: asked(51), body: 'mine now' }))).toBe('invalid_input');
+
+    const clip = await reserve(2, 'video/mp4', 5000);
+    await finish(clip.mediaId, 5000);
+    const activity = await bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(52), activity: { type: 'watched', title: 'A film' }, mediaIds: [clip.mediaId],
+    });
+    expect(activity.attachments[0]).toMatchObject({ contentType: 'video/mp4', durationMs: 5000 });
+
+    expect(await code(reserve(3, 'video/mp4', 31000))).toBe('invalid_input');
+    expect(await code(eve.beginUpload({ bubbleId, contentType: 'image/png', byteSize: 5, requestId: asked(60) }))).toBe('email_not_verified');
+    expect(await bob.editPost(post.id, '', post.version)).toMatchObject({ body: '', attachments: [{ id: photo.mediaId }] });
+    await bob.deletePost(post.id);
+    const stale = await db.query<{ stale: { id: string }[] }>('select public.stale_media(100) as stale');
+    expect(stale.rows[0]!.stale.map((item) => item.id)).toEqual([photo.mediaId]);
+  });
+
   it('rejects bad feed input without calling the server', async () => {
     const rpc = vi.fn();
     const api = createApi({ rpc });
+    const five = Array.from({ length: 5 }, () => uid(1));
+    expect(await code(api.createPost({ bubbleId, kind: 'update', body: 'x', requestId: newRequestId(), mediaIds: five }))).toBe('invalid_input');
+    expect(await code(api.createPost({ bubbleId, kind: 'update', body: 'x', requestId: newRequestId(), mediaIds: ['nope'] }))).toBe('invalid_input');
+    expect(await code(api.beginUpload({ bubbleId, contentType: 'image/svg+xml' as never, byteSize: 5, requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.beginUpload({ bubbleId, contentType: 'image/png', byteSize: 20 * 1024 * 1024 + 1, requestId: newRequestId() }))).toBe('invalid_input');
     expect(await code(api.createPost({ bubbleId, kind: 'activity', body: '', requestId: newRequestId() }))).toBe('invalid_input');
     expect(
       await code(api.createPost({ bubbleId, kind: 'activity', body: '', requestId: newRequestId(), activity: { type: 'flew' as never, title: 'x' } })),
@@ -218,6 +260,48 @@ describe('feed against the real migration', () => {
     expect(await code(api.setReaction({ postId: bubbleId }, 'angry' as never, true))).toBe('invalid_input');
     expect(await code(api.listFeed(bubbleId, { limit: 500 }))).toBe('invalid_input');
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('media client', () => {
+  const failing = (message: string, status: number) => ({
+    message: 'Edge Function returned a non-2xx status code',
+    context: { status, json: async () => ({ message }) },
+  });
+  function media(overrides: { upload?: unknown; invoke?: unknown; signed?: unknown } = {}) {
+    const upload = vi.fn().mockResolvedValue(overrides.upload ?? { error: null });
+    const createSignedUrls = vi.fn().mockResolvedValue(overrides.signed ?? { data: [], error: null });
+    const invoke = vi.fn().mockResolvedValue(overrides.invoke ?? { data: { mediaId: uid(1), state: 'ready' }, error: null });
+    const client = { storage: { from: () => ({ upload, createSignedUrls }) }, functions: { invoke } } as unknown as MediaClient;
+    return { api: createMediaApi(client), upload, createSignedUrls, invoke };
+  }
+
+  it('uploads without overwriting, and treats an already-arrived copy as success', async () => {
+    const ok = media();
+    await ok.api.uploadFile('a/b', new ArrayBuffer(1), 'image/jpeg');
+    expect(ok.upload).toHaveBeenCalledWith('a/b', expect.any(ArrayBuffer), { contentType: 'image/jpeg', upsert: false });
+    await media({ upload: { error: { message: 'The resource already exists' } } }).api.uploadFile('a/b', 1, 'image/png');
+    expect(await code(media({ upload: { error: { message: 'new row violates row-level security policy' } } }).api.uploadFile('a/b', 1, 'image/png'))).toBe('forbidden');
+    expect(await code(media({ upload: { error: new TypeError('Network request failed') } }).api.uploadFile('a/b', 1, 'image/png'))).toBe('network');
+  });
+
+  it('turns finish-upload failures into messages a person can act on', async () => {
+    expect(await code(media().api.finishUpload(uid(1)))).toBe('resolved');
+    const rejected = media({ invoke: { data: null, error: failing('That video is longer than 30 seconds. Choose a shorter one.', 422) } });
+    await expect(rejected.api.finishUpload(uid(1))).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('30 seconds') });
+    expect(await code(media({ invoke: { data: null, error: failing('The upload did not arrive. Try again.', 409) } }).api.finishUpload(uid(1)))).toBe('network');
+    expect(await code(media({ invoke: { data: null, error: failing('Your session has ended.', 401) } }).api.finishUpload(uid(1)))).toBe('unauthenticated');
+    expect(await code(media({ invoke: { data: { state: 'pending' }, error: null } }).api.finishUpload(uid(1)))).toBe('invalid_response');
+  });
+
+  it('signs only readable paths, for 60 seconds', async () => {
+    const signed = media({
+      signed: { data: [{ path: 'a/1', signedUrl: 'https://x/1' }, { path: null, signedUrl: '' }, { path: 'a/2', signedUrl: '' }], error: null },
+    });
+    expect(await signed.api.signedUrls(['a/1', 'a/2', 'a/3'])).toEqual({ 'a/1': 'https://x/1' });
+    expect(signed.createSignedUrls).toHaveBeenCalledWith(['a/1', 'a/2', 'a/3'], 60);
+    expect(await signed.api.signedUrls([])).toEqual({});
+    expect(signed.createSignedUrls).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -97,24 +97,52 @@ export function createApi(client: RpcClient) {
       body: string;
       requestId: string;
       activity?: s.ActivityInput;
+      /** Ready uploads (see beginUpload and createMediaApi), in display order. A post with files may have no text. */
+      mediaIds?: string[];
     }) => {
       const isActivity = input.kind === 'activity';
       const activity = isActivity ? parseInput(s.activityInput, input.activity) : null;
       if (!isActivity && input.activity) throw new BubbleError('invalid_input', 'Choose a post type.');
+      const mediaIds = parseInput(s.mediaIds, input.mediaIds ?? []);
       return call(
         'create_post',
         {
           p_bubble: input.bubbleId,
           p_kind: parseInput(s.postKind, input.kind),
-          p_body: parseInput(isActivity ? s.activityComment : s.postBody, input.body),
+          p_body: parseInput(isActivity || mediaIds.length > 0 ? s.activityComment : s.postBody, input.body),
           p_request: parseInput(s.requestId, input.requestId),
           p_activity_type: activity?.type ?? null,
           p_title: activity?.title ?? null,
           p_verdict: activity?.verdict ?? null,
+          p_media: mediaIds,
         },
         s.post,
       );
     },
+    /** Reserves a slot for one file. Upload to the returned path, then call finishUpload with the media id.
+     *  Retrying with the same requestId returns the same reservation. */
+    beginUpload: async (input: {
+      bubbleId: string;
+      contentType: s.MediaType;
+      byteSize: number;
+      durationMs?: number | null;
+      width?: number | null;
+      height?: number | null;
+      requestId: string;
+    }) =>
+      call(
+        'begin_upload',
+        {
+          p_bubble: input.bubbleId,
+          p_content_type: parseInput(s.mediaType, input.contentType),
+          p_byte_size: parseInput(byteSize, input.byteSize),
+          p_duration_ms: input.durationMs ?? null,
+          p_width: input.width ?? null,
+          p_height: input.height ?? null,
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.uploadReservation,
+      ),
     getPost: async (postId: string) => call('get_post', { p_post: postId }, s.postThread),
     /** version is the one the editor loaded; a newer version on the server raises version_conflict.
      *  Plain posts can't be emptied; the server enforces that, activity comments may be empty. */
@@ -176,3 +204,84 @@ export function createApi(client: RpcClient) {
 }
 
 export type BubbleApi = ReturnType<typeof createApi>;
+
+const byteSize = z.number().int().min(1, 'Choose a file up to 20 MB.').max(s.MEDIA_LIMITS.maxBytes, 'Choose a file up to 20 MB.');
+const BUCKET = 'bubble-media';
+/** Signed URLs live this long; keep them out of long-lived caches and refresh on demand. */
+export const SIGNED_URL_SECONDS = 60;
+
+/** The parts of a Supabase client used for files, so the package does not depend on a client version. */
+export type MediaClient = {
+  storage: {
+    from: (bucket: string) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      upload: (path: string, body: any, options: { contentType: string; upsert: boolean }) => PromiseLike<{ error: unknown }>;
+      createSignedUrls: (
+        paths: string[],
+        expiresIn: number,
+      ) => PromiseLike<{ data: { path: string | null; signedUrl: string }[] | null; error: unknown }>;
+    };
+  };
+  functions: { invoke: (name: string, options: { body: unknown }) => PromiseLike<{ data: unknown; error: unknown }> };
+};
+
+// The Edge Function replies with { message } and a status; supabase-js hands back the raw Response as `context`.
+async function functionError(error: unknown): Promise<BubbleError> {
+  const context = (error as { context?: { status?: number; json?: () => Promise<unknown> } } | null)?.context;
+  const body = (await context?.json?.().catch(() => null)) as { message?: string } | null;
+  if (body?.message) {
+    if (context?.status === 401) return new BubbleError('unauthenticated', body.message);
+    if (context?.status === 422) return new BubbleError('invalid_input', body.message);
+    if (context?.status === 404) return new BubbleError('not_found', body.message);
+    return new BubbleError('network', body.message);
+  }
+  return toBubbleError(error);
+}
+
+/** Direct uploads and reading. Files never pass through the database: the client uploads to the reserved path,
+ *  the finish-upload function checks the real bytes, and members read through short-lived signed URLs. */
+export function createMediaApi(client: MediaClient) {
+  const files = () => client.storage.from(BUCKET);
+  return {
+    /** Uploads to the path from beginUpload. Safe to repeat: a copy that already arrived counts as success. */
+    uploadFile: async (path: string, body: unknown, contentType: s.MediaType) => {
+      let response;
+      try {
+        response = await files().upload(path, body, { contentType: parseInput(s.mediaType, contentType), upsert: false });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      const message = (response.error as { message?: string } | null)?.message;
+      if (response.error && !/already exists|duplicate/i.test(message ?? '')) throw toBubbleError(response.error);
+    },
+    /** Asks the server to verify the uploaded file. A rejected file is deleted; reserve and upload a new one. */
+    finishUpload: async (mediaId: string) => {
+      let response;
+      try {
+        response = await client.functions.invoke('finish-upload', { body: { mediaId } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = finished.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from finish-upload.');
+    },
+    /** Maps each readable path to a signed URL valid for SIGNED_URL_SECONDS. Paths you cannot read are omitted. */
+    signedUrls: async (paths: string[]): Promise<Record<string, string>> => {
+      if (paths.length === 0) return {};
+      let response;
+      try {
+        response = await files().createSignedUrls(paths, SIGNED_URL_SECONDS);
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error || !response.data) throw toBubbleError(response.error);
+      const urls: Record<string, string> = {};
+      for (const item of response.data) if (item.path && item.signedUrl) urls[item.path] = item.signedUrl;
+      return urls;
+    },
+  };
+}
+
+const finished = z.object({ mediaId: z.guid(), state: z.literal('ready') });
+export type MediaApi = ReturnType<typeof createMediaApi>;
