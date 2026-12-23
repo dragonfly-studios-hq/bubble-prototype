@@ -18,6 +18,7 @@ import {
   RSVP_OPTIONS,
 } from '@/events/rules';
 import { Chips } from '@/feed/Chips';
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { AttachmentTray } from '@/media/AttachmentTray';
 import { MediaGrid } from '@/media/MediaGrid';
@@ -55,6 +56,8 @@ export default function EventScreen() {
       void load();
     }, [load]),
   );
+
+  useLive(['events', 'members'], () => void load());
 
   const gone = loadProblem !== null && GONE.has(loadProblem.code);
   useEffect(() => {

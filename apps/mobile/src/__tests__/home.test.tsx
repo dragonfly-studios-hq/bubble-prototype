@@ -6,7 +6,7 @@ import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threa
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -71,6 +71,7 @@ const rsvp: HomeAction = { kind: 'rsvp', id: E1, bubbleId: B1, bubbleName: 'Book
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockApi.notificationCount.mockResolvedValue(0);
 });
 
 const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
@@ -149,6 +150,14 @@ describe('home screen', () => {
     render(<Landing />);
     expect(await screen.findByRole('button', { name: 'Cara, Message, You: See you at six' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Messages' })).toBeTruthy();
+  });
+
+  it('shows how many notifications are waiting and opens them', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.notificationCount.mockResolvedValue(3);
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 3 unread notifications' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/notifications');
   });
 
   it('collapses empty sections and still offers to create a bubble', async () => {

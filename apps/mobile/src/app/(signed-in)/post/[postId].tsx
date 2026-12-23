@@ -11,6 +11,7 @@ import { ReplyComposer } from '@/feed/ReplyComposer';
 import { ReplyRow } from '@/feed/ReplyRow';
 import { canDelete, canEdit, threadReplies } from '@/feed/rules';
 import { VerdictPicker } from '@/feed/VerdictPicker';
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -61,6 +62,8 @@ export default function PostThreadScreen() {
       live = false;
     };
   }, [postId]);
+
+  useLive(['feed', 'members'], () => void fetchThread());
 
   const userId = session?.user.id;
   if (load.status === 'gone') {
