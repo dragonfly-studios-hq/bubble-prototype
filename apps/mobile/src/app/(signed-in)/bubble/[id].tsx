@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
-import { InviteForm, IssuedCard, PendingInvitations, ReferForm, ReferralReview, type Act, type Issued } from '@/bubbles/InvitePanels';
+import { InviteForm, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations, ReferForm, ReferralReview, type Act, type Issued } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { MembersList } from '@/bubbles/MembersList';
 import { api } from '@/lib/supabase';
@@ -18,7 +18,7 @@ import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
 
 // Errors that mean the screen is showing out-of-date data.
-const STALE = new Set(['forbidden', 'not_found', 'not_member', 'last_admin', 'admin_limit']);
+const STALE = new Set(['forbidden', 'not_found', 'not_member', 'last_admin', 'admin_limit', 'host_limit']);
 
 export default function BubbleInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -104,9 +104,15 @@ export default function BubbleInfo() {
             ) : null}
             <Section
               title="Invite people"
-              hint="New members can read this bubble’s existing posts and recommendations. Invitations are tied to one email address and expire after 7 days.">
+              hint="New members can read this bubble’s existing posts and recommendations. Invite links work once and expire after 7 days. Email invitations are tied to one address.">
+              <InviteLinkButton bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
               <InviteForm bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
             </Section>
+            {bubble.inviteReplies.length > 0 ? (
+              <Section title="Declined invitations" hint="Replies from the last 30 days.">
+                <InviteReplies bubble={bubble} />
+              </Section>
+            ) : null}
             {bubble.invitations.length > 0 ? (
               <Section title="Pending invitations">
                 <PendingInvitations bubble={bubble} busy={action.busy} act={act} />
@@ -114,7 +120,7 @@ export default function BubbleInfo() {
             ) : null}
           </>
         ) : (
-          <Section title="Refer someone" hint="An admin reviews your referral before an invitation goes out.">
+          <Section title="Refer someone" hint="A host reviews your referral before an invitation goes out.">
             <ReferForm bubble={bubble} busy={action.busy} act={act} />
           </Section>
         )}

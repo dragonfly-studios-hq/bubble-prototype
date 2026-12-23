@@ -8,6 +8,12 @@ export function parseInviteToken(value: string | string[] | undefined): string |
   return token && /^[0-9a-f]{64}$/i.test(token) ? token.toLowerCase() : null;
 }
 
+// Accepts a pasted link (bubble://invite/<token>), a forwarded message containing one, or the bare token.
+export function extractInviteToken(text: string): string | null {
+  const found = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.exec(text);
+  return found ? found[0].toLowerCase() : null;
+}
+
 // Kept across sign-in so a link opened while signed out still works after the email round trip.
 export const pendingInvite = {
   get: () => SecureStore.getItemAsync(KEY),

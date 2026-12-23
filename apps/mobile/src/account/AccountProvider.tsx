@@ -23,8 +23,22 @@ export function useAccount() {
   return value;
 }
 
+// Opening a link claims it, which makes it this person's invitation and unusable by anyone else.
 async function fetchAccount() {
-  const linkToken = await pendingInvite.get();
+  let linkToken = await pendingInvite.get();
+  if (linkToken) {
+    try {
+      await api.claimInviteLink(linkToken);
+    } catch (error) {
+      const { code } = toBubbleError(error);
+      if (code === 'already_member') {
+        await pendingInvite.clear();
+        linkToken = null;
+      } else if (code !== 'invitation_unavailable') {
+        throw error;
+      }
+    }
+  }
   const account = await api.getAccount(linkToken ?? undefined);
   return { account, linkToken };
 }

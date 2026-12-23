@@ -43,6 +43,7 @@ function Gate() {
       </Stack.Protected>
       <Stack.Protected guard={!needsName}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="invites" options={{ headerShown: true, title: 'Invitations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="bubble/[id]" options={{ headerShown: true, title: 'Bubble info', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />

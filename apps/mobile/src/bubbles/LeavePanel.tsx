@@ -37,9 +37,9 @@ export function LeavePanel({ bubble, userId, busy, act }: Props) {
         choosing ? (
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.title}>
-              Who takes over as admin?
+              Who takes over as host?
             </Text>
-            <Text style={styles.copy}>You’re the only admin, so pick someone to take over before you leave.</Text>
+            <Text style={styles.copy}>You’re the only host, so pick someone to take over before you leave.</Text>
             {orderMembers(successorCandidates(bubble, userId)).map((member) => (
               <Button
                 key={member.userId}

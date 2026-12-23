@@ -122,7 +122,11 @@ export const acceptInviteInput = z.union([
 const timestamp = z.string();
 
 export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
-export const sentInvitation = z.object({ id, email: z.string(), expiresAt: timestamp });
+export const sentInvitation = z.object({ id, email: z.string().nullable(), kind: z.enum(['email', 'link']), expiresAt: timestamp });
+/** How long a reason for declining an invitation can be. */
+export const declineReasonMax = 144;
+export const declineReason = z.string().trim().max(declineReasonMax);
+export const inviteReply = z.object({ id, name: z.string().nullable(), reason: z.string().nullable(), at: timestamp });
 export const pendingReferral = z.object({ id, email: z.string(), referredBy: z.string(), createdAt: timestamp });
 export const bubble = z.object({
   id,
@@ -132,6 +136,8 @@ export const bubble = z.object({
   members: z.array(bubbleMember),
   // Only populated for admins.
   invitations: z.array(sentInvitation),
+  // Invitations declined in the last 30 days, for admins only.
+  inviteReplies: z.array(inviteReply),
   referrals: z.array(pendingReferral),
 });
 export const receivedInvitation = z.object({
@@ -146,9 +152,12 @@ export const account = z.object({
   displayName: z.string().nullable(),
   bubbles: z.array(bubble),
   invitations: z.array(receivedInvitation),
+  /** How many bubbles this person hosts; the limit is three. */
+  hosting: z.number().int(),
 });
 export const profile = z.object({ userId: id, displayName: z.string(), sharedBubbles: z.array(z.string()) });
 export const bubbleRef = z.object({ bubbleId: id });
+export const invitationRef = z.object({ invitationId: id });
 // The raw token exists only in this response. Show or send it now; it cannot be recovered later.
 export const issuedInvitation = z.object({ invitationId: id, token: z.string(), expiresAt: timestamp });
 export const referralPending = z.object({ status: z.literal('pending') });
@@ -489,6 +498,7 @@ export type PostThread = z.infer<typeof postThread>;
 export type Bubble = z.infer<typeof bubble>;
 export type BubbleMember = z.infer<typeof bubbleMember>;
 export type Account = z.infer<typeof account>;
+export type InviteReply = z.infer<typeof inviteReply>;
 export type ReceivedInvitation = z.infer<typeof receivedInvitation>;
 export type Profile = z.infer<typeof profile>;
 export type IssuedInvitation = z.infer<typeof issuedInvitation>;

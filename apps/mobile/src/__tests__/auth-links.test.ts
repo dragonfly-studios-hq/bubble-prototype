@@ -1,5 +1,5 @@
 import { completeSignIn } from '@/auth/callback';
-import { parseInviteToken } from '@/auth/invite';
+import { extractInviteToken, parseInviteToken } from '@/auth/invite';
 
 jest.mock('expo-secure-store', () => ({}));
 
@@ -51,5 +51,19 @@ describe('parseInviteToken', () => {
     for (const bad of [undefined, '', 'short', token + 'a', `${token.slice(1)}!`, '../../etc']) {
       expect(parseInviteToken(bad)).toBeNull();
     }
+  });
+});
+
+describe('extractInviteToken', () => {
+  const token = 'ab'.repeat(32);
+  it('finds the token in a link, a forwarded message or on its own', () => {
+    expect(extractInviteToken(`bubble://invite/${token}`)).toBe(token);
+    expect(extractInviteToken(`Join Brunch on Bubbles: bubble://invite/${token.toUpperCase()} see you`)).toBe(token);
+    expect(extractInviteToken(`  ${token}\n`)).toBe(token);
+  });
+  it('ignores text that is not a whole 64-character token', () => {
+    expect(extractInviteToken('hello')).toBeNull();
+    expect(extractInviteToken('ab'.repeat(31))).toBeNull();
+    expect(extractInviteToken('ab'.repeat(33))).toBeNull();
   });
 });

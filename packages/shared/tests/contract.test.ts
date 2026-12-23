@@ -74,7 +74,7 @@ describe('API against the real migration', () => {
     await bob.saveProfile('Bob');
     const pending = await bob.getAccount(issued.token);
     expect(pending.invitations[0]).toMatchObject({ bubbleName: 'Brunch', invitedBy: 'Alice', fromLink: true });
-    expect((await bob.getAccount()).invitations[0]?.fromLink).toBeNull();
+    expect((await bob.getAccount()).invitations[0]?.fromLink).toBe(false);
 
     expect(await code(cara.acceptInvite({ token: issued.token }))).toBe('profile_required');
     await cara.saveProfile('Cara');
@@ -125,6 +125,8 @@ describe('API against the real migration', () => {
 });
 
 describe('feed against the real migration', () => {
+  // A person can host at most three bubbles, so each suite releases the ones it made.
+  afterAll(async () => { await cara.closeBubble(bubbleId); });
   let bubbleId: string;
   const asked = (n: number) => `10000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 
@@ -264,6 +266,8 @@ describe('feed against the real migration', () => {
 });
 
 describe('events against the real migration', () => {
+  // A person can host at most three bubbles, so each suite releases the ones it made.
+  afterAll(async () => { await cara.closeBubble(bubbleId); });
   let bubbleId: string;
   const asked = (n: number) => `20000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -405,6 +409,8 @@ describe('events against the real migration', () => {
 });
 
 describe('home against the real migration', () => {
+  // A person can host at most three bubbles, so each suite releases the ones it made.
+  afterAll(async () => { await cara.closeBubble(brunch); await cara.closeBubble(hiking); });
   const asked = (n: number) => `40000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const base = { timeZone: 'UTC', time: '18:30', locationKind: 'in_person' as const, place: 'The park' };
@@ -464,6 +470,8 @@ describe('home against the real migration', () => {
 });
 
 describe('direct messages against the real migration', () => {
+  // A person can host at most three bubbles, so each suite releases the ones it made.
+  afterAll(async () => { await cara.closeBubble(club); });
   const asked = (n: number) => `50000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   let club: string;
 
@@ -601,6 +609,8 @@ describe('input validation', () => {
 });
 
 describe('notifications against the real migration', () => {
+  // A person can host at most three bubbles, so each suite releases the ones it made.
+  afterAll(async () => { await cara.closeBubble(club); });
   const asked = (n: number) => `60000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   let club: string;
 
@@ -723,6 +733,51 @@ describe('safety against the real migration', () => {
     expect((await alice.requestAccountDeletion()).requestedAt).toBe(requested.requestedAt);
     await alice.cancelAccountDeletion();
     expect(await alice.getAccountDeletion()).toBeNull();
+  });
+});
+
+describe('invite links against the real migration', () => {
+  let club: string;
+  const asked = (n: number) => `80000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  beforeAll(async () => {
+    club = (await alice.createBubble({ name: 'Link club', requestId: asked(40) })).bubbleId;
+  });
+  afterAll(async () => {
+    await alice.closeBubble(club);
+  });
+
+  it('lets a pasted link join directly and burns it', async () => {
+    const link = await alice.createInviteLink(club);
+    expect(link.token).toMatch(/^[0-9a-f]{64}$/);
+    expect((await alice.getAccount()).bubbles.find((b) => b.id === club)?.invitations[0]).toMatchObject({ kind: 'link', email: null });
+
+    expect(await bob.joinWithLink(link.token)).toEqual({ bubbleId: club });
+    expect(await code(cara.joinWithLink(link.token))).toBe('invitation_unavailable');
+    expect(await code(alice.joinWithLink((await alice.createInviteLink(club)).token))).toBe('already_member');
+  });
+
+  it('claims a link on open, then declines it with a reason the host can read', async () => {
+    const link = await alice.createInviteLink(club);
+    const { invitationId } = await cara.claimInviteLink(link.token);
+    expect((await cara.getAccount(link.token)).invitations).toEqual([
+      expect.objectContaining({ id: invitationId, bubbleName: 'Link club', invitedBy: 'Alice', fromLink: true }),
+    ]);
+    expect(await code(bob.claimInviteLink(link.token))).toBe('invitation_unavailable');
+
+    expect(await code(cara.declineInvite(invitationId, 'x'.repeat(145)))).toBe('invalid_input');
+    await cara.declineInvite(invitationId, '  Too busy  ');
+    expect((await cara.getAccount()).invitations).toEqual([]);
+    const replies = (await alice.getAccount()).bubbles.find((b) => b.id === club)!.inviteReplies;
+    expect(replies).toEqual([expect.objectContaining({ name: 'Cara', reason: 'Too busy' })]);
+    expect(await code(cara.acceptInvite({ token: link.token }))).toBe('invitation_unavailable');
+  });
+
+  it('caps how many bubbles one person hosts', async () => {
+    const mine = (await alice.getAccount()).hosting;
+    const made: string[] = [];
+    for (let n = mine; n < 3; n += 1) made.push((await alice.createBubble({ name: `Cap ${n}`, requestId: asked(50 + n) })).bubbleId);
+    expect(await code(alice.createBubble({ name: 'Too many', requestId: asked(60) }))).toBe('host_limit');
+    for (const id of made) await alice.closeBubble(id);
   });
 });
 

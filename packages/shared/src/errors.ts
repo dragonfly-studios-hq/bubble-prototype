@@ -9,6 +9,7 @@ export type BubbleErrorCode =
   | 'invitation_unavailable'
   | 'request_conflict'
   | 'admin_limit'
+  | 'host_limit'
   | 'last_admin'
   | 'too_many_pending'
   | 'already_member'
@@ -33,17 +34,18 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/verified email/i, 'email_not_verified'],
   [/display name first/i, 'profile_required'],
   [/different input/i, 'request_conflict'],
-  [/No active invitation|No invitation available/i, 'invitation_unavailable'],
+  [/No active invitation|No invitation available|invitation link can’t be used/i, 'invitation_unavailable'],
+  [/host at most three|hosts three bubbles/i, 'host_limit'],
   [/at most three admins/i, 'admin_limit'],
   [/at least one admin|take over as admin/i, 'last_admin'],
   [/too many pending/i, 'too_many_pending'],
-  [/already a member/i, 'already_member'],
+  [/already a member|already in that bubble/i, 'already_member'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed/i, 'version_conflict'],
   [/can't send messages/i, 'cannot_message'],
   [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
-  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id)/, 'invalid_input'],
+  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id|Keep the )/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */

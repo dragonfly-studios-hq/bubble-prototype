@@ -16,8 +16,8 @@ export function reportKind(target: ReportTarget): ReportKind {
 /** What happens after a report, in plain words. A private message never reaches bubble admins. */
 export function receivedCopy(kind: ReportKind): string {
   return kind === 'message'
-    ? 'Bubble admins can’t see private messages, so this goes to the Bubbles team only. The person won’t be told it was you.'
-    : 'Your bubble’s admins will review it. They won’t be told it was you, and neither will the person who wrote it.';
+    ? 'Bubble hosts can’t see private messages, so this goes to the Bubbles team only. The person won’t be told it was you.'
+    : 'Your bubble’s hosts will review it. They won’t be told it was you, and neither will the person who wrote it.';
 }
 
 export function reasonLabel(reason: ReportReason): string {
