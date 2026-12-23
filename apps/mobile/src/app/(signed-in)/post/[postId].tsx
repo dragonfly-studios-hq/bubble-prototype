@@ -1,4 +1,4 @@
-import { schemas, toBubbleError, type PostThread, type Reply } from '@bubble/shared';
+import { schemas, toBubbleError, type PostThread, type Reply, type ReportTarget } from '@bubble/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { canDelete, canEdit, threadReplies } from '@/feed/rules';
 import { VerdictPicker } from '@/feed/VerdictPicker';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
@@ -49,6 +50,7 @@ export default function PostThreadScreen() {
   const [draft, setDraft] = useState<string | null>(null);
   const [editProblem, setEditProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
 
   const fetchThread = useCallback(async () => {
     const next = await loadThread(postId);
@@ -151,6 +153,7 @@ export default function PostThreadScreen() {
                   ? undefined
                   : () => router.push({ pathname: '/messages/[userId]', params: { userId: post.authorId, postId: post.id, about: `${post.authorName}’s post` } })
               }
+              onReport={post.authorId === userId ? undefined : () => setReporting({ postId: post.id })}
               onToggle={(key, on) =>
                 void update(async () => {
                   const reactions = await api.setReaction({ postId: post.id }, key, on);
@@ -236,6 +239,7 @@ export default function PostThreadScreen() {
                   ? undefined
                   : () => router.push({ pathname: '/messages/[userId]', params: { userId: reply.authorId, replyId: reply.id, about: `${reply.authorName}’s reply` } })
               }
+              onReport={reply.authorId === userId ? undefined : () => setReporting({ replyId: reply.id })}
               onDelete={() =>
                 confirm('Delete this reply?', 'Delete reply', () => {
                   void update(async () => {
@@ -257,6 +261,7 @@ export default function PostThreadScreen() {
           <ReplyComposer postId={post.id} replyingTo={replyingTo} onCancelReplyingTo={() => setReplyingTo(null)} onSent={fetchThread} />
         </ScrollView>
       </KeyboardAvoidingView>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </SafeAreaView>
   );
 }

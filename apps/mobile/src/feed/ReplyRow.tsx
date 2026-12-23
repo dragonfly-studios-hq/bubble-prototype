@@ -13,12 +13,14 @@ type Props = {
   onReply?(): void;
   /** Starts a private message to the author about this reply. Omit on your own replies. */
   onReplyPrivately?(): void;
+  /** Opens the report form. Omit on your own replies. */
+  onReport?(): void;
   onDelete(): void;
   onToggle(key: ReactionKey, on: boolean): void;
   busy?: boolean;
 };
 
-export function ReplyRow({ reply, nested, canDelete, onReply, onReplyPrivately, onDelete, onToggle, busy }: Props) {
+export function ReplyRow({ reply, nested, canDelete, onReply, onReplyPrivately, onReport, onDelete, onToggle, busy }: Props) {
   return (
     <View style={[styles.row, nested && styles.nested]}>
       <View style={styles.head}>
@@ -36,6 +38,11 @@ export function ReplyRow({ reply, nested, canDelete, onReply, onReplyPrivately, 
         {onReplyPrivately ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Reply privately to ${reply.authorName}`} hitSlop={6} onPress={onReplyPrivately}>
             <Text style={styles.link}>Reply privately</Text>
+          </Pressable>
+        ) : null}
+        {onReport ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Report reply by ${reply.authorName}`} hitSlop={6} onPress={onReport}>
+            <Text style={styles.quiet}>Report</Text>
           </Pressable>
         ) : null}
         {canDelete ? (
@@ -57,5 +64,6 @@ const styles = StyleSheet.create({
   body: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   actions: { flexDirection: 'row', gap: 20 },
   link: { color: colors.brand, fontSize: 14, fontWeight: '600' },
+  quiet: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
   danger: { color: '#b3261e', fontSize: 14, fontWeight: '600' },
 });

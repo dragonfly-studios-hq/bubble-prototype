@@ -9,6 +9,8 @@ import { InviteForm, IssuedCard, PendingInvitations, ReferForm, ReferralReview, 
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { MembersList } from '@/bubbles/MembersList';
 import { api } from '@/lib/supabase';
+import { MutePanel } from '@/safety/MutePanel';
+import { ReportsPanel } from '@/safety/ReportsPanel';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Button } from '@/ui/Button';
@@ -90,8 +92,11 @@ export default function BubbleInfo() {
           />
         </Section>
 
+        <MutePanel bubbleId={bubble.id} />
+
         {isAdmin ? (
           <>
+            <ReportsPanel bubbleId={bubble.id} />
             {bubble.referrals.length > 0 ? (
               <Section title="Referrals to review">
                 <ReferralReview bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
