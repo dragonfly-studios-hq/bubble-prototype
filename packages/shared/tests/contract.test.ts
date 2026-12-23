@@ -263,6 +263,147 @@ describe('feed against the real migration', () => {
   });
 });
 
+describe('events against the real migration', () => {
+  let bubbleId: string;
+  const asked = (n: number) => `20000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const base = { timeZone: 'UTC', time: '18:30', locationKind: 'in_person' as const, place: 'The park' };
+
+  beforeAll(async () => {
+    bubbleId = (await cara.createBubble({ name: 'Events', requestId: asked(1) })).bubbleId;
+    await bob.acceptInvite({ token: (await cara.createInvite(bubbleId, 'bob@example.test')).token });
+  });
+
+  it('creates, RSVPs, lists and cancels a fixed gathering', async () => {
+    const input = { ...base, bubbleId, title: ' Picnic ', dates: [day(5)], requestId: asked(2), durationMinutes: 120 };
+    const picnic = await bob.createEvent(input);
+    expect(picnic).toMatchObject({
+      title: 'Picnic', status: 'confirmed', organizerName: 'Bob', localTime: '18:30', series: null, myResponse: null,
+      counts: { yes: 0, maybe: 0, no: 0 }, attachments: [], polls: [], version: 1,
+    });
+    expect(picnic.startsAt).toBe(`${day(5)}T18:30:00+00:00`);
+    expect((await bob.createEvent(input)).id).toBe(picnic.id);
+
+    expect((await cara.setRsvp(picnic.id, 'yes')).myResponse).toBe('yes');
+    const going = await bob.setRsvp(picnic.id, 'maybe');
+    expect(going.counts).toEqual({ yes: 1, maybe: 1, no: 0 });
+    expect(going.responses.map((r) => [r.name, r.response])).toEqual([['Bob', 'maybe'], ['Cara', 'yes']]);
+    expect((await bob.setRsvp(picnic.id, null)).myResponse).toBeNull();
+
+    const upcoming = await cara.listEvents(bubbleId, 'upcoming');
+    expect(upcoming.items.map((e) => [e.title, e.myResponse, e.counts.yes])).toEqual([['Picnic', 'yes', 1]]);
+    expect(upcoming.nextCursor).toBeNull();
+
+    expect(await code(cara.cancelEvent(picnic.id, 1))).toBe('resolved');
+    expect(await code(bob.editEvent({ ...input, eventId: picnic.id, date: day(5), version: 1 }))).toBe('version_conflict');
+    expect((await cara.listEvents(bubbleId, 'upcoming')).items).toEqual([]);
+    expect((await cara.listEvents(bubbleId, 'past')).items.map((e) => [e.title, e.status])).toEqual([['Picnic', 'cancelled']]);
+    expect(await code(bob.setRsvp(picnic.id, 'yes'))).toBe('invalid_input');
+    expect(await code(eve.getEvent(picnic.id))).toBe('email_not_verified');
+  });
+
+  it('polls for a date, votes, and lets only the organizer finalize', async () => {
+    const proposed = await bob.createEvent({
+      ...base, bubbleId, title: 'Game night', dates: [day(12), day(10), day(11)], requestId: asked(3), choices: ['Catan', 'Chess'],
+    });
+    expect(proposed).toMatchObject({ status: 'proposed', startsAt: null, localDate: null });
+    expect(proposed.polls.map((p) => p.kind)).toEqual(['choice', 'date']);
+    const [choice, dates] = [proposed.polls[0]!, proposed.polls[1]!];
+    expect(dates.options.map((o) => o.startsAt?.slice(0, 10))).toEqual([day(10), day(11), day(12)]);
+    expect((await cara.listEvents(bubbleId, 'proposed')).items.map((e) => e.title)).toEqual(['Game night']);
+
+    await cara.vote(dates.options[0]!.id);
+    const both = await cara.vote(dates.options[1]!.id);
+    expect(both.polls[1]!.options.map((o) => [o.votes, o.mine])).toEqual([[1, true], [1, true], [0, false]]);
+    await cara.vote(choice.options[0]!.id);
+    const moved = await cara.vote(choice.options[1]!.id);
+    expect(moved.polls[0]!.options.map((o) => o.votes)).toEqual([0, 1]);
+    expect(moved.polls[0]!.options[1]!.voters).toEqual([{ userId: uid(3), name: 'Cara' }]);
+
+    expect(await code(cara.finalizeEvent(proposed.id, dates.options[0]!.id, 1))).toBe('resolved');
+  });
+
+  it('finalizes a poll, closes voting and then takes RSVPs', async () => {
+    const proposed = await bob.createEvent({ ...base, bubbleId, title: 'Hike', dates: [day(20), day(21)], requestId: asked(4) });
+    const [first, second] = proposed.polls[0]!.options;
+    expect(await code(bob.setRsvp(proposed.id, 'yes'))).toBe('invalid_input');
+    expect(await code(bob.finalizeEvent(proposed.id, second!.id, 9))).toBe('version_conflict');
+    const confirmed = await bob.finalizeEvent(proposed.id, second!.id, 1);
+    expect(confirmed).toMatchObject({ status: 'confirmed', localDate: day(21), version: 2 });
+    expect(confirmed.polls[0]).toMatchObject({ closed: true });
+    expect(confirmed.polls[0]!.options.map((o) => o.chosen)).toEqual([false, true]);
+    expect(await code(cara.vote(first!.id))).toBe('invalid_input');
+    expect((await cara.setRsvp(proposed.id, 'maybe')).myResponse).toBe('maybe');
+  });
+
+  it('creates a weekly series whose gatherings have their own answers, and cancels the rest', async () => {
+    const first = await bob.createEvent({
+      ...base, bubbleId, title: 'Run club', dates: [day(30)], requestId: asked(5), repeat: 'weekly', count: 3, choices: ['Hills', 'Flat'],
+    });
+    expect(first.series).toMatchObject({ frequency: 'weekly', number: 1, count: 3 });
+    const upcoming = (await bob.listEvents(bubbleId, 'upcoming')).items.filter((e) => e.series?.id === first.series!.id);
+    expect(upcoming.map((e) => [e.series!.number, e.localDate])).toEqual([[1, day(30)], [2, day(37)], [3, day(44)]]);
+
+    await bob.setRsvp(upcoming[0]!.id, 'yes');
+    expect((await bob.getEvent(upcoming[1]!.id)).myResponse).toBeNull();
+    const second = await bob.getEvent(upcoming[1]!.id);
+    await bob.vote(second.polls[0]!.options[0]!.id);
+    expect((await bob.getEvent(upcoming[2]!.id)).polls[0]!.options[0]!.votes).toBe(0);
+
+    await bob.cancelEvent(second.id, second.version, true);
+    const left = (await bob.listEvents(bubbleId, 'upcoming')).items.filter((e) => e.series?.id === first.series!.id);
+    expect(left.map((e) => e.series!.number)).toEqual([1]);
+    expect(await code(bob.cancelEvent(first.id, 1, true))).toBe('resolved');
+  });
+
+  it('pages lists with the cursor', async () => {
+    const page1 = await bob.listEvents(bubbleId, 'past', { limit: 1 });
+    expect(page1.items).toHaveLength(1);
+    expect(page1.nextCursor).not.toBeNull();
+    const page2 = await bob.listEvents(bubbleId, 'past', { limit: 50, after: page1.nextCursor });
+    expect(page2.items.map((e) => e.id)).not.toContain(page1.items[0]!.id);
+    expect(await code(bob.listEvents(bubbleId, 'past', { after: { at: new Date().toISOString(), id: uid(1) }, limit: 0 }))).toBe('invalid_input');
+  });
+
+  it('adds and removes pictures', async () => {
+    const event = await bob.createEvent({ ...base, bubbleId, title: 'Photos', dates: [day(8)], requestId: asked(6) });
+    const reserved = await bob.beginUpload({ bubbleId, contentType: 'image/png', byteSize: 4000, requestId: asked(7) });
+    await db.query('select public.complete_upload($1, 3900, null)', [reserved.mediaId]);
+    const added = await bob.addEventMedia({ eventId: event.id, mediaIds: [reserved.mediaId], requestId: asked(8) });
+    expect(added.attachments).toEqual([
+      { id: reserved.mediaId, path: reserved.path, contentType: 'image/png', byteSize: 3900, durationMs: null, width: null, height: null, ownerId: uid(2) },
+    ]);
+    expect(await bob.addEventMedia({ eventId: event.id, mediaIds: [reserved.mediaId], requestId: asked(8) })).toEqual(added);
+    expect((await cara.getEvent(event.id)).attachments).toHaveLength(1);
+    expect((await cara.removeEventMedia(reserved.mediaId)).attachments).toEqual([]);
+  });
+
+  it('rejects bad event input without calling the server', async () => {
+    const rpc = vi.fn();
+    const api = createApi({ rpc });
+    const ok = { ...base, bubbleId, title: 'x', dates: [day(3)], requestId: newRequestId() };
+    expect(await code(api.createEvent({ ...ok, title: ' ' }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, time: '7pm' }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, dates: [] }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, dates: [day(3), day(3)] }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, dates: Array.from({ length: 11 }, (_, i) => day(i + 3)) }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, place: null }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, locationKind: 'online', link: 'http://meet.example' }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, repeat: 'weekly' }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, repeat: 'weekly', count: 1 }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, repeat: 'weekly', count: 3, dates: [day(3), day(4)] }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, count: 3 }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, choices: ['Only'] }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, choices: ['Tacos', 'tacos'] }))).toBe('invalid_input');
+    expect(await code(api.createEvent({ ...ok, durationMinutes: 5 }))).toBe('invalid_input');
+    expect(await code(api.setRsvp(bubbleId, 'perhaps' as never))).toBe('invalid_input');
+    expect(await code(api.listEvents(bubbleId, 'someday' as never))).toBe('invalid_input');
+    expect(await code(api.addEventMedia({ eventId: bubbleId, mediaIds: [], requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.addEventMedia({ eventId: bubbleId, mediaIds: Array.from({ length: 5 }, () => uid(1)), requestId: newRequestId() }))).toBe('invalid_input');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('media client', () => {
   const failing = (message: string, status: number) => ({
     message: 'Edge Function returned a non-2xx status code',

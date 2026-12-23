@@ -32,11 +32,17 @@ export type Database = {
             "accept_invite":
 { Args: { "p_invitation"?: string,"p_token"?: string }; Returns: Json
                            },
+"add_event_media":
+{ Args: { "p_event": string,"p_media": (string)[],"p_request": string }; Returns: Json
+                           },
 "add_reply":
 { Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
                            },
 "begin_upload":
 { Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_request": string,"p_width": number }; Returns: Json
+                           },
+"cancel_event":
+{ Args: { "p_event": string,"p_following"?: boolean,"p_version": number }; Returns: Json
                            },
 "close_bubble":
 { Args: { "p_bubble": string }; Returns: undefined
@@ -46,6 +52,9 @@ export type Database = {
                            },
 "create_bubble":
 { Args: { "p_description": string,"p_name": string,"p_request": string }; Returns: Json
+                           },
+"create_event":
+{ Args: { "p_bubble": string,"p_choices"?: (string)[],"p_count"?: number,"p_dates": (string)[],"p_duration_minutes"?: number,"p_link"?: string,"p_location_kind": string,"p_note"?: string,"p_place"?: string,"p_repeat"?: string,"p_request": string,"p_time": string,"p_time_zone": string,"p_title": string }; Returns: Json
                            },
 "create_invite":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
@@ -62,14 +71,23 @@ export type Database = {
 "delete_reply":
 { Args: { "p_reply": string }; Returns: undefined
                            },
+"edit_event":
+{ Args: { "p_date": string,"p_duration_minutes": number,"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place": string,"p_time": string,"p_title": string,"p_version": number }; Returns: Json
+                           },
 "edit_post":
 { Args: { "p_body": string,"p_post": string,"p_version": number }; Returns: Json
+                           },
+"finalize_event":
+{ Args: { "p_event": string,"p_option": string,"p_version": number }; Returns: Json
                            },
 "forget_media":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
+                           },
+"get_event":
+{ Args: { "p_event": string }; Returns: Json
                            },
 "get_post":
 { Args: { "p_post": string }; Returns: Json
@@ -79,6 +97,9 @@ export type Database = {
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
+                           },
+"list_events":
+{ Args: { "p_after_at"?: string,"p_after_id"?: string,"p_bubble": string,"p_limit"?: number,"p_scope": string }; Returns: Json
                            },
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
@@ -91,6 +112,9 @@ export type Database = {
                            },
 "reject_upload":
 { Args: { "p_media": string }; Returns: undefined
+                           },
+"remove_event_media":
+{ Args: { "p_media": string }; Returns: Json
                            },
 "remove_member":
 { Args: { "p_bubble": string,"p_user": string }; Returns: undefined
@@ -110,6 +134,9 @@ export type Database = {
 "set_reaction":
 { Args: { "p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json
                            },
+"set_rsvp":
+{ Args: { "p_event": string,"p_response": string }; Returns: Json
+                           },
 "set_verdict":
 { Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
                            },
@@ -118,6 +145,9 @@ export type Database = {
                            },
 "upload_info":
 { Args: { "p_media": string,"p_user": string }; Returns: Json
+                           },
+"vote":
+{ Args: { "p_on"?: boolean,"p_option": string }; Returns: Json
                            }
           }
           Enums: {

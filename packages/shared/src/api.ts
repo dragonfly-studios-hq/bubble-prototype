@@ -200,6 +200,98 @@ export function createApi(client: RpcClient) {
         },
         s.reactions,
       ),
+
+    /** Pass the same requestId when retrying the same form; the server then returns the original gathering.
+     *  With a `repeat` every gathering of the series is created at once; this returns the first. */
+    createEvent: async (input: s.CreateEventInput) => {
+      const v = parseInput(s.createEventInput, input);
+      return call(
+        'create_event',
+        {
+          p_bubble: v.bubbleId,
+          p_title: v.title,
+          p_location_kind: v.locationKind,
+          p_time_zone: v.timeZone,
+          p_time: v.time,
+          p_dates: v.dates,
+          p_request: v.requestId,
+          p_note: v.note,
+          p_place: v.place || null,
+          p_link: v.link || null,
+          p_duration_minutes: v.durationMinutes ?? null,
+          p_repeat: v.repeat ?? null,
+          p_count: v.count ?? null,
+          p_choices: v.choices,
+        },
+        s.eventDetail,
+      );
+    },
+    getEvent: async (eventId: string) => call('get_event', { p_event: eventId }, s.eventDetail),
+    /** Upcoming is soonest first; proposed and past are newest first. Pass the previous page's nextCursor to continue. */
+    listEvents: async (
+      bubbleId: string,
+      scope: s.EventScope,
+      options: { after?: s.EventCursor | null; limit?: number } = {},
+    ) =>
+      call(
+        'list_events',
+        {
+          p_bubble: bubbleId,
+          p_scope: parseInput(s.eventScope, scope),
+          p_after_at: options.after?.at ?? null,
+          p_after_id: options.after?.id ?? null,
+          p_limit: parseInput(s.feedLimit.default(20), options.limit),
+        },
+        s.eventPage,
+      ),
+    /** Confirmed gatherings only. A null response clears your answer. */
+    setRsvp: async (eventId: string, response: s.RsvpResponse | null) =>
+      call(
+        'set_rsvp',
+        { p_event: eventId, p_response: response === null ? null : parseInput(s.rsvpResponse, response) },
+        s.eventDetail,
+      ),
+    /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
+    vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
+    /** Organizer or a bubble admin picks the winning date of a proposed gathering. */
+    finalizeEvent: async (eventId: string, optionId: string, version: number) =>
+      call('finalize_event', { p_event: eventId, p_option: optionId, p_version: version }, s.eventDetail),
+    /** Changes this gathering only. version is the one the editor loaded. */
+    editEvent: async (input: s.EditEventInput) => {
+      const v = parseInput(s.editEventInput, input);
+      return call(
+        'edit_event',
+        {
+          p_event: v.eventId,
+          p_title: v.title,
+          p_note: v.note,
+          p_location_kind: v.locationKind,
+          p_place: v.place || null,
+          p_link: v.link || null,
+          p_date: v.date ?? null,
+          p_time: v.time ?? null,
+          p_duration_minutes: v.durationMinutes ?? null,
+          p_version: v.version,
+        },
+        s.eventDetail,
+      );
+    },
+    /** With following, this gathering and every later one in its series are cancelled. */
+    cancelEvent: async (eventId: string, version: number, following = false) =>
+      call('cancel_event', { p_event: eventId, p_version: version, p_following: following }, s.eventDetail),
+    /** Adds ready uploads (see beginUpload) to a gathering: up to 4 at a time, 20 in all. */
+    addEventMedia: async (input: { eventId: string; mediaIds: string[]; requestId: string }) =>
+      call(
+        'add_event_media',
+        {
+          p_event: input.eventId,
+          p_media: parseInput(s.eventMediaIds, input.mediaIds),
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.eventDetail,
+      ),
+    /** The uploader, the organizer or a bubble admin can remove a picture. */
+    removeEventMedia: async (mediaId: string) => call('remove_event_media', { p_media: mediaId }, s.eventDetail),
   };
 }
 
