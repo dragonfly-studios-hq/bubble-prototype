@@ -431,7 +431,7 @@ describe('home against the real migration', () => {
     const older = await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Older', requestId: asked(4) });
     await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Newer', requestId: asked(5) });
     await bob.addReply({ postId: older.id, body: 'Bumped', requestId: asked(6) });
-    const recent = (await bob.getHome(10)).recent.filter((t) => t.bubbleId === brunch);
+    const recent = (await bob.getHome(10)).recent.flatMap((t) => (t.source === 'bubble' && t.bubbleId === brunch ? [t] : []));
     expect(recent.map((t) => [t.post.body, t.source, t.bubbleName])).toEqual([
       ['Older', 'bubble', 'Home brunch'],
       ['Newer', 'bubble', 'Home brunch'],
@@ -457,6 +457,83 @@ describe('home against the real migration', () => {
     expect(await code(api.getHome(11))).toBe('invalid_input');
     expect(await code(api.setPin('nope', true))).toBe('invalid_input');
     expect(await code(api.reorderPins(Array.from({ length: 7 }, () => uid(1))))).toBe('invalid_input');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('direct messages against the real migration', () => {
+  const asked = (n: number) => `50000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let club: string;
+
+  beforeAll(async () => {
+    club = (await cara.createBubble({ name: 'DM club', requestId: asked(20) })).bubbleId;
+    await bob.acceptInvite({ token: (await cara.createInvite(club, 'bob@example.test')).token });
+  });
+
+  it('starts empty, sends once per request id and pages newest first', async () => {
+    expect(await cara.getDm(uid(2))).toMatchObject({ thread: { id: null, canSend: true, unread: 0 }, messages: [], nextBefore: null });
+    const first = await cara.sendDm({ recipientId: uid(2), body: ' Hello Bob ', requestId: asked(1) });
+    expect(first.message).toMatchObject({ seq: 1, body: 'Hello Bob', senderName: 'Cara', source: null, attachments: [] });
+    expect((await cara.sendDm({ recipientId: uid(2), body: 'Hello Bob', requestId: asked(1) })).message.id).toBe(first.message.id);
+    expect(await code(cara.sendDm({ recipientId: uid(2), body: 'Different', requestId: asked(1) }))).toBe('request_conflict');
+    await cara.sendDm({ recipientId: uid(2), body: 'Second', requestId: asked(2) });
+    await cara.sendDm({ recipientId: uid(2), body: 'Third', requestId: asked(3) });
+    const page = await bob.getDm(uid(3), { limit: 2 });
+    expect(page.messages.map((m) => m.body)).toEqual(['Third', 'Second']);
+    expect(page.nextBefore).toBe(2);
+    expect((await bob.getDm(uid(3), { before: page.nextBefore, limit: 2 })).messages.map((m) => m.body)).toEqual(['Hello Bob']);
+  });
+
+  it('counts unread, shows it in the inbox and on Home, and clears it with markRead', async () => {
+    const inbox = await bob.listDms();
+    expect(inbox.unreadTotal).toBe(3);
+    expect(inbox.items[0]).toMatchObject({ unread: 3, other: { displayName: 'Cara' }, lastMessage: { body: 'Third', attachmentCount: 0 } });
+    const home = await bob.getHome(10);
+    expect(home.unreadMessages).toBe(3);
+    expect(home.recent.find((t) => t.source === 'dm')).toMatchObject({ thread: { other: { userId: uid(3) }, unread: 3 } });
+    const read = await bob.markRead(inbox.items[0]!.id!, 99);
+    expect(read).toMatchObject({ unreadTotal: 0, thread: { readSeq: 3, unread: 0 } });
+    expect((await bob.markRead(inbox.items[0]!.id!, 1)).thread.readSeq).toBe(3);
+    expect((await bob.getHome(10)).unreadMessages).toBe(0);
+  });
+
+  it('carries a private reply and hides it once the source is gone', async () => {
+    const post = await cara.createPost({ bubbleId: club, kind: 'update', body: 'Anyone for tacos?', requestId: asked(4) });
+    const sent = await bob.sendDm({ recipientId: uid(3), body: 'Count me in', source: { postId: post.id }, requestId: asked(5) });
+    expect(sent.message.source).toMatchObject({ kind: 'post', available: true, postId: post.id, authorName: 'Cara', excerpt: 'Anyone for tacos?' });
+    const reply = await bob.addReply({ postId: post.id, body: 'I can bring salsa', requestId: asked(10) });
+    const about = await cara.sendDm({ recipientId: uid(2), body: 'Thanks!', source: { replyId: reply.id }, requestId: asked(11) });
+    expect(about.message.source).toMatchObject({ kind: 'reply', available: true, authorName: 'Bob', excerpt: 'I can bring salsa', bubbleName: 'DM club' });
+  });
+
+  it('lists the people you share a bubble with', async () => {
+    expect((await cara.listContacts()).map((c) => [c.displayName, c.blockedByMe])).toContainEqual(['Bob', false]);
+    expect((await cara.listContacts()).some((c) => c.userId === uid(3))).toBe(false);
+  });
+
+  it('blocks without telling the other person who did it', async () => {
+    expect(await cara.setBlock(uid(2), true)).toEqual({ userId: uid(2), blockedByMe: true });
+    expect(await cara.getDm(uid(2))).toMatchObject({ thread: { canSend: false, blockedByMe: true } });
+    expect(await bob.getDm(uid(3))).toMatchObject({ thread: { canSend: false, blockedByMe: false } });
+    expect(await code(bob.sendDm({ recipientId: uid(3), body: 'Hi?', requestId: asked(6) }))).toBe('cannot_message');
+    expect(await code(cara.sendDm({ recipientId: uid(2), body: 'Hi?', requestId: asked(7) }))).toBe('cannot_message');
+    expect((await bob.getDm(uid(3))).messages.length).toBeGreaterThan(0);
+    await cara.setBlock(uid(2), false);
+    expect((await bob.getDm(uid(3))).thread.canSend).toBe(true);
+  });
+
+  it('refuses strangers, yourself and bad input', async () => {
+    expect(await code(alice.sendDm({ recipientId: uid(3), body: 'Hi', requestId: asked(8) }))).toBe('cannot_message');
+    expect(await code(cara.sendDm({ recipientId: uid(3), body: 'Hi', requestId: asked(9) }))).toBe('invalid_input');
+    expect(await code(alice.getDm(uid(3)))).toBe('not_found');
+    expect(await code(eve.listDms())).toBe('email_not_verified');
+    const rpc = vi.fn();
+    const api = createApi({ rpc });
+    expect(await code(api.sendDm({ recipientId: uid(2), body: '   ', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.sendDm({ recipientId: uid(2), body: 'x'.repeat(2001), requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.sendDm({ recipientId: uid(2), body: 'x', mediaIds: Array.from({ length: 5 }, () => uid(1)), requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.getDm('nope'))).toBe('invalid_input');
+    expect(await code(api.listDms({ limit: 51 }))).toBe('invalid_input');
     expect(rpc).not.toHaveBeenCalled();
   });
 });

@@ -274,17 +274,98 @@ export const homeAction = z.discriminatedUnion('kind', [
 ]);
 export const pinnedBubble = z.object({ id, name: z.string() });
 export const pinList = z.array(pinnedBubble);
-/** A bubble thread ordered by its latest activity. Direct messages join this list later. */
-export const homeThread = z.object({
-  source: z.literal('bubble'),
-  bubbleId: id,
-  bubbleName: z.string(),
-  activityAt: timestamp,
-  post,
+// Direct messages. A message is 1–2000 characters, or empty when it carries files.
+export const DM_LIMITS = { maxFiles: 4, maxBody: 2000 } as const;
+export const dmBody = text(1, DM_LIMITS.maxBody, 'Use 1–2000 characters for a message.');
+export const dmOptionalBody = z.string().trim().max(DM_LIMITS.maxBody, 'Use 1–2000 characters for a message.');
+export const dmMediaIds = z.array(z.guid()).max(DM_LIMITS.maxFiles, 'Use up to 4 files in a message.');
+export const dmLimit = z.number().int().min(1).max(50);
+export const contactLimit = z.number().int().min(1).max(200);
+export const dmLastMessage = z.object({
+  senderId: id,
+  body: z.string(),
+  attachmentCount: z.number(),
+  createdAt: timestamp,
 });
+export const dmPerson = z.object({ userId: id, displayName: z.string() });
+/** The viewer's side of a conversation. `id` is null until the first message is sent. */
+export const dmThread = z.object({
+  id: id.nullable(),
+  other: dmPerson,
+  lastSeq: z.number(),
+  readSeq: z.number(),
+  unread: z.number(),
+  lastMessageAt: timestamp.nullable(),
+  // False once you no longer share a bubble or either of you has blocked the other. History stays readable.
+  canSend: z.boolean(),
+  blockedByMe: z.boolean(),
+  lastMessage: dmLastMessage.nullable(),
+});
+/** What a private reply was about, resolved under your current access; unavailable when it was deleted or you lost access. */
+export const dmSource = z.discriminatedUnion('available', [
+  z.object({ kind: z.enum(['post', 'reply']), available: z.literal(false) }),
+  z.object({
+    kind: z.enum(['post', 'reply']),
+    available: z.literal(true),
+    postId: id,
+    replyId: id.nullable(),
+    bubbleId: id,
+    bubbleName: z.string(),
+    authorName: z.string(),
+    excerpt: z.string(),
+  }),
+]);
+export const dmMessage = z.object({
+  id,
+  threadId: id,
+  seq: z.number(),
+  senderId: id,
+  senderName: z.string(),
+  body: z.string(),
+  createdAt: timestamp,
+  source: dmSource.nullable(),
+  attachments: z.array(attachment),
+});
+/** Newest first. Pass `nextBefore` back as `before` for older messages. */
+export const dmConversation = z.object({
+  thread: dmThread,
+  messages: z.array(dmMessage),
+  nextBefore: z.number().nullable(),
+});
+export const sentDm = z.object({ thread: dmThread, message: dmMessage });
+export const dmListCursor = z.object({ createdAt: timestamp, id });
+export const dmList = z.object({
+  items: z.array(dmThread),
+  nextCursor: dmListCursor.nullable(),
+  unreadTotal: z.number(),
+});
+export const readResult = z.object({ thread: dmThread, unreadTotal: z.number() });
+export const blockResult = z.object({ userId: id, blockedByMe: z.boolean() });
+export const contact = z.object({
+  userId: id,
+  displayName: z.string(),
+  bubbles: z.array(z.string()),
+  blockedByMe: z.boolean(),
+});
+export const contactList = z.array(contact);
+/** A message the sender chose to start from a post or a reply. Both ids are optional; a reply implies its post. */
+export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
+
+/** A thread ordered by its latest activity: a bubble post thread or a direct conversation. */
+export const homeThread = z.discriminatedUnion('source', [
+  z.object({
+    source: z.literal('bubble'),
+    bubbleId: id,
+    bubbleName: z.string(),
+    activityAt: timestamp,
+    post,
+  }),
+  z.object({ source: z.literal('dm'), activityAt: timestamp, thread: dmThread }),
+]);
 export const home = z.object({
   actions: z.array(homeAction),
   actionCount: z.number(),
+  unreadMessages: z.number(),
   pins: pinList,
   recent: z.array(homeThread),
   events: z.array(eventSummary),
@@ -314,6 +395,14 @@ export type EventPage = z.infer<typeof eventPage>;
 export type HomeAction = z.infer<typeof homeAction>;
 export type PinnedBubble = z.infer<typeof pinnedBubble>;
 export type HomeThread = z.infer<typeof homeThread>;
+export type DmThread = z.infer<typeof dmThread>;
+export type DmMessage = z.infer<typeof dmMessage>;
+export type DmSource = z.infer<typeof dmSource>;
+export type DmConversation = z.infer<typeof dmConversation>;
+export type DmList = z.infer<typeof dmList>;
+export type DmListCursor = z.infer<typeof dmListCursor>;
+export type SentDm = z.infer<typeof sentDm>;
+export type Contact = z.infer<typeof contact>;
 export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
