@@ -1,0 +1,152 @@
+begin;
+select no_plan();
+
+create schema tests;
+create table tests.kv (k text primary key, v text);
+grant usage on schema tests to anon, authenticated;
+grant all on tests.kv to authenticated;
+create function tests.uid(n int) returns uuid language sql immutable as
+  $$ select ('00000000-0000-4000-8000-00000000000' || n)::uuid $$;
+create function tests.get(key text) returns uuid language sql stable as
+  $$ select v::uuid from tests.kv where k = key $$;
+create function tests.act_as(n int) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', tests.uid(n), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+end $$;
+create function tests.req(n int) returns uuid language sql immutable as
+  $$ select ('20000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
+grant execute on all functions in schema tests to anon, authenticated;
+
+-- 1 Alice (admin), 2 Bob (member), 3 Cara (outsider with her own bubble), 4 Dan (member, removed later)
+insert into auth.users (id, email, email_confirmed_at)
+  select tests.uid(n), name || '@example.test', now() from (values (1, 'alice'), (2, 'bob'), (3, 'cara'), (4, 'dan')) v(n, name);
+insert into bubble_private.profiles (user_id, display_name)
+  select tests.uid(n), name from (values (1, 'Alice'), (2, 'Bob'), (3, 'Cara'), (4, 'Dan')) v(n, name);
+insert into bubble_private.bubbles (id, name, created_by) values
+  ('b0000000-0000-4000-8000-000000000001', 'Brunch', tests.uid(1)),
+  ('b0000000-0000-4000-8000-000000000002', 'Elsewhere', tests.uid(3));
+insert into tests.kv values ('bubble', 'b0000000-0000-4000-8000-000000000001'), ('other', 'b0000000-0000-4000-8000-000000000002');
+insert into bubble_private.members (bubble_id, user_id, role) values
+  (tests.get('bubble'), tests.uid(1), 'admin'), (tests.get('bubble'), tests.uid(2), 'member'),
+  (tests.get('bubble'), tests.uid(4), 'member'), (tests.get('other'), tests.uid(3), 'admin');
+
+-- Creating ------------------------------------------------------------------------------------------
+select tests.act_as(2);
+insert into tests.kv select 'ramen', (public.create_post(tests.get('bubble'), 'activity', '', tests.req(1), 'ate', '  Marufuku Ramen ', null))->>'id';
+select is(public.get_post(tests.get('ramen'))->'post'->'activity', '{"type":"ate","title":"Marufuku Ramen","verdict":null}'::jsonb,
+  'an activity without a verdict is just sharing');
+select is(public.get_post(tests.get('ramen'))->'post'->>'body', '', 'commentary is optional on an activity');
+select is(public.get_post(tests.get('ramen'))->'post'->>'kind', 'activity', 'the post kind is activity');
+select is(public.list_recommendations(tests.get('bubble'))->'items', '[]'::jsonb, 'sharing without a verdict leaves it out of history');
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(1), 'ate', 'Marufuku Ramen', null)->>'id', tests.get('ramen')::text,
+  'retrying an activity post does not duplicate it');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', 'x', tests.req(1), 'ate', 'Marufuku Ramen', null)$$,
+  '%different input%', 'reusing a request id with other input is rejected');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(2), 'flew', 'x', null)$$, 'Choose an activity.', 'unknown activity types are rejected');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(3), null, 'x', null)$$, 'Choose an activity.', 'an activity needs a type');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(4), 'ate', '   ', null)$$, 'Use 1–120 characters%', 'an activity needs a title');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(5), 'ate', repeat('x', 121), null)$$, 'Use 1–120 characters%', 'titles are limited to 120 characters');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', repeat('x', 2001), tests.req(6), 'ate', 'x', null)$$, 'Use up to 2000%', 'comments are limited to 2000 characters');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(7), 'ate', 'x', 'great')$$, 'Choose a verdict.', 'unknown verdicts are rejected');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'update', 'hello', tests.req(8), 'ate', null, null)$$, 'Choose a post type.', 'plain updates cannot carry an activity');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'update', '', tests.req(9))$$, 'Use 1–2000 characters%', 'plain updates still need text');
+reset role;
+select is((select count(*)::int from bubble_private.activities a join bubble_private.posts p on p.id = a.post_id where p.bubble_id = tests.get('bubble')), 1, 'rejected requests leave no partial activity');
+
+-- Verdicts ------------------------------------------------------------------------------------------
+select tests.act_as(2);
+insert into tests.kv select 'book', (public.create_post(tests.get('bubble'), 'activity', 'Loved the ending', tests.req(10), 'read', 'Project Hail Mary', 'highly_recommend'))->>'id';
+select is(public.get_post(tests.get('book'))->'post'->'activity'->>'verdict', 'highly_recommend', 'a verdict can be added when posting');
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'))->'items'), 1, 'a verdict puts the post in history');
+select is(public.list_recommendations(tests.get('bubble'))->'items'->0->>'postId', tests.get('book')::text, 'the entry points at the original post');
+select is(public.list_recommendations(tests.get('bubble'))->'items'->0->>'authorName', 'Bob', 'the entry names the author');
+
+select is(public.set_verdict(tests.get('ramen'), 'mixed', 1)->'activity'->>'verdict', 'mixed', 'a verdict can be added later');
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'))->'items'), 2, 'the new verdict appears in history');
+select throws_ilike($$select public.set_verdict(tests.get('ramen'), 'would_skip', 1)$$, '%changed by someone else%', 'a stale version is a conflict');
+select is(public.set_verdict(tests.get('ramen'), 'would_skip', 2)->'activity'->>'verdict', 'would_skip', 'a verdict can be changed');
+select is(public.list_recommendations(tests.get('bubble'), 'ate')->'items'->0->>'verdict', 'would_skip', 'history shows the current verdict');
+select throws_ilike($$select public.set_verdict(tests.get('ramen'), 'great', 3)$$, 'Choose a verdict.', 'unknown verdicts are rejected on change');
+select is(public.set_verdict(tests.get('ramen'), null, 3)->'activity'->>'verdict', null, 'a verdict can be cleared');
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'))->'items'), 1, 'clearing removes it from history');
+reset role;
+select is((select count(*)::int from bubble_private.recommendations where post_id = tests.get('ramen')), 0, 'clearing deletes the entry');
+select tests.act_as(2);
+select public.set_verdict(tests.get('ramen'), 'mixed', 4);
+select public.set_verdict(tests.get('ramen'), 'would_skip', 5);
+reset role;
+select is((select count(*)::int from bubble_private.recommendations where post_id = tests.get('ramen')), 1, 'changing a verdict updates the same entry');
+select tests.act_as(2);
+select public.set_verdict(tests.get('ramen'), null, 6);
+reset role;
+
+select tests.act_as(1);
+select throws_ilike($$select public.set_verdict(tests.get('ramen'), 'mixed', 4)$$, 'Only the author can change a recommendation.', 'even an admin cannot change someone else''s verdict');
+insert into tests.kv select 'plain', (public.create_post(tests.get('bubble'), 'update', 'hello', tests.req(11)))->>'id';
+select throws_ilike($$select public.set_verdict(tests.get('plain'), 'mixed', 1)$$, 'Choose an activity post.', 'only activity posts take a verdict');
+reset role;
+
+-- Editing -------------------------------------------------------------------------------------------
+select tests.act_as(2);
+select is(public.edit_post(tests.get('ramen'), '', 7)->>'body', '', 'an activity comment can be emptied');
+select is(public.edit_post(tests.get('ramen'), 'Great broth', 8)->>'body', 'Great broth', 'an activity comment can be edited');
+select is(public.get_post(tests.get('ramen'))->'post'->'activity'->>'title', 'Marufuku Ramen', 'editing keeps the title');
+reset role;
+select tests.act_as(1);
+select throws_ilike($$select public.edit_post(tests.get('plain'), '', 1)$$, 'Use 1–2000 characters%', 'plain posts cannot be emptied');
+reset role;
+
+-- History -------------------------------------------------------------------------------------------
+select tests.act_as(2);
+select public.set_verdict(tests.get('ramen'), 'highly_recommend', 9);
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'))->'items'), 2, 'both entries are in history');
+select is(public.list_recommendations(tests.get('bubble'))->'items'->0->>'postId', tests.get('book')::text, 'newest post first');
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'), 'read')->'items'), 1, 'history filters by activity type');
+select is(jsonb_array_length(public.list_recommendations(tests.get('bubble'), 'made')->'items'), 0, 'an empty type has no entries');
+select throws_ilike($$select public.list_recommendations(tests.get('bubble'), 'flew')$$, 'Choose an activity.', 'history rejects unknown types');
+select throws_ilike($$select public.list_recommendations(tests.get('bubble'), null, now(), null)$$, '%complete cursor%', 'half a cursor is rejected');
+do $$
+declare c jsonb; n int; seen text := ''; page jsonb;
+begin
+  for n in 1..3 loop
+    perform public.create_post(tests.get('bubble'), 'activity', '', tests.req(20 + n), 'went', 'Place ' || n, 'mixed');
+  end loop;
+  c := null;
+  loop
+    page := public.list_recommendations(tests.get('bubble'), null, (c->>'createdAt')::timestamptz, (c->>'id')::uuid, 2);
+    seen := seen || jsonb_array_length(page->'items') || ',';
+    c := page->'nextCursor';
+    exit when c is null or jsonb_typeof(c) = 'null';
+  end loop;
+  perform set_config('tests.seen', seen, true);
+end $$;
+select is(current_setting('tests.seen'), '2,2,1,', 'keyset paging visits every entry once');
+reset role;
+
+-- Boundaries ----------------------------------------------------------------------------------------
+select tests.act_as(3);
+select throws_ilike($$select public.list_recommendations(tests.get('bubble'))$$, '%Bubble not found%', 'an outsider cannot read history');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(40), 'ate', 'x', null)$$, '%Bubble not found%', 'an outsider cannot share an activity');
+select is(public.list_recommendations(tests.get('other'))->'items', '[]'::jsonb, 'other bubbles never inherit entries');
+reset role;
+select tests.act_as(1);
+select throws_like($$select * from bubble_private.recommendations$$, '%permission denied%', 'clients cannot read recommendations directly');
+reset role;
+
+-- Deleting and losing access ---------------------------------------------------------------------------
+select tests.act_as(2);
+select public.delete_post(tests.get('book'));
+reset role;
+select is((select count(*)::int from bubble_private.recommendations where post_id = tests.get('book')), 0, 'deleting the post removes its entry');
+select is((select count(*)::int from bubble_private.activities where post_id = tests.get('book')), 0, 'deleting the post removes its activity');
+select tests.act_as(1);
+select public.remove_member(tests.get('bubble'), tests.uid(2));
+reset role;
+select tests.act_as(2);
+select throws_ilike($$select public.list_recommendations(tests.get('bubble'))$$, '%Bubble not found%', 'a removed member loses history access');
+select throws_ilike($$select public.set_verdict(tests.get('ramen'), null, 7)$$, '%Post not found%', 'a removed member cannot change a verdict');
+reset role;
+
+select * from finish();
+rollback;
