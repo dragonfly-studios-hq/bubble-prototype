@@ -47,6 +47,9 @@ export type Database = {
 "cancel_event":
 { Args: { "p_event": string,"p_following"?: boolean,"p_version": number }; Returns: Json
                            },
+"claim_push_jobs":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "close_bubble":
 { Args: { "p_bubble": string }; Returns: undefined
                            },
@@ -82,6 +85,9 @@ export type Database = {
                            },
 "finalize_event":
 { Args: { "p_event": string,"p_option": string,"p_version": number }; Returns: Json
+                           },
+"finish_push_job":
+{ Args: { "p_bad_tokens"?: (string)[],"p_error"?: string,"p_job": string,"p_outcome": string }; Returns: undefined
                            },
 "forget_media":
 { Args: { "p_ids": (string)[] }; Returns: undefined
@@ -119,14 +125,26 @@ export type Database = {
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
+"list_notifications":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
 "list_recommendations":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number,"p_type"?: string }; Returns: Json
+                           },
+"mark_notifications_read":
+{ Args: { "p_ids"?: (string)[] }; Returns: number
                            },
 "mark_read":
 { Args: { "p_seq": number,"p_thread": string }; Returns: Json
                            },
+"notification_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
+                           },
+"register_device":
+{ Args: { "p_platform"?: string,"p_token": string }; Returns: undefined
                            },
 "reject_upload":
 { Args: { "p_media": string }; Returns: undefined
@@ -172,6 +190,9 @@ export type Database = {
                            },
 "stale_media":
 { Args: { "p_limit"?: number }; Returns: Json
+                           },
+"unregister_device":
+{ Args: { "p_token": string }; Returns: undefined
                            },
 "upload_info":
 { Args: { "p_media": string,"p_user": string }; Returns: Json

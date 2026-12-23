@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { setupDb } from '../../../tools/pglite-db.cjs';
-import { BubbleError, createApi, createMediaApi, newRequestId, toBubbleError, type MediaClient, type MediaType, type RpcClient } from '../src';
+import { BubbleError, schemas, createApi, createMediaApi, newRequestId, toBubbleError, type MediaClient, type MediaType, type RpcClient } from '../src';
 
 // Runs the real migration in PGlite and calls it through the same client wrapper the apps use,
 // so these tests fail if a schema here drifts from what the database actually returns.
@@ -430,6 +430,8 @@ describe('home against the real migration', () => {
   it('lists recent threads by their latest activity', async () => {
     const older = await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Older', requestId: asked(4) });
     await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Newer', requestId: asked(5) });
+    // PGlite's clock ticks in milliseconds; a reply in the same tick would not count as newer.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await bob.addReply({ postId: older.id, body: 'Bumped', requestId: asked(6) });
     const recent = (await bob.getHome(10)).recent.flatMap((t) => (t.source === 'bubble' && t.bubbleId === brunch ? [t] : []));
     expect(recent.map((t) => [t.post.body, t.source, t.bubbleName])).toEqual([
@@ -595,6 +597,76 @@ describe('input validation', () => {
   it('flags responses that do not match the contract', async () => {
     const api = createApi({ rpc: async () => ({ data: { bubbles: 'nope' }, error: null }) });
     expect(await code(api.getAccount())).toBe('invalid_response');
+  });
+});
+
+describe('notifications against the real migration', () => {
+  const asked = (n: number) => `60000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let club: string;
+
+  beforeAll(async () => {
+    club = (await cara.createBubble({ name: 'Notify club', requestId: asked(1) })).bubbleId;
+    await bob.acceptInvite({ token: (await cara.createInvite(club, 'bob@example.test')).token });
+    await bob.markNotificationsRead();
+  });
+
+  it('lists replies without their text and counts them until read', async () => {
+    const post = await bob.createPost({ bubbleId: club, kind: 'update', body: 'Private plans', requestId: asked(2) });
+    await cara.addReply({ postId: post.id, body: 'Secret reply', requestId: asked(3) });
+    const list = await bob.listNotifications();
+    expect(list.unread).toBe(1);
+    expect(list.items.filter((n) => n.postId === post.id)).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({
+      kind: 'reply',
+      readAt: null,
+      postId: post.id,
+      actor: { userId: uid(3), displayName: 'Cara' },
+      bubble: { id: club, name: 'Notify club' },
+    });
+    expect(JSON.stringify(list)).not.toMatch(/Private plans|Secret reply/);
+    expect(await bob.notificationCount()).toBe(1);
+    expect(await bob.markNotificationsRead([list.items[0]!.id])).toBe(0);
+    expect((await bob.listNotifications()).items[0]!.readAt).not.toBeNull();
+    expect(await bob.markNotificationsRead()).toBe(0);
+  });
+
+  it('collapses a conversation into one notification and clears it when read', async () => {
+    await cara.sendDm({ recipientId: uid(2), body: 'one', requestId: asked(4) });
+    await cara.sendDm({ recipientId: uid(2), body: 'two', requestId: asked(5) });
+    const list = await bob.listNotifications();
+    expect(list.items.filter((n) => n.kind === 'message')).toHaveLength(1);
+    expect(list.unread).toBe(1);
+    const convo = await bob.getDm(uid(3));
+    await bob.markRead(convo.thread.id!, convo.messages[0]!.seq);
+    expect(await bob.notificationCount()).toBe(0);
+  });
+
+  it('pages with a cursor', async () => {
+    const page = await bob.listNotifications({ limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(page.nextCursor).not.toBeNull();
+    const rest = await bob.listNotifications({ before: page.nextCursor });
+    expect(rest.items.length).toBeGreaterThan(0);
+    expect(rest.items.map((n) => n.id)).not.toContain(page.items[0]!.id);
+  });
+
+  it('registers and unregisters a device', async () => {
+    await bob.registerDevice('ExponentPushToken[contract-test]');
+    await bob.registerDevice('ExponentPushToken[contract-test]');
+    await bob.unregisterDevice('ExponentPushToken[contract-test]');
+    expect(await code(bob.registerDevice('short'))).toBe('invalid_input');
+  });
+
+  it('broadcasts signals that match the live schema and carry no content', async () => {
+    const rows = await db.query<{ topic: string; payload: unknown }>(
+      'select topic, payload from realtime.messages where topic = $1',
+      [schemas.userChannel(uid(2))],
+    );
+    expect(rows.rows.length).toBeGreaterThan(0);
+    for (const row of rows.rows) {
+      expect(schemas.liveSignal.parse(row.payload)).toBeDefined();
+      expect(JSON.stringify(row.payload)).not.toMatch(/Private plans|Secret reply|one|two/);
+    }
   });
 });
 

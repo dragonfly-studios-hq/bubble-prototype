@@ -370,6 +370,43 @@ export const home = z.object({
   recent: z.array(homeThread),
   events: z.array(eventSummary),
 });
+/** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder']);
+export const notification = z.object({
+  id,
+  kind: notificationKind,
+  createdAt: timestamp,
+  readAt: timestamp.nullable(),
+  /** For a reminder: `24h` (the day before) or `1h`. */
+  detail: z.string().nullable(),
+  postId: id.nullable(),
+  replyId: id.nullable(),
+  threadId: id.nullable(),
+  invitationId: id.nullable(),
+  actor: z.object({ userId: id, displayName: z.string() }).nullable(),
+  bubble: z.object({ id, name: z.string() }).nullable(),
+  event: z.object({ id, title: z.string(), startsAt: timestamp.nullable(), timeZone: z.string() }).nullable(),
+});
+export const notificationListCursor = z.object({ createdAt: timestamp, id });
+export const notificationList = z.object({
+  items: z.array(notification),
+  nextCursor: notificationListCursor.nullable(),
+  unread: z.number(),
+});
+export const notificationLimit = z.number().int().min(1).max(50);
+/** Unread notifications; capped at 100. */
+export const unreadCount = z.number().int().min(0);
+export const deviceToken = z.string().min(10).max(300);
+
+/** What changed, never what it contains. The app refetches under its own access. */
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications']);
+/** The private channel a person listens on. Matches the topic the database publishes to. */
+export const userChannel = (userId: string) => `user:${userId}`;
+export const liveSignal = z.object({
+  scope: liveScope,
+  bubbleId: id.nullish(),
+  threadId: id.nullish(),
+});
 export const MAX_PINS = 6;
 export const homeLimit = z.number().int().min(1).max(10);
 
@@ -403,6 +440,12 @@ export type DmList = z.infer<typeof dmList>;
 export type DmListCursor = z.infer<typeof dmListCursor>;
 export type SentDm = z.infer<typeof sentDm>;
 export type Contact = z.infer<typeof contact>;
+export type Notification = z.infer<typeof notification>;
+export type NotificationKind = z.infer<typeof notificationKind>;
+export type NotificationList = z.infer<typeof notificationList>;
+export type NotificationListCursor = z.infer<typeof notificationListCursor>;
+export type LiveScope = z.infer<typeof liveScope>;
+export type LiveSignal = z.infer<typeof liveSignal>;
 export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
