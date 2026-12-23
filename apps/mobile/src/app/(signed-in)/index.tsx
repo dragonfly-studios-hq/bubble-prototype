@@ -11,10 +11,12 @@ import { useAuth } from '@/auth/AuthProvider';
 import { EventCard } from '@/events/EventCard';
 import { ActionRow } from '@/home/ActionRow';
 import { PinnedBubbles } from '@/home/PinnedBubbles';
-import { actionsHidden, describeAction, inViewerZone } from '@/home/rules';
+import { actionsHidden, describeAction, inViewerZone, threadHref, threadKey } from '@/home/rules';
 import { ThreadRow } from '@/home/ThreadRow';
 import { useHome } from '@/home/useHome';
 import { api } from '@/lib/supabase';
+import { unreadLabel } from '@/messages/rules';
+import { UnreadBadge } from '@/messages/UnreadBadge';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
@@ -131,14 +133,21 @@ export default function Home() {
           </Section>
         ) : null}
 
+        {home ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={home.unreadMessages > 0 ? `Messages, ${unreadLabel(home.unreadMessages)}` : 'Messages'}
+            onPress={() => router.push('/messages')}
+            style={({ pressed }) => [styles.messages, pressed && styles.pressed]}>
+            <Text style={styles.messagesLabel}>Messages</Text>
+            <UnreadBadge count={home.unreadMessages} />
+          </Pressable>
+        ) : null}
+
         {home && home.recent.length > 0 ? (
           <Section title="Recent conversations">
             {home.recent.map((thread) => (
-              <ThreadRow
-                key={thread.post.id}
-                thread={thread}
-                onPress={() => router.push({ pathname: '/post/[postId]', params: { postId: thread.post.id } })}
-              />
+              <ThreadRow key={threadKey(thread)} thread={thread} onPress={() => router.push(threadHref(thread))} />
             ))}
           </Section>
         ) : null}
@@ -218,6 +227,8 @@ const styles = StyleSheet.create({
   pinOn: { backgroundColor: colors.wash, borderColor: colors.brand },
   pinText: { color: colors.quiet, fontSize: 14, fontWeight: '700' },
   pinTextOn: { color: colors.brand },
+  messages: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'space-between', padding: 16 },
+  messagesLabel: { color: colors.ink, fontSize: 19, fontWeight: '600' },
   notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },
   noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },
   error: { color: '#b3261e', fontSize: 15 },

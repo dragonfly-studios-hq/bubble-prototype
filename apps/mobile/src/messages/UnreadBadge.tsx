@@ -1,0 +1,29 @@
+import { StyleSheet, Text } from 'react-native';
+
+import { colors } from '@/theme';
+import { badgeText, unreadLabel } from './rules';
+
+/** A count of unread messages. Renders nothing at zero. */
+export function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <Text accessibilityLabel={unreadLabel(count)} style={styles.badge}>
+      {badgeText(count)}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    backgroundColor: colors.brand,
+    borderRadius: 11,
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+    minWidth: 22,
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    textAlign: 'center',
+  },
+});

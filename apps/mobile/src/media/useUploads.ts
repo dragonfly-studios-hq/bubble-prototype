@@ -17,11 +17,16 @@ export type UploadItem = {
   reservation: UploadReservation | null;
 };
 
+/** Where the files are going: a bubble's post, or a direct conversation with one person. */
+export type UploadTarget = string | { recipientId: string };
+
 /**
- * Files chosen for a post. Each one uploads as soon as it is picked: reserve a slot, send the bytes, then ask the
+ * Files chosen for a post or message. Each one uploads as soon as it is picked: reserve a slot, send the bytes, then ask the
  * server to verify them. Retrying reuses the reservation, so a file that already arrived is not sent twice.
  */
-export function useUploads(bubbleId: string) {
+export function useUploads(target: UploadTarget) {
+  const bubbleId = typeof target === 'string' ? target : null;
+  const recipientId = typeof target === 'string' ? null : target.recipientId;
   const [items, setItems] = useState<UploadItem[]>([]);
 
   const patch = useCallback((key: string, change: Partial<UploadItem>) => {
@@ -33,15 +38,17 @@ export function useUploads(bubbleId: string) {
       patch(item.key, { status: 'uploading', problem: null });
       let reservation = item.reservation;
       try {
-        reservation ??= await api.beginUpload({
-          bubbleId,
+        const details = {
           contentType: item.file.contentType,
           byteSize: item.file.byteSize,
           durationMs: item.file.durationMs,
           width: item.file.width,
           height: item.file.height,
           requestId: item.requestId,
-        });
+        };
+        reservation ??= recipientId
+          ? await api.beginDmUpload({ recipientId, ...details })
+          : await api.beginUpload({ bubbleId: bubbleId!, ...details });
         patch(item.key, { reservation });
         const bytes = await (await fetch(item.file.uri)).arrayBuffer();
         await media.uploadFile(reservation.path, bytes, item.file.contentType);
@@ -53,7 +60,7 @@ export function useUploads(bubbleId: string) {
         patch(item.key, { status: failure.code === 'invalid_input' ? 'rejected' : 'failed', problem: failure.message });
       }
     },
-    [bubbleId, patch],
+    [bubbleId, recipientId, patch],
   );
 
   const add = useCallback(

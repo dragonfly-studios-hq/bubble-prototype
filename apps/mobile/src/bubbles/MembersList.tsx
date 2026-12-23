@@ -11,9 +11,11 @@ type Props = {
   busy: boolean;
   onSetRole(member: BubbleMember, role: Role): void;
   onRemove(member: BubbleMember): void;
+  /** Opens a direct conversation with another member. */
+  onMessage?(member: BubbleMember): void;
 };
 
-export function MembersList({ bubble, userId, busy, onSetRole, onRemove }: Props) {
+export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessage }: Props) {
   const isAdmin = bubble.role === 'admin';
 
   function confirmRemove(member: BubbleMember) {
@@ -37,6 +39,11 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove }: Props
               </Text>
               {member.role === 'admin' ? <Text style={styles.badge}>Admin</Text> : null}
             </View>
+            {onMessage && !isSelf ? (
+              <View style={styles.actions}>
+                <Button label={`Message ${member.displayName}`} variant="quiet" onPress={() => onMessage(member)} />
+              </View>
+            ) : null}
             {manageable ? (
               <View style={styles.actions}>
                 {member.role === 'member' ? (

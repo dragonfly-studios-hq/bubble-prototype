@@ -11,10 +11,12 @@ type Props = {
   /** Opens the thread. Omit on the thread screen itself. */
   onOpen?(): void;
   onToggle(key: ReactionKey, on: boolean): void;
+  /** Starts a private message to the author about this post. Omit on your own posts. */
+  onReplyPrivately?(): void;
   busy?: boolean;
 };
 
-export function PostCard({ post, onOpen, onToggle, busy }: Props) {
+export function PostCard({ post, onOpen, onToggle, onReplyPrivately, busy }: Props) {
   const major = post.kind === 'major_update';
   const headline = activityHeadline(post);
   const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
@@ -48,6 +50,11 @@ export function PostCard({ post, onOpen, onToggle, busy }: Props) {
       {onOpen ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${replies}. Open thread`} onPress={onOpen} hitSlop={6}>
           <Text style={styles.replies}>{post.replyCount === 0 ? 'Reply' : replies}</Text>
+        </Pressable>
+      ) : null}
+      {onReplyPrivately ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Reply privately to ${post.authorName}`} onPress={onReplyPrivately} hitSlop={6}>
+          <Text style={styles.replies}>Reply privately</Text>
         </Pressable>
       ) : null}
     </View>

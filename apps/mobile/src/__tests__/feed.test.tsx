@@ -22,8 +22,9 @@ jest.mock('@/lib/supabase', () => ({
 const mockApi = jest.mocked(api);
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
   useLocalSearchParams: () => ({ bubbleId: 'b-1', postId: 'p-1' }),
   Stack: { Screen: () => null },
 }));
@@ -216,6 +217,25 @@ describe('post thread', () => {
     await waitFor(() => expect(mockApi.getPost).toHaveBeenCalledTimes(2));
     expect(mockApi.editPost).toHaveBeenCalledWith('p-1', 'My edit', 1);
     expect(screen.getByLabelText('Edit your post').props.value).toBe('My edit');
+  });
+
+  it('offers a private reply to other people’s posts and replies, but not your own', async () => {
+    mockApi.getPost.mockResolvedValue({ post: post(), replies: [reply('r-1', null), reply('r-2', null, mockUser.id)] });
+    render(<PostThreadScreen />);
+    // The post and r-1 are Grace's; r-2 is mine.
+    const [onPost, onReply] = await screen.findAllByRole('button', { name: 'Reply privately to Grace' });
+    expect(screen.getAllByRole('button', { name: /Reply privately/ })).toHaveLength(2);
+    fireEvent.press(onPost!);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-other', postId: 'p-1', about: 'Grace’s post' } });
+    fireEvent.press(onReply!);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-other', replyId: 'r-1', about: 'Grace’s reply' } });
+  });
+
+  it('does not offer a private reply on your own post', async () => {
+    mockApi.getPost.mockResolvedValue({ post: post({ authorId: mockUser.id }), replies: [] });
+    render(<PostThreadScreen />);
+    await screen.findByText('Hello');
+    expect(screen.queryByRole('button', { name: /Reply privately/ })).toBeNull();
   });
 
   it('sends replies under the chosen reply, with a fresh request id each time', async () => {

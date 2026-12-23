@@ -11,12 +11,14 @@ type Props = {
   canDelete: boolean;
   /** Omit on answers: threads are two levels deep. */
   onReply?(): void;
+  /** Starts a private message to the author about this reply. Omit on your own replies. */
+  onReplyPrivately?(): void;
   onDelete(): void;
   onToggle(key: ReactionKey, on: boolean): void;
   busy?: boolean;
 };
 
-export function ReplyRow({ reply, nested, canDelete, onReply, onDelete, onToggle, busy }: Props) {
+export function ReplyRow({ reply, nested, canDelete, onReply, onReplyPrivately, onDelete, onToggle, busy }: Props) {
   return (
     <View style={[styles.row, nested && styles.nested]}>
       <View style={styles.head}>
@@ -29,6 +31,11 @@ export function ReplyRow({ reply, nested, canDelete, onReply, onDelete, onToggle
         {onReply ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${reply.authorName}`} hitSlop={6} onPress={onReply}>
             <Text style={styles.link}>Reply</Text>
+          </Pressable>
+        ) : null}
+        {onReplyPrivately ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Reply privately to ${reply.authorName}`} hitSlop={6} onPress={onReplyPrivately}>
+            <Text style={styles.link}>Reply privately</Text>
           </Pressable>
         ) : null}
         {canDelete ? (
