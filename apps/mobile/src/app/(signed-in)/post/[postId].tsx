@@ -112,7 +112,9 @@ export default function PostThreadScreen() {
   }
 
   async function saveEdit() {
-    const parsed = (post.kind === 'activity' ? schemas.activityComment : schemas.postBody).safeParse(draft);
+    // A post with photos or videos doesn't need text, so it may be emptied.
+    const optional = post.kind === 'activity' || post.attachments.length > 0;
+    const parsed = (optional ? schemas.activityComment : schemas.postBody).safeParse(draft);
     if (!parsed.success) {
       setEditProblem(parsed.error.issues[0]?.message ?? 'Check your post and try again.');
       return;

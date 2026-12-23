@@ -47,6 +47,7 @@ const post = (overrides: Partial<Post> = {}): Post => ({
   replyCount: 0,
   reactions: [],
   activity: null,
+  attachments: [],
   ...overrides,
 });
 const reply = (id: string, parentId: string | null, authorId = 'u-other'): Reply => ({

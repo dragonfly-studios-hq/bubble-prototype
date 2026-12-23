@@ -8,6 +8,10 @@ import { Chips } from '@/feed/Chips';
 import { ACTIVITIES, POST_KINDS } from '@/feed/rules';
 import { VerdictPicker } from '@/feed/VerdictPicker';
 import { api } from '@/lib/supabase';
+import { AttachmentTray } from '@/media/AttachmentTray';
+import { pickFiles } from '@/media/pick';
+import { remainingSlots } from '@/media/rules';
+import { useUploads } from '@/media/useUploads';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
@@ -18,7 +22,10 @@ export default function NewPost() {
   const { bubbleId } = useLocalSearchParams<{ bubbleId: string }>();
   const router = useRouter();
   const action = useAction();
-  const request = useRequestId();
+  const uploads = useUploads(bubbleId);
+  // The set of finished files is part of the request: a retry with the same files reuses the id, a change doesn't.
+  const request = useRequestId(uploads.mediaIds.join(','));
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [kind, setKind] = useState<schemas.PostKind>('update');
   const [body, setBody] = useState('');
   const [activityType, setActivityType] = useState<schemas.ActivityType>('ate');
@@ -34,8 +41,25 @@ export default function NewPost() {
     request.renew();
   };
 
+  async function choose() {
+    setPickProblem(null);
+    try {
+      const picked = await pickFiles(remainingSlots(uploads.items.length));
+      uploads.add(picked.files);
+      setPickProblem(picked.problems[0] ?? null);
+    } catch {
+      setPickProblem('We couldn’t open your photos. Check that Bubble can access them in Settings.');
+    }
+  }
+
   async function submit() {
-    const parsedBody = (isActivity ? schemas.activityComment : schemas.postBody).safeParse(body);
+    if (uploads.stuck) {
+      setFieldProblem('Retry or remove the files that didn’t upload, then post.');
+      return;
+    }
+    // Text is optional when the post has photos or videos.
+    const textOptional = isActivity || uploads.mediaIds.length > 0;
+    const parsedBody = (textOptional ? schemas.activityComment : schemas.postBody).safeParse(body);
     const parsedActivity = isActivity ? schemas.activityInput.safeParse({ type: activityType, title, verdict }) : null;
     // Report the title first: it's the first field an activity form asks for.
     const invalid = (parsedActivity && !parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
@@ -49,6 +73,7 @@ export default function NewPost() {
         bubbleId,
         kind,
         body: parsedBody.data,
+        mediaIds: uploads.mediaIds,
         requestId: request.id,
         activity: parsedActivity?.success ? parsedActivity.data : undefined,
       });
@@ -56,7 +81,7 @@ export default function NewPost() {
     if (ok) router.back();
   }
 
-  const problem = fieldProblem ?? action.problem;
+  const problem = fieldProblem ?? pickProblem ?? action.problem;
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
@@ -100,6 +125,18 @@ export default function NewPost() {
             placeholder={isActivity ? 'Anything to add?' : 'What’s happening?'}
             value={body}
           />
+          <AttachmentTray
+            items={uploads.items}
+            onPick={choose}
+            onRemove={(key) => {
+              setFieldProblem(null);
+              uploads.remove(key);
+            }}
+            onRetry={(key) => {
+              setFieldProblem(null);
+              uploads.retry(key);
+            }}
+          />
           {isActivity ? (
             <View style={styles.verdict}>
               <Text style={styles.verdictLabel}>Recommendation</Text>
@@ -111,7 +148,8 @@ export default function NewPost() {
               {problem}
             </Text>
           ) : null}
-          <Button label="Post" busy={action.busy} onPress={submit} />
+          {uploads.uploading ? <Text style={styles.hint}>Waiting for your files to finish uploading…</Text> : null}
+          <Button label="Post" busy={action.busy} disabled={uploads.uploading} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
