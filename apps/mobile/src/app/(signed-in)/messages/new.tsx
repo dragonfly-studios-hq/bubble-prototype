@@ -8,7 +8,7 @@ import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
-import { filterContacts } from '@/messages/rules';
+import { contactDetail, filterContacts } from '@/messages/rules';
 
 type Load = { status: 'loading' } | { status: 'ready'; contacts: Contact[] } | { status: 'error'; problem: string };
 
@@ -53,22 +53,23 @@ export default function NewMessage() {
           data={people}
           keyExtractor={(person) => person.userId}
           contentContainerStyle={styles.list}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={<Field label="Search people" autoCapitalize="none" onChangeText={setQuery} placeholder="Name or bubble" value={query} />}
           ListEmptyComponent={
             <Text style={styles.copy}>
-              {load.contacts.length === 0 ? 'You can message people you share a bubble with. Join or create a bubble first.' : 'No one matches that.'}
+              {load.contacts.length === 0 ? 'You can message people you’re connected with: anyone who shares a bubble with you, or who was introduced to you. Join or create a bubble first.' : 'No one matches that.'}
             </Text>
           }
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Message ${item.displayName}, ${item.bubbles.join(', ')}`}
+              accessibilityLabel={`Message ${item.displayName}, ${contactDetail(item, ', ')}`}
               onPress={() => router.replace({ pathname: '/messages/[userId]', params: { userId: item.userId } })}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <Text style={styles.name}>{item.displayName}</Text>
               <Text numberOfLines={1} style={styles.bubbles}>
-                {item.bubbles.join(' · ')}
+                {contactDetail(item)}
                 {item.blockedByMe ? ' · Blocked' : ''}
               </Text>
             </Pressable>

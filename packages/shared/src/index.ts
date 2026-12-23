@@ -57,6 +57,8 @@ export type {
   ReferralReview,
   Role,
   Contact,
+  Introduction,
+  IntroductionCandidate,
   DmConversation,
   DmList,
   DmListCursor,

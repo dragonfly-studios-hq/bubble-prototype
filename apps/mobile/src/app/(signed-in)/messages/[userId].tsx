@@ -1,7 +1,7 @@
 import type { ReportTarget } from '@bubble/shared';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, type AlertButton, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -44,13 +44,42 @@ export default function Conversation() {
     if (!ok) Alert.alert(next ? 'Couldn’t block' : 'Couldn’t unblock', 'Try again.');
   }
 
-  function openMenu() {
+  function confirmBlock() {
     if (!thread) return;
     const blocked = thread.blockedByMe;
-    Alert.alert(blocked ? `Unblock ${name}?` : `Block ${name}?`, blocked ? 'You will be able to message each other again if you share a bubble.' : 'Neither of you will be able to send new messages. Past messages stay readable. They won’t be told you blocked them.', [
+    Alert.alert(blocked ? `Unblock ${name}?` : `Block ${name}?`, blocked ? 'You will be able to message each other again if you’re still connected.' : 'Neither of you will be able to send new messages. Past messages stay readable. They won’t be told you blocked them.', [
       { text: 'Cancel', style: 'cancel' },
       { text: blocked ? 'Unblock' : 'Block', style: blocked ? 'default' : 'destructive', onPress: () => void toggleBlock() },
     ]);
+  }
+
+  function confirmRemove() {
+    if (!thread) return;
+    Alert.alert(`Remove connection with ${name}?`, 'You’ll no longer be able to message each other unless you share a bubble. Past messages stay readable.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () =>
+          void block.run(async () => {
+            const result = await api.removeConnection(thread.other.userId);
+            if (result.stillConnected) Alert.alert('Connection removed', `You still share a bubble with ${name}, so you can keep messaging.`);
+            await convo.refresh();
+          }),
+      },
+    ]);
+  }
+
+  function openMenu() {
+    if (!thread) return;
+    const options: AlertButton[] = [];
+    if (thread.canSend) {
+      options.push({ text: 'Introduce to someone…', onPress: () => router.push({ pathname: '/introduce/[userId]', params: { userId: thread.other.userId, name } }) });
+    }
+    if (thread.introduced) options.push({ text: 'Remove connection', style: 'destructive', onPress: confirmRemove });
+    options.push({ text: thread.blockedByMe ? 'Unblock' : 'Block', style: thread.blockedByMe ? 'default' : 'destructive', onPress: confirmBlock });
+    options.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert(name, undefined, options);
   }
 
   async function onRefresh() {
@@ -70,7 +99,7 @@ export default function Conversation() {
           <Text accessibilityRole="header" style={styles.title}>
             This conversation isn’t available
           </Text>
-          <Text style={styles.copy}>You may no longer share a bubble with this person.</Text>
+          <Text style={styles.copy}>You may no longer be connected with this person.</Text>
           <Button label="Back" onPress={() => router.back()} />
         </View>
       </SafeAreaView>

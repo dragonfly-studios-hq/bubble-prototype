@@ -69,5 +69,8 @@ export function filterContacts(contacts: Contact[], query: string): Contact[] {
   );
 }
 
+/** What a contact row says under the name: shared bubbles, or that you were introduced. */
+export const contactDetail = (contact: Contact, separator = ' · ') => (contact.bubbles.length > 0 ? contact.bubbles.join(separator) : 'Introduced');
+
 /** The newest message number on screen; what to mark as read. Null when nothing is shown. */
 export const newestSeq = (messages: DmMessage[]) => (messages.length > 0 ? Math.max(...messages.map((m) => m.seq)) : null);

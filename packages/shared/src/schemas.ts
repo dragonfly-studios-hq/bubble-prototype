@@ -308,6 +308,8 @@ export const dmThread = z.object({
   // False once you no longer share a bubble or either of you has blocked the other. History stays readable.
   canSend: z.boolean(),
   blockedByMe: z.boolean(),
+  /** True when you are connected through an introduction, which can be removed from the conversation. */
+  introduced: z.boolean(),
   lastMessage: dmLastMessage.nullable(),
 });
 /** What a private reply was about, resolved under your current access; unavailable when it was deleted or you lost access. */
@@ -357,6 +359,26 @@ export const contact = z.object({
   blockedByMe: z.boolean(),
 });
 export const contactList = z.array(contact);
+/** Someone you could introduce to the person you are talking to. */
+export const introductionCandidate = z.object({ userId: id, displayName: z.string() });
+export const introductionCandidateList = z.array(introductionCandidate);
+export const introductionResult = z.object({ id: id.nullable(), status: z.literal('pending') });
+/** An introduction waiting for your answer: `introducedBy` suggests you meet `person`. */
+export const introduction = z.object({
+  id,
+  createdAt: timestamp,
+  expiresAt: timestamp,
+  introducedBy: dmPerson,
+  person: dmPerson,
+});
+export const introductionList = z.array(introduction);
+export const introductionAnswer = z.object({
+  id,
+  status: z.enum(['pending', 'connected', 'declined', 'expired']),
+  connected: z.boolean(),
+});
+/** `stillConnected` is true when you also share a bubble, so you can keep messaging. */
+export const removeConnectionResult = z.object({ userId: id, stillConnected: z.boolean() });
 /** A message the sender chose to start from a post or a reply. Both ids are optional; a reply implies its post. */
 export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
 
@@ -435,7 +457,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -476,6 +498,8 @@ export type DmList = z.infer<typeof dmList>;
 export type DmListCursor = z.infer<typeof dmListCursor>;
 export type SentDm = z.infer<typeof sentDm>;
 export type Contact = z.infer<typeof contact>;
+export type IntroductionCandidate = z.infer<typeof introductionCandidate>;
+export type Introduction = z.infer<typeof introduction>;
 export type Notification = z.infer<typeof notification>;
 export type NotificationKind = z.infer<typeof notificationKind>;
 export type NotificationList = z.infer<typeof notificationList>;
