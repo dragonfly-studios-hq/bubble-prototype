@@ -56,6 +56,7 @@ function Gate() {
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
+        <Stack.Screen name="introduce/[userId]" options={{ headerShown: true, title: 'Introduce', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications', headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>

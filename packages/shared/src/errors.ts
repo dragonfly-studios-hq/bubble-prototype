@@ -13,6 +13,7 @@ export type BubbleErrorCode =
   | 'last_admin'
   | 'too_many_pending'
   | 'already_member'
+  | 'already_connected'
   | 'not_member'
   | 'version_conflict'
   | 'network'
@@ -40,11 +41,12 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/at least one admin|take over as admin/i, 'last_admin'],
   [/too many pending/i, 'too_many_pending'],
   [/already a member|already in that bubble/i, 'already_member'],
+  [/already connected/i, 'already_connected'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed/i, 'version_conflict'],
   [/can't send messages/i, 'cannot_message'],
-  [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security/i, 'forbidden'],
-  [/not found|not available|No referral available/i, 'not_found'],
+  [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security|can only introduce|can’t introduce/i, 'forbidden'],
+  [/not found|not available|no longer available|No referral available/i, 'not_found'],
   [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id|Keep the )/, 'invalid_input'],
 ];
 

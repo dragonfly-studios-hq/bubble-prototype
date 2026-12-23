@@ -128,6 +128,9 @@ export type Database = {
 "get_profile":
 { Args: { "p_user": string }; Returns: Json
                            },
+"introduce":
+{ Args: { "p_other": string,"p_user": string }; Returns: Json
+                           },
 "join_with_link":
 { Args: { "p_token": string }; Returns: Json
                            },
@@ -145,6 +148,12 @@ export type Database = {
                            },
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
+                           },
+"list_introduction_candidates":
+{ Args: { "p_limit"?: number,"p_user": string }; Returns: Json
+                           },
+"list_introductions":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -182,6 +191,9 @@ export type Database = {
 "reject_upload":
 { Args: { "p_media": string }; Returns: undefined
                            },
+"remove_connection":
+{ Args: { "p_user": string }; Returns: Json
+                           },
 "remove_event_media":
 { Args: { "p_media": string }; Returns: Json
                            },
@@ -199,6 +211,9 @@ export type Database = {
                            },
 "resolve_report":
 { Args: { "p_action": string,"p_report": string }; Returns: undefined
+                           },
+"respond_to_introduction":
+{ Args: { "p_accept": boolean,"p_introduction": string }; Returns: Json
                            },
 "review_referral":
 { Args: { "p_decision": string,"p_referral": string }; Returns: Json

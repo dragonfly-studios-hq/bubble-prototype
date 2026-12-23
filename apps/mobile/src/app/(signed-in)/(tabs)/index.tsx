@@ -14,6 +14,8 @@ import { PinnedBubbles } from '@/home/PinnedBubbles';
 import { actionsHidden, describeAction, inViewerZone, threadHref, threadKey } from '@/home/rules';
 import { ThreadRow } from '@/home/ThreadRow';
 import { useHome } from '@/home/useHome';
+import { IntroductionsWidget } from '@/introductions/IntroductionsWidget';
+import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { unreadNotificationsLabel } from '@/notifications/rules';
@@ -33,6 +35,7 @@ export default function Home() {
   const [pinProblem, setPinProblem] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
+  const intros = useIntroductions();
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -64,7 +67,7 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -100,6 +103,8 @@ export default function Home() {
         <JoinWidget />
 
         <InvitesWidget invitations={account.invitations} />
+
+        <IntroductionsWidget introductions={intros.introductions} onAnswered={intros.refresh} />
 
         <Section title="Pinned">
           {home && home.pins.length > 0 ? (

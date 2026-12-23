@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { BubbleError, type Bubble, type Contact, type DmConversation, type DmMessage, type DmThread, type SentDm } from '@bubble/shared';
 
 import { MembersList } from '@/bubbles/MembersList';
@@ -8,6 +9,7 @@ import { api, media } from '@/lib/supabase';
 import { pickFiles } from '@/media/pick';
 import {
   badgeText,
+  contactDetail,
   filterContacts,
   sendBlockReason,
   sourceQuote,
@@ -23,6 +25,7 @@ jest.mock('@/lib/supabase', () => ({
     sendDm: jest.fn(),
     markRead: jest.fn(),
     setBlock: jest.fn(),
+    removeConnection: jest.fn(),
     listContacts: jest.fn(),
     beginDmUpload: jest.fn(),
   },
@@ -31,10 +34,12 @@ jest.mock('@/lib/supabase', () => ({
 jest.mock('@/media/pick', () => ({ pickFiles: jest.fn() }));
 let mockParams: Record<string, string> = { userId: 'u-cara' };
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), replace: mockReplace }),
+  useRouter: () => ({ back: jest.fn(), replace: mockReplace, push: mockPush }),
   useLocalSearchParams: () => mockParams,
-  Stack: { Screen: () => null },
+  // The header button is rendered so the options menu can be opened.
+  Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
 }));
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}` }));
@@ -54,6 +59,7 @@ const thread = (overrides: Partial<DmThread> = {}): DmThread => ({
   lastMessageAt: '2030-01-02T00:00:00Z',
   canSend: true,
   blockedByMe: false,
+  introduced: false,
   lastMessage: { senderId: 'u-cara', body: 'See you at six', attachmentCount: 0, createdAt: '2030-01-02T00:00:00Z' },
   ...overrides,
 });
@@ -128,6 +134,11 @@ describe('message rules', () => {
     expect(filterContacts(people, '  ca ').map((p) => p.userId)).toEqual(['1']);
     expect(filterContacts(people, 'hik').map((p) => p.userId)).toEqual(['2']);
     expect(filterContacts(people, '')).toBe(people);
+  });
+
+  it('describes a contact by shared bubbles, or as introduced when there are none', () => {
+    expect(contactDetail({ userId: '1', displayName: 'Cara', bubbles: ['Book club', 'Hiking'], blockedByMe: false })).toBe('Book club · Hiking');
+    expect(contactDetail({ userId: '2', displayName: 'Fay', bubbles: [], blockedByMe: false })).toBe('Introduced');
   });
 });
 
@@ -230,6 +241,31 @@ describe('conversation screen', () => {
     await waitFor(() => expect(mockApi.setBlock).toHaveBeenCalledWith('u-cara', false));
   });
 
+  it('offers to introduce, and to remove an introduced connection, from the menu', async () => {
+    mockApi.getDm.mockResolvedValue(convo({ thread: thread({ introduced: true }) }));
+    mockApi.removeConnection.mockResolvedValue({ userId: 'u-cara', stillConnected: false });
+    const labels = () => (alert.mock.calls.at(-1)?.[2] ?? []).map((b) => b.text);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    render(<Conversation />);
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Options for Cara' }));
+    expect(labels()).toEqual(['Introduce to someone…', 'Remove connection', 'Block', 'Cancel']);
+    alert.mock.calls[0]?.[2]?.[0]?.onPress?.();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/introduce/[userId]', params: { userId: 'u-cara', name: 'Cara' } });
+
+    alert.mock.calls[0]?.[2]?.[1]?.onPress?.();
+    await act(async () => alert.mock.calls.at(-1)?.[2]?.[1]?.onPress?.());
+    expect(mockApi.removeConnection).toHaveBeenCalledWith('u-cara');
+  });
+
+  it('leaves out Remove connection for people you only share a bubble with', async () => {
+    mockApi.getDm.mockResolvedValue(convo());
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    render(<Conversation />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Options for Cara' }));
+    expect((alert.mock.calls[0]?.[2] ?? []).map((b) => b.text)).toEqual(['Introduce to someone…', 'Block', 'Cancel']);
+  });
+
   it('says when the conversation is not available, and lets a failed load be retried', async () => {
     mockApi.getDm.mockRejectedValueOnce(new BubbleError('not_found', 'Person not found.'));
     const { unmount } = render(<Conversation />);
@@ -284,7 +320,7 @@ describe('new message screen', () => {
   it('explains when there is no one to message', async () => {
     mockApi.listContacts.mockResolvedValue([]);
     render(<NewMessage />);
-    expect(await screen.findByText(/You can message people you share a bubble with/)).toBeTruthy();
+    expect(await screen.findByText(/You can message people you’re connected with/)).toBeTruthy();
   });
 });
 

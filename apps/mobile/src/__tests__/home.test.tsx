@@ -6,7 +6,7 @@ import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threa
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -73,6 +73,7 @@ const rsvp: HomeAction = { kind: 'rsvp', id: E1, bubbleId: B1, bubbleName: 'Book
 beforeEach(() => {
   jest.clearAllMocks();
   mockApi.notificationCount.mockResolvedValue(0);
+  mockApi.listIntroductions.mockResolvedValue([]);
 });
 
 const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
@@ -87,6 +88,7 @@ const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, 
     lastMessageAt: '2030-01-02T00:00:00Z',
     canSend: true,
     blockedByMe: false,
+    introduced: false,
     lastMessage: { senderId: lastSenderId, body: 'See you at six', attachmentCount: 0, createdAt: '2030-01-02T00:00:00Z' },
   },
 });
@@ -271,6 +273,21 @@ describe('home screen', () => {
     });
     expect(await screen.findByText('Your pins changed. Refresh and try again.')).toBeTruthy();
     await waitFor(() => expect(mockApi.getHome).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows introductions and answers them with a tick or cross', async () => {
+    const person = { userId: 'u-fay', displayName: 'Fay' };
+    const intro = { id: '00000000-0000-4000-8000-00000000f001', createdAt: '2030-01-01T00:00:00Z', expiresAt: '2030-01-08T00:00:00Z', introducedBy: { userId: 'u-dan', displayName: 'Dan' }, person };
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.listIntroductions.mockResolvedValueOnce([intro]).mockResolvedValue([]);
+    mockApi.respondToIntroduction.mockResolvedValue({ id: intro.id, status: 'pending', connected: false });
+    render(<Landing />);
+    expect(await screen.findByText('Introduced by Dan')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Accept introduction to Fay' }));
+    });
+    expect(mockApi.respondToIntroduction).toHaveBeenCalledWith(intro.id, true);
+    await waitFor(() => expect(screen.queryByText('Introduced by Dan')).toBeNull());
   });
 
   it('keeps invitations usable when Home cannot load', async () => {

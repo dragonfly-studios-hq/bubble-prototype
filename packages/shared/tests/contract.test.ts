@@ -781,6 +781,69 @@ describe('invite links against the real migration', () => {
   });
 });
 
+describe('connections and introductions against the real migration', () => {
+  const asked = (n: number) => `a0000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  // Fresh people, so nothing earlier in this file already connects them.
+  const dan = createApi(clientFor(6));
+  const fay = createApi(clientFor(7));
+  let bubbles: [typeof alice, string][];
+
+  beforeAll(async () => {
+    await db.query(`insert into auth.users values ($1,'dan@example.test',now()),($2,'fay@example.test',now())`, [uid(6), uid(7)]);
+    await dan.saveProfile('Dan');
+    await fay.saveProfile('Fay');
+    const mine = (await alice.createBubble({ name: 'Intro brunch', requestId: asked(1) })).bubbleId;
+    const theirs = (await fay.createBubble({ name: 'Intro hiking', requestId: asked(2) })).bubbleId;
+    await dan.joinWithLink((await alice.createInviteLink(mine)).token);
+    await alice.joinWithLink((await fay.createInviteLink(theirs)).token);
+    bubbles = [[alice, mine], [fay, theirs]];
+  });
+  afterAll(async () => {
+    for (const [owner, id] of bubbles) await owner.closeBubble(id);
+  });
+
+  it('connects two people only after both accept, then lets them message', async () => {
+    expect((await alice.listIntroductionCandidates(uid(6))).map((c) => c.displayName)).toEqual(['Fay']);
+    expect(await code(dan.getDm(uid(7)))).toBe('not_found');
+
+    const sent = await alice.introduce(uid(6), uid(7));
+    expect(sent.status).toBe('pending');
+    expect(await alice.introduce(uid(7), uid(6))).toEqual(sent);
+    expect(await alice.listIntroductions()).toEqual([]);
+
+    const [waiting] = await dan.listIntroductions();
+    expect(waiting).toMatchObject({ id: sent.id, introducedBy: { displayName: 'Alice' }, person: { displayName: 'Fay' } });
+    expect(await dan.respondToIntroduction(waiting!.id, true)).toMatchObject({ status: 'pending', connected: false });
+    expect(await dan.listIntroductions()).toEqual([]);
+    expect(await code(dan.getDm(uid(7)))).toBe('not_found');
+
+    expect(await fay.respondToIntroduction(waiting!.id, true)).toMatchObject({ status: 'connected', connected: true });
+    expect(await dan.getDm(uid(7))).toMatchObject({ thread: { canSend: true, introduced: true } });
+    await dan.sendDm({ recipientId: uid(7), body: 'Alice says hi', requestId: asked(3) });
+    expect((await fay.listContacts()).find((c) => c.userId === uid(6))).toMatchObject({ displayName: 'Dan', bubbles: [] });
+    expect(await code(alice.introduce(uid(6), uid(7)))).toBe('already_connected');
+  });
+
+  it('removes an introduced connection from the conversation', async () => {
+    expect(await dan.removeConnection(uid(7))).toEqual({ userId: uid(7), stillConnected: false });
+    expect(await fay.getDm(uid(6))).toMatchObject({ thread: { canSend: false, introduced: false } });
+    expect(await code(dan.sendDm({ recipientId: uid(7), body: 'Still there?', requestId: asked(4) }))).toBe('cannot_message');
+    expect(await code(dan.removeConnection(uid(7)))).toBe('not_found');
+  });
+
+  it('keeps a declined introduction quiet and rejects bad requests', async () => {
+    await alice.introduce(uid(6), uid(7));
+    const [offer] = await fay.listIntroductions();
+    expect(await fay.respondToIntroduction(offer!.id, false)).toMatchObject({ status: 'declined', connected: false });
+    expect(await alice.introduce(uid(6), uid(7))).toMatchObject({ status: 'pending' });
+    expect(await dan.listIntroductions()).toEqual([]);
+    expect(await code(alice.respondToIntroduction(offer!.id, true))).toBe('not_found');
+    expect(await code(eve.introduce(uid(6), uid(7)))).toBe('email_not_verified');
+    expect(await code(dan.introduce(uid(1), uid(6)))).toBe('invalid_input');
+    expect(await code(createApi({ rpc: vi.fn() }).introduce('nope', uid(7)))).toBe('invalid_input');
+  });
+});
+
 describe('error mapping and ids', () => {
   it('maps transport and auth failures', () => {
     expect(toBubbleError(new TypeError('Failed to fetch')).code).toBe('network');

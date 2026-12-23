@@ -1,13 +1,14 @@
 import type { ReceivedInvitation } from '@bubble/shared';
 import { schemas, toBubbleError } from '@bubble/shared';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
 import { acceptTarget } from '@/account/invitations';
 import { api } from '@/lib/supabase';
 import { colors, radius } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Choice } from '@/ui/Choice';
 
 /** One invitation with a tick and a cross. Declining opens an optional note for the host. */
 export function InviteRow({ invitation }: { invitation: ReceivedInvitation }) {
@@ -84,21 +85,6 @@ export function InviteRow({ invitation }: { invitation: ReceivedInvitation }) {
   );
 }
 
-function Choice({ label, glyph, tone, disabled, onPress }: { label: string; glyph: string; tone: 'yes' | 'no'; disabled: boolean; onPress(): void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      hitSlop={6}
-      onPress={onPress}
-      style={({ pressed }) => [styles.choice, tone === 'yes' ? styles.yes : styles.no, (pressed || disabled) && styles.dim]}>
-      <Text style={[styles.glyph, tone === 'yes' && styles.glyphYes]}>{glyph}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 12 },
@@ -106,12 +92,6 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 17, fontWeight: '600' },
   copy: { color: colors.quiet, fontSize: 15 },
   choices: { flexDirection: 'row', gap: 10 },
-  choice: { alignItems: 'center', borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
-  yes: { backgroundColor: colors.brand },
-  no: { backgroundColor: 'rgba(130,118,138,0.16)' },
-  dim: { opacity: 0.6 },
-  glyph: { color: colors.quiet, fontSize: 18, fontWeight: '700' },
-  glyphYes: { color: '#fff' },
   reason: { gap: 6 },
   input: {
     backgroundColor: 'rgba(255,255,255,0.7)',

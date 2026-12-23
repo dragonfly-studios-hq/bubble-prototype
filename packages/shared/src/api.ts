@@ -330,9 +330,23 @@ export function createApi(client: RpcClient) {
       ),
     setBlock: async (userId: string, blocked: boolean) =>
       call('set_block', { p_user: parseInput(z.guid(), userId), p_blocked: blocked }, s.blockResult),
-    /** People you share a bubble with. */
+    /** People you are connected to, through a shared bubble or an introduction. */
     listContacts: async (limit = 100) =>
       call('list_contacts', { p_limit: parseInput(s.contactLimit, limit) }, s.contactList),
+    /** Your connections who could be introduced to this person. */
+    listIntroductionCandidates: async (userId: string) =>
+      call('list_introduction_candidates', { p_user: parseInput(z.guid(), userId) }, s.introductionCandidateList),
+    /** Asks both people to connect. A recent "no" is ignored without saying so. */
+    introduce: async (userId: string, otherId: string) =>
+      call('introduce', { p_user: parseInput(z.guid(), userId), p_other: parseInput(z.guid(), otherId) }, s.introductionResult),
+    /** Introductions waiting for your answer. */
+    listIntroductions: async () => call('list_introductions', {}, s.introductionList),
+    /** Both people must accept before they are connected. */
+    respondToIntroduction: async (introductionId: string, accept: boolean) =>
+      call('respond_to_introduction', { p_introduction: parseInput(z.guid(), introductionId), p_accept: accept }, s.introductionAnswer),
+    /** Ends a connection made by introduction. */
+    removeConnection: async (userId: string) =>
+      call('remove_connection', { p_user: parseInput(z.guid(), userId) }, s.removeConnectionResult),
     /** Newest first, with the unread count. Only notifications you can still act on are listed. */
     listNotifications: async (options: { before?: s.NotificationListCursor | null; limit?: number } = {}) =>
       call(
