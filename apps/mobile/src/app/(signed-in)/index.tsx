@@ -1,61 +1,52 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { toBubbleError, type Account as AccountData } from '@bubble/shared';
 
+import { useAccount } from '@/account/AccountProvider';
+import { InvitationCard } from '@/account/InvitationCard';
+import { hasUnusableLink, orderInvitations } from '@/account/invitations';
 import { useAuth } from '@/auth/AuthProvider';
-import { pendingInvite } from '@/auth/invite';
-import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 
-// Placeholder landing screen: proves the session reaches the database. Profile and bubbles replace it.
-export default function AccountScreen() {
-  const { session, signOut } = useAuth();
-  const [account, setAccount] = useState<AccountData | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+// Interim landing screen. Bubbles, the feed and Home replace it in later steps.
+export default function Landing() {
+  const { signOut } = useAuth();
+  const { account, linkToken, problem, dismissLink } = useAccount();
+  if (!account) return null;
 
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const result = await api.getAccount((await pendingInvite.get()) ?? undefined);
-        if (live) setAccount(result);
-      } catch (error) {
-        if (live) setProblem(toBubbleError(error).message);
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const invitation = account?.invitations.find((i) => i.fromLink) ?? account?.invitations[0];
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.body}>
-        <Text style={styles.eyebrow}>Signed in</Text>
+      <ScrollView contentContainerStyle={styles.body}>
+        <Text style={styles.eyebrow}>Signed in as {account.email}</Text>
         <Text accessibilityRole="header" style={styles.title}>
-          {account?.displayName ?? 'Welcome'}
+          Hi, {account.displayName}
         </Text>
-        <Text style={styles.copy}>{session?.user.email}</Text>
-        {account ? (
-          <Text style={styles.copy}>
-            {account.bubbles.length === 0 ? 'No bubbles yet.' : `${account.bubbles.length} bubble(s)`}
-          </Text>
-        ) : null}
-        {invitation ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Invitation to {invitation.bubbleName}</Text>
-            {invitation.invitedBy ? <Text style={styles.copy}>From {invitation.invitedBy}</Text> : null}
+        <Text style={styles.copy}>
+          {account.bubbles.length === 0
+            ? 'You’re not in any bubbles yet.'
+            : account.bubbles.map((bubble) => bubble.name).join(', ')}
+        </Text>
+
+        {hasUnusableLink(account, linkToken) ? (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>
+              That invitation link can’t be used with this account. It may be for a different email address, have
+              expired, or already been used. Ask the person who invited you for a new one.
+            </Text>
+            <Button label="Dismiss" variant="quiet" onPress={dismissLink} />
           </View>
         ) : null}
+
+        {orderInvitations(account.invitations).map((invitation) => (
+          <InvitationCard key={invitation.id} invitation={invitation} />
+        ))}
+
         {problem ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {problem}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
       <View style={styles.footer}>
         <Button label="Sign out" variant="quiet" onPress={() => signOut()} />
       </View>
@@ -65,12 +56,12 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
+  body: { flexGrow: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 24 },
   footer: { paddingHorizontal: 28, paddingBottom: 12 },
-  eyebrow: { color: colors.brand, fontSize: 13, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  title: { color: colors.ink, fontSize: 40, fontWeight: '700', marginTop: 8 },
-  copy: { color: colors.quiet, fontSize: 18, marginTop: 8 },
-  card: { backgroundColor: colors.wash, borderRadius: 16, marginTop: 24, padding: 16 },
-  cardTitle: { color: colors.ink, fontSize: 18, fontWeight: '600' },
-  error: { color: '#b3261e', fontSize: 15, marginTop: 16 },
+  eyebrow: { color: colors.brand, fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
+  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
+  copy: { color: colors.quiet, fontSize: 18 },
+  notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },
+  noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },
+  error: { color: '#b3261e', fontSize: 15 },
 });

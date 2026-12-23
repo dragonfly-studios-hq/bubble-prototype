@@ -95,6 +95,6 @@ The app signs people in with an emailed link and keeps the session in the iOS ke
 2. Enter any email in the app. Open Mailpit at http://127.0.0.1:54324 and open the link in the message.
 3. The link opens `bubble://auth/callback`; the Simulator asks to open Bubble. Open it on the same device or install that requested the link, because the one-time code only works there.
 
-Invitation links look like `bubble://invite/<64-hex token>`. Opened signed out, the token is kept in the keychain and shown as an invitation after sign-in. Accepting it needs a profile, which arrives with the onboarding step. The iOS keychain survives uninstalling the app, so a stale session can reappear after a reinstall; use Sign out to clear it.
+Invitation links look like `bubble://invite/<64-hex token>`. Opened signed out, the token is kept in the keychain and shown as an invitation after sign-in. New accounts are asked for a display name first (the only required profile field); after that the invitation can be accepted or declined. A link that can’t be used with the signed-in account (different email, expired, already used) shows a notice with a Dismiss button. The iOS keychain survives uninstalling the app, so a stale session can reappear after a reinstall; use Sign out to clear it.
 
 Metro reloads need watch mode: run `npx expo start --dev-client` rather than `CI=1`, which freezes the bundle.
