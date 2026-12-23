@@ -45,7 +45,7 @@ export type Database = {
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
 "create_post":
-{ Args: { "p_body": string,"p_bubble": string,"p_kind": string,"p_request": string }; Returns: Json
+{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_kind": string,"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
                            },
 "decline_invite":
 { Args: { "p_invitation": string }; Returns: undefined
@@ -74,6 +74,9 @@ export type Database = {
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
+"list_recommendations":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number,"p_type"?: string }; Returns: Json
+                           },
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
@@ -94,6 +97,9 @@ export type Database = {
                            },
 "set_reaction":
 { Args: { "p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json
+                           },
+"set_verdict":
+{ Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
                            }
           }
           Enums: {

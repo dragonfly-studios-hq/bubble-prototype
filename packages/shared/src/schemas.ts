@@ -18,9 +18,17 @@ export const role = z.enum(['admin', 'member']);
 export const decision = z.enum(['approve', 'decline']);
 export const requestId = z.uuid('A request id is required.');
 
-export const postKind = z.enum(['update', 'major_update']);
+export const postKind = z.enum(['update', 'major_update', 'activity']);
+export const activityType = z.enum([
+  'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music',
+]);
+export const verdict = z.enum(['highly_recommend', 'mixed', 'would_skip']);
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
+export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
+// An activity's commentary is optional, so it may be empty; plain posts use postBody.
+export const activityComment = z.string().trim().max(2000, 'Use up to 2000 characters for a comment.');
+export const activityInput = z.object({ type: activityType, title: activityTitle, verdict: verdict.nullish() });
 export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
@@ -67,6 +75,7 @@ export const referralReview = z.union([issuedInvitation, z.object({ status: z.li
 
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
+export const activity = z.object({ type: activityType, title: z.string(), verdict: verdict.nullable() });
 export const post = z.object({
   id,
   bubbleId: id,
@@ -79,6 +88,7 @@ export const post = z.object({
   editedAt: timestamp.nullable(),
   replyCount: z.number(),
   reactions,
+  activity: activity.nullable(),
 });
 export const reply = z.object({
   id,
@@ -93,9 +103,25 @@ export const reply = z.object({
 export const feedCursor = z.object({ createdAt: timestamp, id });
 export const feedPage = z.object({ items: z.array(post), nextCursor: feedCursor.nullable() });
 export const postThread = z.object({ post, replies: z.array(reply) });
+export const recommendation = z.object({
+  postId: id,
+  activityType,
+  title: z.string(),
+  verdict,
+  authorId: id,
+  authorName: z.string(),
+  createdAt: timestamp,
+});
+export const recommendationPage = z.object({ items: z.array(recommendation), nextCursor: feedCursor.nullable() });
 
 export type Role = z.infer<typeof role>;
 export type PostKind = z.infer<typeof postKind>;
+export type ActivityType = z.infer<typeof activityType>;
+export type Verdict = z.infer<typeof verdict>;
+export type Activity = z.infer<typeof activity>;
+export type ActivityInput = z.infer<typeof activityInput>;
+export type Recommendation = z.infer<typeof recommendation>;
+export type RecommendationPage = z.infer<typeof recommendationPage>;
 export type ReactionKey = z.infer<typeof reactionKey>;
 export type ReactionSummary = z.infer<typeof reactionSummary>;
 export type Post = z.infer<typeof post>;
