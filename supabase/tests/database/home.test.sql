@@ -110,7 +110,7 @@ reset role;
 update bubble_private.members set status = 'removed' where bubble_id = tests.get('bubble') and user_id = tests.uid(4);
 select tests.act_as(4);
 select is(public.get_home(), jsonb_build_object('actions', '[]'::jsonb, 'actionCount', 0, 'pins', '[]'::jsonb,
-  'recent', '[]'::jsonb, 'events', '[]'::jsonb), 'a removed member sees nothing of the bubble');
+  'unreadMessages', 0, 'recent', '[]'::jsonb, 'events', '[]'::jsonb), 'a removed member sees nothing of the bubble');
 
 -- Upcoming events ---------------------------------------------------------------------------------------------------
 select tests.act_as(1);
