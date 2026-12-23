@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors } from '@/theme';
 
-type Props = { label: string; onPress(): void; busy?: boolean; disabled?: boolean; variant?: 'primary' | 'quiet' };
+type Props = { label: string; onPress(): void; busy?: boolean; disabled?: boolean; variant?: 'primary' | 'quiet' | 'danger' };
 
 export function Button({ label, onPress, busy, disabled, variant = 'primary' }: Props) {
   const primary = variant === 'primary';
@@ -17,7 +17,7 @@ export function Button({ label, onPress, busy, disabled, variant = 'primary' }: 
       {busy ? (
         <ActivityIndicator color={primary ? '#fff' : colors.brand} />
       ) : (
-        <Text style={[styles.label, !primary && styles.quietLabel]}>{label}</Text>
+        <Text style={[styles.label, !primary && styles.quietLabel, variant === 'danger' && styles.dangerLabel]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -30,4 +30,5 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.6 },
   label: { color: '#fff', fontSize: 17, fontWeight: '600' },
   quietLabel: { color: colors.brand },
+  dangerLabel: { color: '#b3261e' },
 });

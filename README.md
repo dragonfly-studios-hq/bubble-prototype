@@ -97,4 +97,6 @@ The app signs people in with an emailed link and keeps the session in the iOS ke
 
 Invitation links look like `bubble://invite/<64-hex token>`. Opened signed out, the token is kept in the keychain and shown as an invitation after sign-in. New accounts are asked for a display name first (the only required profile field); after that the invitation can be accepted or declined. A link that can’t be used with the signed-in account (different email, expired, already used) shows a notice with a Dismiss button. The iOS keychain survives uninstalling the app, so a stale session can reappear after a reinstall; use Sign out to clear it.
 
+Bubbles: the landing screen lists your bubbles and has **Create a bubble**. Opening one shows its members and, for admins, invitations and referrals to review; members can refer people instead. Admins can promote (up to three admins), demote and remove members, and close the bubble. A bubble’s last admin picks a successor when leaving, or closes it if alone. Invitation emails are not sent yet, so after creating an invitation use **Share invitation link** (`bubble://invite/<token>`); the token is shown only once. Pull down to refresh until live updates arrive.
+
 Metro reloads need watch mode: run `npx expo start --dev-client` rather than `CI=1`, which freezes the bundle.

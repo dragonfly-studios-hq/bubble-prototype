@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -6,26 +7,39 @@ import { InvitationCard } from '@/account/InvitationCard';
 import { hasUnusableLink, orderInvitations } from '@/account/invitations';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors } from '@/theme';
+import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Button } from '@/ui/Button';
 
 // Interim landing screen. Bubbles, the feed and Home replace it in later steps.
 export default function Landing() {
+  const router = useRouter();
   const { signOut } = useAuth();
   const { account, linkToken, problem, dismissLink } = useAccount();
   if (!account) return null;
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<AccountRefresh />}>
         <Text style={styles.eyebrow}>Signed in as {account.email}</Text>
         <Text accessibilityRole="header" style={styles.title}>
           Hi, {account.displayName}
         </Text>
-        <Text style={styles.copy}>
-          {account.bubbles.length === 0
-            ? 'You’re not in any bubbles yet.'
-            : account.bubbles.map((bubble) => bubble.name).join(', ')}
-        </Text>
+        {account.bubbles.length === 0 ? <Text style={styles.copy}>You’re not in any bubbles yet.</Text> : null}
+        {account.bubbles.map((bubble) => (
+          <Pressable
+            key={bubble.id}
+            accessibilityRole="button"
+            accessibilityLabel={bubble.name}
+            onPress={() => router.push({ pathname: '/bubble/[id]', params: { id: bubble.id } })}
+            style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
+            <Text style={styles.bubbleName}>{bubble.name}</Text>
+            <Text style={styles.bubbleMeta}>
+              {bubble.members.length} {bubble.members.length === 1 ? 'member' : 'members'}
+              {bubble.role === 'admin' ? ' · Admin' : ''}
+            </Text>
+          </Pressable>
+        ))}
+        <Button label="Create a bubble" variant={account.bubbles.length === 0 ? 'primary' : 'quiet'} onPress={() => router.push('/create-bubble')} />
 
         {hasUnusableLink(account, linkToken) ? (
           <View style={styles.notice}>
@@ -61,6 +75,10 @@ const styles = StyleSheet.create({
   eyebrow: { color: colors.brand, fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
   title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
   copy: { color: colors.quiet, fontSize: 18 },
+  bubble: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 2, padding: 16 },
+  pressed: { opacity: 0.7 },
+  bubbleName: { color: colors.ink, fontSize: 19, fontWeight: '600' },
+  bubbleMeta: { color: colors.quiet, fontSize: 15 },
   notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },
   noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },
   error: { color: '#b3261e', fontSize: 15 },

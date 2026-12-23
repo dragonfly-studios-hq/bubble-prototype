@@ -1,0 +1,120 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { BubbleError, type Bubble } from '@bubble/shared';
+
+import CreateBubble from '@/app/(signed-in)/create-bubble';
+import { LeavePanel } from '@/bubbles/LeavePanel';
+import { canDemote, canPromote, inviteLink, leaveAction, orderMembers } from '@/bubbles/rules';
+import { api } from '@/lib/supabase';
+
+jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn() } }));
+const mockApi = jest.mocked(api);
+
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => '11111111-1111-4111-8111-111111111111' }));
+const mockRefresh = jest.fn();
+jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ refresh: mockRefresh }) }));
+
+const member = (userId: string, displayName: string, role: 'admin' | 'member') => ({ userId, displayName, role });
+const bubble = (role: 'admin' | 'member', members: ReturnType<typeof member>[]): Bubble => ({
+  id: 'b-1',
+  name: 'Book club',
+  description: '',
+  role,
+  members,
+  invitations: [],
+  referrals: [],
+});
+
+const me = 'u-me';
+
+describe('membership rules', () => {
+  const two = bubble('admin', [member(me, 'Me', 'admin'), member('u-2', 'Zed', 'member')]);
+
+  it('lets an admin leave directly when another admin remains', () => {
+    const shared = bubble('admin', [member(me, 'Me', 'admin'), member('u-2', 'Zed', 'admin')]);
+    expect(leaveAction(shared, me)).toBe('leave');
+    expect(leaveAction(bubble('member', two.members), 'u-2')).toBe('leave');
+  });
+
+  it('makes the last admin hand over, or close when alone', () => {
+    expect(leaveAction(two, me)).toBe('hand-over');
+    expect(leaveAction(bubble('admin', [member(me, 'Me', 'admin')]), me)).toBe('close');
+  });
+
+  it('caps admins at three and keeps at least one', () => {
+    const full = bubble('admin', ['a', 'b', 'c'].map((id) => member(id, id, 'admin')));
+    expect(canPromote(full)).toBe(false);
+    expect(canPromote(two)).toBe(true);
+    expect(canDemote(two)).toBe(false);
+    expect(canDemote(full)).toBe(true);
+  });
+
+  it('lists admins first, then by name, and builds the invite link', () => {
+    const names = orderMembers([member('1', 'Zed', 'member'), member('2', 'Amy', 'member'), member('3', 'Bo', 'admin')]).map(
+      (m) => m.displayName,
+    );
+    expect(names).toEqual(['Bo', 'Amy', 'Zed']);
+    expect(inviteLink('abc')).toBe('bubble://invite/abc');
+  });
+});
+
+describe('CreateBubble', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('reuses one request id when the same form is retried', async () => {
+    mockApi.createBubble.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.createBubble.mockResolvedValueOnce({ bubbleId: 'b-9' });
+    render(<CreateBubble />);
+    fireEvent.changeText(screen.getByLabelText('Bubble name'), 'Brunch');
+    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
+    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/bubble/[id]', params: { id: 'b-9' } }));
+    const ids = mockApi.createBubble.mock.calls.map(([input]) => input.requestId);
+    expect(ids).toEqual(['11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111']);
+    expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it('asks for a name before calling the server', () => {
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/bubble name/);
+    expect(mockApi.createBubble).not.toHaveBeenCalled();
+  });
+});
+
+describe('LeavePanel', () => {
+  const alertSpy = jest.spyOn(Alert, 'alert');
+  beforeEach(() => jest.clearAllMocks());
+
+  // Presses the destructive button of the confirmation dialog.
+  const confirmLast = () => {
+    const buttons = alertSpy.mock.calls.at(-1)?.[2] ?? [];
+    buttons.find((b) => b.style === 'destructive')?.onPress?.();
+  };
+
+  it('has the last admin pick a successor before leaving', async () => {
+    const act = jest.fn(async (work: () => Promise<void>) => (await work(), true));
+    render(
+      <LeavePanel
+        bubble={bubble('admin', [member(me, 'Me', 'admin'), member('u-2', 'Zed', 'member')])}
+        userId={me}
+        busy={false}
+        act={act}
+      />,
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Leave bubble' }));
+    expect(alertSpy).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: 'Zed' }));
+    confirmLast();
+    await waitFor(() => expect(mockApi.leaveBubble).toHaveBeenCalledWith('b-1', 'u-2'));
+  });
+
+  it('offers only closing to a sole member', () => {
+    render(<LeavePanel bubble={bubble('admin', [member(me, 'Me', 'admin')])} userId={me} busy={false} act={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Leave bubble' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close bubble' })).toBeTruthy();
+  });
+});
