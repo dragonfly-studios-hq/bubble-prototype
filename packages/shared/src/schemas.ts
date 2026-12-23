@@ -256,6 +256,42 @@ export const eventDetail = eventSummary.extend({
 export const eventCursor = z.object({ at: timestamp, id });
 export const eventPage = z.object({ items: z.array(eventSummary), nextCursor: eventCursor.nullable() });
 
+const actionBase = { id, bubbleName: z.string(), dueAt: timestamp.nullable() };
+/** Something only this member can do. `id` is the thing to open: an invitation, a bubble or a gathering. */
+export const homeAction = z.discriminatedUnion('kind', [
+  z.object({
+    ...actionBase,
+    kind: z.literal('invitation'),
+    bubbleId: z.null(),
+    invitedBy: z.string().nullable(),
+    expiresAt: timestamp,
+    fromLink: z.boolean(),
+  }),
+  z.object({ ...actionBase, kind: z.literal('referral'), bubbleId: id, count: z.number() }),
+  z.object({ ...actionBase, kind: z.literal('invite'), bubbleId: id }),
+  z.object({ ...actionBase, kind: z.literal('poll'), bubbleId: id, title: z.string(), pollKind: z.enum(['date', 'choice']) }),
+  z.object({ ...actionBase, kind: z.literal('rsvp'), bubbleId: id, title: z.string(), timeZone: z.string() }),
+]);
+export const pinnedBubble = z.object({ id, name: z.string() });
+export const pinList = z.array(pinnedBubble);
+/** A bubble thread ordered by its latest activity. Direct messages join this list later. */
+export const homeThread = z.object({
+  source: z.literal('bubble'),
+  bubbleId: id,
+  bubbleName: z.string(),
+  activityAt: timestamp,
+  post,
+});
+export const home = z.object({
+  actions: z.array(homeAction),
+  actionCount: z.number(),
+  pins: pinList,
+  recent: z.array(homeThread),
+  events: z.array(eventSummary),
+});
+export const MAX_PINS = 6;
+export const homeLimit = z.number().int().min(1).max(10);
+
 export type Role = z.infer<typeof role>;
 export type PostKind = z.infer<typeof postKind>;
 export type ActivityType = z.infer<typeof activityType>;
@@ -275,6 +311,10 @@ export type RsvpResponse = z.infer<typeof rsvpResponse>;
 export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
 export type EventPage = z.infer<typeof eventPage>;
+export type HomeAction = z.infer<typeof homeAction>;
+export type PinnedBubble = z.infer<typeof pinnedBubble>;
+export type HomeThread = z.infer<typeof homeThread>;
+export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
 export type PollOption = z.infer<typeof pollOption>;
