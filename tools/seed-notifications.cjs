@@ -3,6 +3,10 @@
 //   node tools/seed-notifications.cjs setup <your-email>   Bob creates a bubble and invites you (sign in once first)
 //   node tools/seed-notifications.cjs act   <your-email>   Bob replies to your post and DMs you (run it repeatedly)
 // After `setup`, accept the invitation in the app. `act` creates a post as you if there isn't one yet.
+if (Number(process.versions.node.split('.')[0]) < 20) {
+  console.error(`Node ${process.versions.node} is too old; use Node 20 or newer (for example: volta run --node 22 node tools/seed-notifications.cjs ...).`);
+  process.exit(1);
+}
 const { createClient } = require('@supabase/supabase-js');
 const { execSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
