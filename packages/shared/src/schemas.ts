@@ -36,6 +36,83 @@ export const activityInput = z.object({ type: activityType, title: activityTitle
 export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
+// Events. Limits mirror the server so forms fail fast.
+export const EVENT_LIMITS = { maxDates: 10, maxChoices: 10, maxPictures: 20, picturesPerAdd: 4 } as const;
+export const eventLocationKind = z.enum(['in_person', 'online']);
+export const eventRepeat = z.enum(['daily', 'weekly', 'fortnightly', 'monthly']);
+export const eventScope = z.enum(['upcoming', 'proposed', 'past']);
+export const eventStatus = z.enum(['proposed', 'confirmed', 'cancelled']);
+export const rsvpResponse = z.enum(['yes', 'maybe', 'no']);
+export const eventTitle = text(1, 120, 'Use 1–120 characters for the title.');
+export const eventNote = z.string().trim().max(1000, 'Use up to 1000 characters for the note.');
+export const eventLink = z
+  .string()
+  .trim()
+  .max(500, 'Enter a link that starts with https://.')
+  .regex(/^https:\/\/\S+$/, 'Enter a link that starts with https://.');
+const eventDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.');
+const eventTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Choose a start time.');
+const eventLength = z.number().int().min(15, 'Choose a length between 15 minutes and 24 hours.').max(1440, 'Choose a length between 15 minutes and 24 hours.');
+export const eventMediaIds = z
+  .array(z.guid())
+  .min(1, 'Choose at least one file.')
+  .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 4 files at a time.');
+const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
+
+const eventDetails = {
+  title: eventTitle,
+  note: eventNote.default(''),
+  locationKind: eventLocationKind,
+  place: z.string().trim().max(200, 'Use up to 200 characters for the place.').nullish(),
+  link: eventLink.nullish(),
+  durationMinutes: eventLength.nullish(),
+};
+function placeRules(v: { locationKind: string; place?: string | null; link?: string | null }, ctx: z.RefinementCtx) {
+  if (v.locationKind === 'in_person' && !v.place) ctx.addIssue({ code: 'custom', message: 'Enter a place for the event.' });
+  if (v.locationKind === 'online' && !v.link) ctx.addIssue({ code: 'custom', message: 'Enter a link for the event.' });
+}
+
+/** One date makes a confirmed gathering; 2–10 dates make a date poll the organizer finalizes. `repeat` and `count`
+ *  need exactly one date. `choices` adds a poll (2–10 options) to every gathering. */
+export const createEventInput = z
+  .object({
+    bubbleId: id,
+    ...eventDetails,
+    timeZone: z.string().min(1, 'Choose a time zone.'),
+    time: eventTime,
+    dates: z
+      .array(eventDate)
+      .min(1, 'Choose a date.')
+      .max(EVENT_LIMITS.maxDates, 'Choose up to 10 dates.')
+      .refine((v) => new Set(v).size === v.length, 'Choose different dates.'),
+    repeat: eventRepeat.nullish(),
+    count: z.number().int().min(2, 'Choose 2–52 gatherings.').max(52, 'Choose 2–52 gatherings.').nullish(),
+    choices: z
+      .array(choiceLabel)
+      .max(EVENT_LIMITS.maxChoices, 'Choose 2–10 options, or none.')
+      .default([])
+      .refine((v) => v.length !== 1, 'Choose 2–10 options, or none.')
+      .refine((v) => new Set(v.map((c) => c.toLowerCase())).size === v.length, 'Choose different options.'),
+    requestId,
+  })
+  .superRefine((v, ctx) => {
+    placeRules(v, ctx);
+    if (v.repeat && v.dates.length !== 1) ctx.addIssue({ code: 'custom', message: 'Choose one date to repeat.' });
+    if (v.repeat && !v.count) ctx.addIssue({ code: 'custom', message: 'Choose 2–52 gatherings.' });
+    if (!v.repeat && v.count) ctx.addIssue({ code: 'custom', message: 'Choose how often it repeats.' });
+  });
+
+/** A confirmed gathering needs `date` and `time` (they may change); a proposed one takes neither. */
+export const editEventInput = z
+  .object({
+    eventId: id,
+    ...eventDetails,
+    date: eventDate.nullish(),
+    time: eventTime.nullish(),
+    version: z.number().int(),
+  })
+  .superRefine(placeRules);
+
 export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId });
 export const acceptInviteInput = z.union([
   z.object({ token: z.string().min(1) }),
@@ -129,6 +206,56 @@ export const recommendation = z.object({
 });
 export const recommendationPage = z.object({ items: z.array(recommendation), nextCursor: feedCursor.nullable() });
 
+export const eventSeries = z.object({ id, frequency: eventRepeat, number: z.number(), count: z.number() });
+export const rsvpCounts = z.object({ yes: z.number(), maybe: z.number(), no: z.number() });
+/** What lists show. Counts include current members only. */
+export const eventSummary = z.object({
+  id,
+  bubbleId: id,
+  title: z.string(),
+  status: eventStatus,
+  // Null until a proposed gathering gets its date.
+  startsAt: timestamp.nullable(),
+  timeZone: z.string(),
+  localDate: z.string().nullable(),
+  localTime: z.string(),
+  durationMinutes: z.number().nullable(),
+  locationKind: eventLocationKind,
+  place: z.string().nullable(),
+  organizerId: id,
+  organizerName: z.string(),
+  series: eventSeries.nullable(),
+  myResponse: rsvpResponse.nullable(),
+  counts: rsvpCounts,
+});
+export const pollVoter = z.object({ userId: id, name: z.string() });
+export const pollOption = z.object({
+  id,
+  // A choice option has a label; a date option has startsAt, and localDate is that day in the event's time zone.
+  label: z.string().nullable(),
+  startsAt: timestamp.nullable(),
+  localDate: z.string().nullable(),
+  chosen: z.boolean(),
+  votes: z.number(),
+  mine: z.boolean(),
+  voters: z.array(pollVoter),
+});
+export const poll = z.object({ id, kind: z.enum(['date', 'choice']), closed: z.boolean(), options: z.array(pollOption) });
+export const eventResponse = z.object({ userId: id, name: z.string(), response: rsvpResponse });
+export const eventAttachment = attachment.extend({ ownerId: id });
+export const eventDetail = eventSummary.extend({
+  note: z.string(),
+  link: z.string().nullable(),
+  version: z.number(),
+  createdAt: timestamp,
+  editedAt: timestamp.nullable(),
+  responses: z.array(eventResponse),
+  polls: z.array(poll),
+  attachments: z.array(eventAttachment),
+});
+export const eventCursor = z.object({ at: timestamp, id });
+export const eventPage = z.object({ items: z.array(eventSummary), nextCursor: eventCursor.nullable() });
+
 export type Role = z.infer<typeof role>;
 export type PostKind = z.infer<typeof postKind>;
 export type ActivityType = z.infer<typeof activityType>;
@@ -140,6 +267,19 @@ export type UploadReservation = z.infer<typeof uploadReservation>;
 export type ActivityInput = z.infer<typeof activityInput>;
 export type Recommendation = z.infer<typeof recommendation>;
 export type RecommendationPage = z.infer<typeof recommendationPage>;
+export type EventScope = z.infer<typeof eventScope>;
+export type EventStatus = z.infer<typeof eventStatus>;
+export type EventRepeat = z.infer<typeof eventRepeat>;
+export type EventLocationKind = z.infer<typeof eventLocationKind>;
+export type RsvpResponse = z.infer<typeof rsvpResponse>;
+export type EventSummary = z.infer<typeof eventSummary>;
+export type EventDetail = z.infer<typeof eventDetail>;
+export type EventPage = z.infer<typeof eventPage>;
+export type EventCursor = z.infer<typeof eventCursor>;
+export type Poll = z.infer<typeof poll>;
+export type PollOption = z.infer<typeof pollOption>;
+export type CreateEventInput = z.input<typeof createEventInput>;
+export type EditEventInput = z.input<typeof editEventInput>;
 export type ReactionKey = z.infer<typeof reactionKey>;
 export type ReactionSummary = z.infer<typeof reactionSummary>;
 export type Post = z.infer<typeof post>;
