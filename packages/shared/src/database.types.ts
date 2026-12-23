@@ -89,6 +89,9 @@ export type Database = {
 "get_event":
 { Args: { "p_event": string }; Returns: Json
                            },
+"get_home":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "get_post":
 { Args: { "p_post": string }; Returns: Json
                            },
@@ -119,6 +122,9 @@ export type Database = {
 "remove_member":
 { Args: { "p_bubble": string,"p_user": string }; Returns: undefined
                            },
+"reorder_pins":
+{ Args: { "p_bubbles": (string)[] }; Returns: Json
+                           },
 "review_referral":
 { Args: { "p_decision": string,"p_referral": string }; Returns: Json
                            },
@@ -130,6 +136,9 @@ export type Database = {
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
+                           },
+"set_pin":
+{ Args: { "p_bubble": string,"p_pinned": boolean }; Returns: Json
                            },
 "set_reaction":
 { Args: { "p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json

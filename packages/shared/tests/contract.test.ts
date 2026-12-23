@@ -404,6 +404,63 @@ describe('events against the real migration', () => {
   });
 });
 
+describe('home against the real migration', () => {
+  const asked = (n: number) => `40000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const base = { timeZone: 'UTC', time: '18:30', locationKind: 'in_person' as const, place: 'The park' };
+  let brunch: string;
+  let hiking: string;
+
+  beforeAll(async () => {
+    brunch = (await cara.createBubble({ name: 'Home brunch', requestId: asked(1) })).bubbleId;
+    hiking = (await cara.createBubble({ name: 'Home hiking', requestId: asked(2) })).bubbleId;
+    await bob.acceptInvite({ token: (await cara.createInvite(brunch, 'bob@example.test')).token });
+  });
+
+  it('asks for what only you can do and clears it when you do it', async () => {
+    expect((await cara.getHome(10)).actions.filter((a) => a.bubbleId === hiking).map((a) => a.kind)).toEqual(['invite']);
+    const event = await cara.createEvent({ ...base, bubbleId: brunch, title: 'Picnic', dates: [day(5)], requestId: asked(3) });
+    const here = async () => (await bob.getHome(10)).actions.filter((a) => a.bubbleId === brunch);
+    expect(await here()).toMatchObject([{ kind: 'rsvp', id: event.id, title: 'Picnic', timeZone: 'UTC' }]);
+    await bob.setRsvp(event.id, 'yes');
+    expect(await here()).toEqual([]);
+    expect((await bob.getHome(10)).events.filter((e) => e.bubbleId === brunch).map((e) => e.id)).toEqual([event.id]);
+  });
+
+  it('lists recent threads by their latest activity', async () => {
+    const older = await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Older', requestId: asked(4) });
+    await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Newer', requestId: asked(5) });
+    await bob.addReply({ postId: older.id, body: 'Bumped', requestId: asked(6) });
+    const recent = (await bob.getHome(10)).recent.filter((t) => t.bubbleId === brunch);
+    expect(recent.map((t) => [t.post.body, t.source, t.bubbleName])).toEqual([
+      ['Older', 'bubble', 'Home brunch'],
+      ['Newer', 'bubble', 'Home brunch'],
+    ]);
+    expect((await bob.getHome(1)).recent).toHaveLength(1);
+  });
+
+  it('pins, reorders and unpins, and refuses a stale order', async () => {
+    expect(await cara.setPin(brunch, true)).toEqual([{ id: brunch, name: 'Home brunch' }]);
+    expect((await cara.setPin(hiking, true)).map((p) => p.name)).toEqual(['Home brunch', 'Home hiking']);
+    expect((await cara.reorderPins([hiking, brunch])).map((p) => p.name)).toEqual(['Home hiking', 'Home brunch']);
+    expect((await cara.getHome()).pins.map((p) => p.name)).toEqual(['Home hiking', 'Home brunch']);
+    expect(await code(cara.reorderPins([hiking]))).toBe('version_conflict');
+    expect(await code(bob.setPin(hiking, true))).toBe('not_found');
+    expect((await cara.setPin(hiking, false)).map((p) => p.name)).toEqual(['Home brunch']);
+    expect((await bob.getHome()).pins).toEqual([]);
+  });
+
+  it('rejects bad input without calling the server', async () => {
+    const rpc = vi.fn();
+    const api = createApi({ rpc });
+    expect(await code(api.getHome(0))).toBe('invalid_input');
+    expect(await code(api.getHome(11))).toBe('invalid_input');
+    expect(await code(api.setPin('nope', true))).toBe('invalid_input');
+    expect(await code(api.reorderPins(Array.from({ length: 7 }, () => uid(1))))).toBe('invalid_input');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('media client', () => {
   const failing = (message: string, status: number) => ({
     message: 'Edge Function returned a non-2xx status code',

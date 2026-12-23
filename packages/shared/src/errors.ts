@@ -38,10 +38,10 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/too many pending/i, 'too_many_pending'],
   [/already a member/i, 'already_member'],
   [/not an active member/i, 'not_member'],
-  [/changed by someone else/i, 'version_conflict'],
+  [/changed by someone else|pins changed/i, 'version_conflict'],
   [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
-  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |A request id)/, 'invalid_input'],
+  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id)/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */

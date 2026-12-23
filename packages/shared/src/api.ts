@@ -244,6 +244,14 @@ export function createApi(client: RpcClient) {
         },
         s.eventPage,
       ),
+    /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
+    getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
+    /** A new pin goes last. Returns the pins in order. */
+    setPin: async (bubbleId: string, pinned: boolean) =>
+      call('set_pin', { p_bubble: parseInput(z.guid(), bubbleId), p_pinned: pinned }, s.pinList),
+    /** Must name exactly the bubbles that are pinned now. Returns the pins in the new order. */
+    reorderPins: async (bubbleIds: string[]) =>
+      call('reorder_pins', { p_bubbles: parseInput(z.array(z.guid()).max(s.MAX_PINS), bubbleIds) }, s.pinList),
     /** Confirmed gatherings only. A null response clears your answer. */
     setRsvp: async (eventId: string, response: s.RsvpResponse | null) =>
       call(
