@@ -38,7 +38,7 @@ export function DeletionPanel() {
   function confirmRequest() {
     Alert.alert(
       'Delete your account?',
-      'In 7 days your profile, posts, replies, messages and photos are permanently deleted. If you’re the only admin of a bubble, another member takes over, or the bubble closes if you’re its only member. You can cancel any time before then.',
+      'In 7 days your profile, posts, replies, messages and photos are permanently deleted. If you’re the only host of a bubble, another member takes over, or the bubble closes if you’re its only member. You can cancel any time before then.',
       [
         { text: 'Keep my account', style: 'cancel' },
         { text: 'Delete my account', style: 'destructive', onPress: () => void request() },

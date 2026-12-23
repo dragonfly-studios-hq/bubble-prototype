@@ -37,7 +37,7 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
                 {member.displayName}
                 {isSelf ? ' (you)' : ''}
               </Text>
-              {member.role === 'admin' ? <Text style={styles.badge}>Admin</Text> : null}
+              {member.role === 'admin' ? <Text style={styles.badge}>Host</Text> : null}
             </View>
             {onMessage && !isSelf ? (
               <View style={styles.actions}>
@@ -48,7 +48,7 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
               <View style={styles.actions}>
                 {member.role === 'member' ? (
                   <Button
-                    label="Make admin"
+                    label="Make host"
                     variant="quiet"
                     disabled={busy || !canPromote(bubble)}
                     onPress={() => onSetRole(member, 'admin')}

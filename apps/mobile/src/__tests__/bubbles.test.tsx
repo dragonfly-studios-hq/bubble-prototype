@@ -3,11 +3,12 @@ import { Alert } from 'react-native';
 import { BubbleError, type Bubble } from '@bubble/shared';
 
 import CreateBubble from '@/app/(signed-in)/create-bubble';
+import { InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { canDemote, canPromote, inviteLink, leaveAction, orderMembers } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn(), createInviteLink: jest.fn(), revokeInvite: jest.fn() } }));
 const mockApi = jest.mocked(api);
 
 const mockReplace = jest.fn();
@@ -24,6 +25,7 @@ const bubble = (role: 'admin' | 'member', members: ReturnType<typeof member>[]):
   role,
   members,
   invitations: [],
+  inviteReplies: [],
   referrals: [],
 });
 
@@ -116,5 +118,50 @@ describe('LeavePanel', () => {
     render(<LeavePanel bubble={bubble('admin', [member(me, 'Me', 'admin')])} userId={me} busy={false} act={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'Leave bubble' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Close bubble' })).toBeTruthy();
+  });
+});
+
+describe('invite links for hosts', () => {
+  const token = 'cd'.repeat(32);
+  const withLinks = (): Bubble => ({
+    ...bubble('admin', [member(me, 'Me', 'admin')]),
+    invitations: [{ id: 'i-1', email: null, kind: 'link', expiresAt: '2030-01-01T00:00:00Z' }],
+    inviteReplies: [
+      { id: 'r-1', name: 'Dan', reason: 'Too busy', at: '2030-01-01T00:00:00Z' },
+      { id: 'r-2', name: null, reason: null, at: '2030-01-01T00:00:00Z' },
+    ],
+  });
+
+  it('creates a link and hands its token over once', async () => {
+    mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token, expiresAt: '2030-01-01T00:00:00Z' });
+    const act = jest.fn(async (work: () => Promise<void>) => (await work(), true));
+    const onIssued = jest.fn();
+    render(<InviteLinkButton bubble={withLinks()} busy={false} act={act} onIssued={onIssued} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Create invite link' }));
+    await waitFor(() => expect(onIssued).toHaveBeenCalledWith({ email: null, token }));
+    expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
+  });
+
+  it('describes a link that is not tied to an email, and lets the host revoke it', async () => {
+    mockApi.revokeInvite.mockResolvedValue(undefined);
+    const act = jest.fn(async (work: () => Promise<void>) => (await work(), true));
+    render(<PendingInvitations bubble={withLinks()} busy={false} act={act} />);
+    expect(screen.getByText('Invite link')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(mockApi.revokeInvite).toHaveBeenCalledWith('i-1'));
+  });
+
+  it('shows who declined and why, even without a reason', () => {
+    render(<InviteReplies bubble={withLinks()} />);
+    expect(screen.getByText('Dan declined')).toBeTruthy();
+    expect(screen.getByText('Too busy')).toBeTruthy();
+    expect(screen.getByText('Someone declined')).toBeTruthy();
+    expect(screen.getByText('No reason given.')).toBeTruthy();
+  });
+
+  it('warns that a link works once', () => {
+    render(<IssuedCard bubbleName="Book club" issued={{ email: null, token }} onDone={jest.fn()} />);
+    expect(screen.getByText('Invite link ready')).toBeTruthy();
+    expect(screen.getByText(/works once and expires in 7 days/)).toBeTruthy();
   });
 });

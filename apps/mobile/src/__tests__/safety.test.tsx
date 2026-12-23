@@ -55,8 +55,8 @@ describe('report wording', () => {
     expect(reportKind({ postId: 'p' })).toBe('post');
     expect(reportKind({ replyId: 'r' })).toBe('reply');
     expect(reportKind({ messageId: 'm' })).toBe('message');
-    expect(receivedCopy('message')).toMatch(/Bubble admins can’t see private messages/);
-    expect(receivedCopy('post')).toMatch(/admins will review/);
+    expect(receivedCopy('message')).toMatch(/Bubble hosts can’t see private messages/);
+    expect(receivedCopy('post')).toMatch(/hosts will review/);
     expect(reportHeadline(report())).toBe('Reply by Bob');
     expect(reportHeadline(report({ kind: 'post', author: null }))).toBe('Post');
   });
@@ -75,17 +75,17 @@ describe('reporting', () => {
 
     await screen.findByText('Thanks for telling us');
     expect(mockApi.report).toHaveBeenCalledWith({ postId: POST }, 'spam', 'Selling things');
-    expect(screen.getByText(/admins will review it/)).toBeTruthy();
+    expect(screen.getByText(/hosts will review it/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('tells a private-message reporter that bubble admins cannot see it', async () => {
+  it('tells a private-message reporter that bubble hosts cannot see it', async () => {
     mockApi.report.mockResolvedValue({ id: 'r1', status: 'received' });
     render(<ReportSheet target={{ messageId: 'm1' }} onClose={jest.fn()} />);
     fireEvent.press(screen.getByRole('radio', { name: 'Harassment or bullying' }));
     fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
-    await screen.findByText(/Bubble admins can’t see private messages/);
+    await screen.findByText(/Bubble hosts can’t see private messages/);
   });
 
   it('shows the problem and stays open when sending fails', async () => {

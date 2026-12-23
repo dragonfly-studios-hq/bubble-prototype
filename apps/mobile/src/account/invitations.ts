@@ -14,3 +14,11 @@ export function hasUnusableLink(account: Account, token: string | null): boolean
 export function orderInvitations(invitations: ReceivedInvitation[]): ReceivedInvitation[] {
   return [...invitations].sort((a, b) => Number(Boolean(b.fromLink)) - Number(Boolean(a.fromLink)));
 }
+
+export const INVITES_ON_HOME = 5;
+
+// The newest invitations first, with the one from the opened link leading.
+export function splitInvitations(invitations: ReceivedInvitation[], limit = INVITES_ON_HOME) {
+  const ordered = orderInvitations(invitations);
+  return { shown: ordered.slice(0, limit), more: Math.max(0, ordered.length - limit) };
+}

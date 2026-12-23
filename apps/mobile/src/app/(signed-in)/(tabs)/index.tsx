@@ -5,10 +5,11 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { InvitationCard } from '@/account/InvitationCard';
-import { hasUnusableLink, orderInvitations } from '@/account/invitations';
+import { hasUnusableLink } from '@/account/invitations';
 import { EventCard } from '@/events/EventCard';
 import { ActionRow } from '@/home/ActionRow';
+import { InvitesWidget } from '@/home/InvitesWidget';
+import { JoinWidget } from '@/home/JoinWidget';
 import { PinnedBubbles } from '@/home/PinnedBubbles';
 import { actionsHidden, describeAction, inViewerZone, threadHref, threadKey } from '@/home/rules';
 import { ThreadRow } from '@/home/ThreadRow';
@@ -20,7 +21,7 @@ import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { UnreadBadge } from '@/messages/UnreadBadge';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Backdrop } from '@/ui/Glass';
+import { Backdrop, Glass } from '@/ui/Glass';
 import { Section } from '@/ui/Section';
 
 export default function Home() {
@@ -70,6 +71,8 @@ export default function Home() {
   }
 
   const openBubble = (id: string) => router.push({ pathname: '/feed/[id]', params: { id } });
+  // Invitations have their own widget, so "Needs you" keeps only the other prompts.
+  const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
   const shownProblem = pinProblem ?? problem ?? (status === 'error' ? homeProblem : null);
 
@@ -87,67 +90,56 @@ export default function Home() {
         {hasUnusableLink(account, linkToken) ? (
           <View style={styles.notice}>
             <Text style={styles.noticeText}>
-              That invitation link can’t be used with this account. It may be for a different email address, have
-              expired, or already been used. Ask the person who invited you for a new one.
+              That invitation link can’t be used. It may have expired, already been used, or been sent to a different
+              email address. Ask the person who invited you for a new one.
             </Text>
             <Button label="Dismiss" variant="quiet" onPress={dismissLink} />
           </View>
         ) : null}
 
-        {home ? (
-          home.actions.length > 0 ? (
-            <Section title="Needs you">
-              {home.actions.map((action) => {
-                if (action.kind === 'invitation') {
-                  const known = account.invitations.find((invitation) => invitation.id === action.id);
-                  return (
-                    <InvitationCard
-                      key={`invitation-${action.id}`}
-                      invitation={
-                        known ?? {
-                          id: action.id,
-                          bubbleName: action.bubbleName,
-                          invitedBy: action.invitedBy,
-                          expiresAt: action.expiresAt,
-                          fromLink: action.fromLink,
-                        }
-                      }
-                    />
-                  );
-                }
-                const line = describeAction(action);
-                return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
-              })}
-              {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
-            </Section>
-          ) : null
-        ) : (
-          orderInvitations(account.invitations).map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} />)
-        )}
+        <JoinWidget />
 
-        {home && home.pins.length > 0 ? (
-          <Section title="Pinned">
-            <PinnedBubbles
-              pins={home.pins}
-              reordering={reordering}
-              busy={pinBusy}
-              onOpen={openBubble}
-              onMove={(next) => void changePins(() => api.reorderPins(next.map((pin) => pin.id)))}
-              onUnpin={(id) => void changePins(() => api.setPin(id, false))}
-              onToggleReorder={() => setReordering((on) => !on)}
-            />
+        <InvitesWidget invitations={account.invitations} />
+
+        <Section title="Pinned">
+          {home && home.pins.length > 0 ? (
+            <Glass style={styles.pinned}>
+              <PinnedBubbles
+                pins={home.pins}
+                reordering={reordering}
+                busy={pinBusy}
+                onOpen={openBubble}
+                onMove={(next) => void changePins(() => api.reorderPins(next.map((pin) => pin.id)))}
+                onUnpin={(id) => void changePins(() => api.setPin(id, false))}
+                onToggleReorder={() => setReordering((on) => !on)}
+              />
+            </Glass>
+          ) : (
+            <Text style={styles.copy}>Pin a bubble from the Bubbles tab and it shows up here.</Text>
+          )}
+        </Section>
+
+        {prompts.length > 0 ? (
+          <Section title="Needs you">
+            {prompts.map((action) => {
+              const line = describeAction(action);
+              return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
+            })}
+            {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
           </Section>
         ) : null}
 
         {home ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
-            onPress={() => router.push('/notifications')}
-            style={({ pressed }) => [styles.messages, pressed && styles.pressed]}>
-            <Text style={styles.messagesLabel}>Notifications</Text>
-            <UnreadBadge count={alerts.count} label={unreadNotificationsLabel(alerts.count)} />
-          </Pressable>
+          <Glass>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
+              onPress={() => router.push('/notifications')}
+              style={({ pressed }) => [styles.messages, pressed && styles.pressed]}>
+              <Text style={styles.messagesLabel}>Notifications</Text>
+              <UnreadBadge count={alerts.count} label={unreadNotificationsLabel(alerts.count)} />
+            </Pressable>
+          </Glass>
         ) : null}
 
         {home && home.recent.length > 0 ? (
@@ -170,12 +162,6 @@ export default function Home() {
           </Section>
         ) : null}
 
-        <Button
-          label="Create a bubble"
-          variant={account.bubbles.length === 0 ? 'primary' : 'quiet'}
-          onPress={() => router.push('/create-bubble')}
-        />
-
         {shownProblem ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {shownProblem}
@@ -193,7 +179,8 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
   copy: { color: colors.quiet, fontSize: 16 },
   pressed: { opacity: 0.7 },
-  messages: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 8, justifyContent: 'space-between', padding: 16 },
+  pinned: { padding: 12 },
+  messages: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between', padding: 16 },
   messagesLabel: { color: colors.ink, fontSize: 19, fontWeight: '600' },
   notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },
   noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },

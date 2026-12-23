@@ -50,9 +50,15 @@ export function createApi(client: RpcClient) {
     revokeInvite: async (invitationId: string) => {
       await call('revoke_invite', { p_invitation: invitationId }, done);
     },
-    declineInvite: async (invitationId: string) => {
-      await call('decline_invite', { p_invitation: invitationId }, done);
+    declineInvite: async (invitationId: string, reason?: string) => {
+      const note = reason === undefined ? '' : parseInput(s.declineReason, reason);
+      await call('decline_invite', { p_invitation: invitationId, p_reason: note === '' ? null : note }, done);
     },
+    createInviteLink: async (bubbleId: string) => call('create_invite_link', { p_bubble: bubbleId }, s.issuedInvitation),
+    /** Opening a link claims it, so it appears in your invitations. */
+    claimInviteLink: async (token: string) => call('claim_invite_link', { p_token: token }, s.invitationRef),
+    /** Pasting a link joins straight away. */
+    joinWithLink: async (token: string) => call('join_with_link', { p_token: token }, s.bubbleRef),
     acceptInvite: async (input: s.AcceptInviteInput) => {
       const v = parseInput(s.acceptInviteInput, input);
       return call(

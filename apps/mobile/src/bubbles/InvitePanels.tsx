@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 
 export type Act = (action: () => Promise<void>) => Promise<boolean>;
-export type Issued = { email: string; token: string };
+export type Issued = { email: string | null; token: string };
 
 const emailProps = {
   autoCapitalize: 'none',
@@ -58,14 +58,48 @@ export function IssuedCard({ bubbleName, issued, onDone }: { bubbleName: string;
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.cardTitle}>
-        Invitation ready for {issued.email}
+        {issued.email ? `Invitation ready for ${issued.email}` : 'Invite link ready'}
       </Text>
       <Text style={styles.copy}>
-        It works only for that email address and expires in 7 days. Send it yourself for now; automatic email delivery
-        comes later.
+        {issued.email
+          ? 'It works only for that email address and expires in 7 days. Send it yourself for now; automatic email delivery comes later.'
+          : 'It works once and expires in 7 days, so send it to one person. You can only see it now.'}
       </Text>
       <Button label="Share invitation link" onPress={() => Share.share({ message: `Join ${bubbleName} on Bubbles: ${link}` })} />
       <Button label="Done" variant="quiet" onPress={onDone} />
+    </View>
+  );
+}
+
+export function InviteLinkButton({ busy, act, bubble, onIssued }: { bubble: Bubble; busy: boolean; act: Act; onIssued(issued: Issued): void }) {
+  return (
+    <Button
+      label="Create invite link"
+      variant="quiet"
+      disabled={busy}
+      onPress={() =>
+        void act(async () => {
+          const { token } = await api.createInviteLink(bubble.id);
+          onIssued({ email: null, token });
+        })
+      }
+    />
+  );
+}
+
+/** Who turned an invitation down, and why, for the hosts only. */
+export function InviteReplies({ bubble }: { bubble: Bubble }) {
+  if (bubble.inviteReplies.length === 0) return null;
+  return (
+    <View style={styles.list}>
+      {bubble.inviteReplies.map((reply) => (
+        <View key={reply.id} style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>{reply.name ?? 'Someone'} declined</Text>
+            <Text style={styles.copy}>{reply.reason ?? 'No reason given.'}</Text>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -77,7 +111,7 @@ export function PendingInvitations({ bubble, busy, act }: { bubble: Bubble; busy
       {bubble.invitations.map((invitation) => (
         <View key={invitation.id} style={styles.row}>
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{invitation.email}</Text>
+            <Text style={styles.rowTitle}>{invitation.email ?? 'Invite link'}</Text>
             <Text style={styles.copy}>Expires {new Date(invitation.expiresAt).toLocaleDateString()}</Text>
           </View>
           <Button
@@ -153,7 +187,7 @@ export function ReferForm({ bubble, busy, act }: { bubble: Bubble; busy: boolean
           {problem}
         </Text>
       ) : null}
-      {sent ? <Text style={styles.copy}>Sent to the admins to review: {sent}</Text> : null}
+      {sent ? <Text style={styles.copy}>Sent to the hosts to review: {sent}</Text> : null}
       <Button label="Send referral" busy={busy} onPress={submit} />
     </View>
   );

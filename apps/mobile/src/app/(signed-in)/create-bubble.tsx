@@ -41,7 +41,7 @@ export default function CreateBubble() {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-          <Text style={styles.copy}>A bubble is a private place for people who know each other. You’ll be its first admin.</Text>
+          <Text style={styles.copy}>A bubble is a private place for people who know each other. You’ll be its first host.</Text>
           <Field label="Bubble name" maxLength={60} onChangeText={setName} placeholder="Saturday Brunch" value={name} />
           <Field
             label="Description (optional)"

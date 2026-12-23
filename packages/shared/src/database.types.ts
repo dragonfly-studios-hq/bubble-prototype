@@ -50,6 +50,9 @@ export type Database = {
 "cancel_event":
 { Args: { "p_event": string,"p_following"?: boolean,"p_version": number }; Returns: Json
                            },
+"claim_invite_link":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "claim_push_jobs":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -71,11 +74,14 @@ export type Database = {
 "create_invite":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
                            },
+"create_invite_link":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "create_post":
 { Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
                            },
 "decline_invite":
-{ Args: { "p_invitation": string }; Returns: undefined
+{ Args: { "p_invitation": string,"p_reason"?: string }; Returns: undefined
                            },
 "delete_post":
 { Args: { "p_post": string }; Returns: undefined
@@ -121,6 +127,9 @@ export type Database = {
                            },
 "get_profile":
 { Args: { "p_user": string }; Returns: Json
+                           },
+"join_with_link":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
