@@ -219,10 +219,10 @@ export type MediaClient = {
       createSignedUrls: (
         paths: string[],
         expiresIn: number,
-      ) => PromiseLike<{ data: { path: string | null; signedUrl: string }[] | null; error: unknown }>;
+      ) => PromiseLike<{ data: { path: string | null; signedUrl: string | null }[] | null; error: unknown }>;
     };
   };
-  functions: { invoke: (name: string, options: { body: unknown }) => PromiseLike<{ data: unknown; error: unknown }> };
+  functions: { invoke: (name: string, options: { body: Record<string, unknown> }) => PromiseLike<{ data: unknown; error: unknown }> };
 };
 
 // The Edge Function replies with { message } and a status; supabase-js hands back the raw Response as `context`.
