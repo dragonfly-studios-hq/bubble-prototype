@@ -2,20 +2,22 @@ import type { HomeThread } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
-import { threadMeta, threadPreview } from './rules';
+import { UnreadBadge } from '@/messages/UnreadBadge';
+import { threadMeta, threadPreview, threadTitle } from './rules';
 
-/** A recent bubble thread, labelled with where it came from. */
+/** A recent conversation, labelled with where it came from: a bubble, or a direct message. */
 export function ThreadRow({ thread, onPress }: { thread: HomeThread; onPress(): void }) {
   const preview = threadPreview(thread);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${thread.bubbleName}, ${threadMeta(thread)}, ${preview}`}
+      accessibilityLabel={`${threadTitle(thread)}, ${threadMeta(thread)}, ${preview}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.top}>
-        <Text style={styles.source}>{thread.bubbleName}</Text>
-        <Text style={styles.badge}>Bubble</Text>
+        <Text style={styles.source}>{threadTitle(thread)}</Text>
+        {thread.source === 'dm' ? <UnreadBadge count={thread.thread.unread} /> : null}
+        <Text style={styles.badge}>{thread.source === 'dm' ? 'Message' : 'Bubble'}</Text>
       </View>
       <Text numberOfLines={2} style={styles.preview}>
         {preview}

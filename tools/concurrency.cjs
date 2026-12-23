@@ -92,6 +92,34 @@ async function main() {
     const remaining = (await admin.query("select count(*)::int as n from bubble_private.members where bubble_id = $1 and role = 'admin' and status = 'active'", [bubbleId])).rows[0].n;
     assert.ok(remaining >= 1, `a bubble always keeps an admin (${demoteA} / ${demoteBResult})`);
 
+    // Two devices of one person message Alice while the first transaction is still open: the second waits for the
+    // thread, and the messages are numbered 1 and 2 with no duplicate or gap.
+    await begin(a, 2);
+    await begin(b, 2);
+    const sentA = await attempt(a, "select public.send_dm($1, 'one', gen_random_uuid())", [uid(1)]);
+    const sentBPending = attempt(b, "select public.send_dm($1, 'two', gen_random_uuid())", [uid(1)]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await a.query('commit');
+    const sentB = await sentBPending;
+    await b.query('commit');
+    assert.deepEqual([sentA, sentB], ['ok', 'ok'], 'both messages are accepted');
+    const seqs = (await admin.query('select seq from bubble_private.messages where sender_id = $1 order by seq', [uid(2)])).rows.map((r) => Number(r.seq));
+    assert.deepEqual(seqs, [1, 2], 'messages are numbered once each, without gaps');
+
+    // The same send retried from two places at once is stored once.
+    await begin(a, 2);
+    await begin(b, 2);
+    const retryId = '10000000-0000-4000-8000-000000000001';
+    const retryA = await attempt(a, "select public.send_dm($1, 'retry', $2)", [uid(1), retryId]);
+    const retryBPending = attempt(b, "select public.send_dm($1, 'retry', $2)", [uid(1), retryId]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await a.query('commit');
+    const retryB = await retryBPending;
+    await b.query('commit');
+    assert.deepEqual([retryA, retryB], ['ok', 'ok'], 'both attempts succeed');
+    const stored = (await admin.query("select count(*)::int as n from bubble_private.messages where body = 'retry' and sender_id = $1", [uid(2)])).rows[0].n;
+    assert.equal(stored, 1, 'a retried send creates one message');
+
     console.log('concurrency checks passed');
   } finally {
     await a.end();

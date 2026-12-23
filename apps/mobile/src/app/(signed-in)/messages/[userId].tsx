@@ -1,0 +1,167 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useAuth } from '@/auth/AuthProvider';
+import { api } from '@/lib/supabase';
+import { colors } from '@/theme';
+import { Button } from '@/ui/Button';
+import { useAction } from '@/ui/useAction';
+import { DmComposer, type PrivateReply } from '@/messages/DmComposer';
+import { MessageBubble } from '@/messages/MessageBubble';
+import { sendBlockReason } from '@/messages/rules';
+import { useConversation } from '@/messages/useConversation';
+
+type Params = { userId: string; postId?: string; replyId?: string; about?: string };
+
+export default function Conversation() {
+  const params = useLocalSearchParams<Params>();
+  const router = useRouter();
+  const { session } = useAuth();
+  const myId = session?.user.id ?? null;
+  const convo = useConversation(params.userId);
+  const block = useAction();
+  const [refreshing, setRefreshing] = useState(false);
+  // A private reply starts from a post or reply; sending, or dropping it, makes later messages ordinary.
+  const [replyingTo, setReplyingTo] = useState<PrivateReply | null>(
+    params.postId || params.replyId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, label: params.about ?? 'this post' } : null,
+  );
+
+  const { thread } = convo;
+  const name = thread?.other.displayName ?? 'Message';
+
+  async function toggleBlock() {
+    if (!thread) return;
+    const next = !thread.blockedByMe;
+    const ok = await block.run(async () => {
+      await api.setBlock(thread.other.userId, next);
+      await convo.refresh();
+    });
+    if (!ok) Alert.alert(next ? 'Couldn’t block' : 'Couldn’t unblock', 'Try again.');
+  }
+
+  function openMenu() {
+    if (!thread) return;
+    const blocked = thread.blockedByMe;
+    Alert.alert(blocked ? `Unblock ${name}?` : `Block ${name}?`, blocked ? 'You will be able to message each other again if you share a bubble.' : 'Neither of you will be able to send new messages. Past messages stay readable. They won’t be told you blocked them.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: blocked ? 'Unblock' : 'Block', style: blocked ? 'default' : 'destructive', onPress: () => void toggleBlock() },
+    ]);
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await convo.refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  if (convo.status === 'gone') {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <Stack.Screen options={{ title: 'Message' }} />
+        <View style={styles.center}>
+          <Text accessibilityRole="header" style={styles.title}>
+            This conversation isn’t available
+          </Text>
+          <Text style={styles.copy}>You may no longer share a bubble with this person.</Text>
+          <Button label="Back" onPress={() => router.back()} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  if (!thread || !myId) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <Stack.Screen options={{ title: 'Message' }} />
+        <View style={styles.center}>
+          {convo.status === 'error' ? (
+            <>
+              <Text style={styles.copy}>{convo.problem}</Text>
+              <Button label="Try again" onPress={() => void convo.refresh()} />
+            </>
+          ) : (
+            <ActivityIndicator color={colors.brand} size="large" />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const reason = sendBlockReason(thread);
+  const shownProblem = block.problem ?? convo.problem;
+  return (
+    <SafeAreaView edges={['bottom']} style={styles.screen}>
+      <Stack.Screen
+        options={{
+          title: name,
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${name}`} hitSlop={10} onPress={openMenu}>
+              <Text style={styles.menu}>•••</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0} style={styles.flex}>
+        <FlatList
+          // Newest first, drawn from the bottom, so older messages load as the person scrolls up.
+          inverted
+          data={convo.messages}
+          keyExtractor={(message) => message.id}
+          renderItem={({ item }) => <MessageBubble message={item} mine={item.senderId === myId} />}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          onEndReached={() => void convo.loadOlder()}
+          onEndReachedThreshold={0.4}
+          onRefresh={onRefresh}
+          refreshing={refreshing}
+          ListFooterComponent={convo.loadingOlder ? <ActivityIndicator color={colors.brand} /> : undefined}
+          ListHeaderComponent={
+            shownProblem ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {shownProblem}
+              </Text>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            <Text style={[styles.copy, styles.flip]}>
+              No messages yet. Say hello to {name}.
+            </Text>
+          }
+        />
+        {reason ? (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>{reason}</Text>
+            {thread.blockedByMe ? <Button label={`Unblock ${name}`} variant="quiet" busy={block.busy} onPress={() => void toggleBlock()} /> : null}
+          </View>
+        ) : (
+          <DmComposer
+            recipientId={thread.other.userId}
+            recipientName={name}
+            replyingTo={replyingTo}
+            onDropReply={() => setReplyingTo(null)}
+            onSent={convo.sent}
+          />
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  flex: { flex: 1 },
+  list: { gap: 12, padding: 16 },
+  center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  copy: { color: colors.quiet, fontSize: 18 },
+  // An inverted list flips its children, so empty text is flipped back to read normally.
+  flip: { textAlign: 'center', transform: [{ scaleY: -1 }] },
+  error: { color: '#b3261e', fontSize: 15 },
+  menu: { color: colors.brand, fontSize: 20, fontWeight: '700' },
+  notice: { backgroundColor: colors.wash, gap: 4, padding: 16 },
+  noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+});

@@ -246,6 +246,87 @@ export function createApi(client: RpcClient) {
       ),
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
+    /** Your conversations, newest first, with the total of unread messages. */
+    listDms: async (options: { before?: s.DmListCursor | null; limit?: number } = {}) =>
+      call(
+        'list_dms',
+        {
+          p_before_at: options.before?.createdAt ?? null,
+          p_before_id: options.before?.id ?? null,
+          p_limit: parseInput(s.dmLimit.default(20), options.limit),
+        },
+        s.dmList,
+      ),
+    /** Messages newest first. The thread id is null until the first message is sent. */
+    getDm: async (userId: string, options: { before?: number | null; limit?: number } = {}) =>
+      call(
+        'get_dm',
+        {
+          p_user: parseInput(z.guid(), userId),
+          p_before: options.before ?? null,
+          p_limit: parseInput(s.dmLimit.default(30), options.limit),
+        },
+        s.dmConversation,
+      ),
+    /** Text and/or ready files (see beginDmUpload). Retrying with the same requestId sends once.
+     *  `source` marks a private reply to a post or a reply. */
+    sendDm: async (input: {
+      recipientId: string;
+      body: string;
+      mediaIds?: string[];
+      source?: { postId?: string | null; replyId?: string | null } | null;
+      requestId: string;
+    }) => {
+      const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
+      const source = parseInput(s.dmSourceInput.nullish(), input.source);
+      return call(
+        'send_dm',
+        {
+          p_recipient: parseInput(z.guid(), input.recipientId),
+          p_body: parseInput(mediaIds.length > 0 ? s.dmOptionalBody : s.dmBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_source_post: source?.postId ?? null,
+          p_source_reply: source?.replyId ?? null,
+          p_media: mediaIds,
+        },
+        s.sentDm,
+      );
+    },
+    /** Reserves a slot for a file in a conversation. Upload to the returned path, then call finishUpload. */
+    beginDmUpload: async (input: {
+      recipientId: string;
+      contentType: s.MediaType;
+      byteSize: number;
+      durationMs?: number | null;
+      width?: number | null;
+      height?: number | null;
+      requestId: string;
+    }) =>
+      call(
+        'begin_dm_upload',
+        {
+          p_recipient: parseInput(z.guid(), input.recipientId),
+          p_content_type: parseInput(s.mediaType, input.contentType),
+          p_byte_size: parseInput(byteSize, input.byteSize),
+          p_duration_ms: input.durationMs ?? null,
+          p_width: input.width ?? null,
+          p_height: input.height ?? null,
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.uploadReservation,
+      ),
+    /** Marks everything up to `seq` as read. Never moves backwards. */
+    markRead: async (threadId: string, seq: number) =>
+      call(
+        'mark_read',
+        { p_thread: parseInput(z.guid(), threadId), p_seq: parseInput(z.number().int().min(0), seq) },
+        s.readResult,
+      ),
+    setBlock: async (userId: string, blocked: boolean) =>
+      call('set_block', { p_user: parseInput(z.guid(), userId), p_blocked: blocked }, s.blockResult),
+    /** People you share a bubble with. */
+    listContacts: async (limit = 100) =>
+      call('list_contacts', { p_limit: parseInput(s.contactLimit, limit) }, s.contactList),
     /** A new pin goes last. Returns the pins in order. */
     setPin: async (bubbleId: string, pinned: boolean) =>
       call('set_pin', { p_bubble: parseInput(z.guid(), bubbleId), p_pinned: pinned }, s.pinList),

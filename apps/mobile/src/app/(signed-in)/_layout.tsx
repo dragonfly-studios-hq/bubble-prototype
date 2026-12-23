@@ -50,6 +50,9 @@ function Gate() {
         <Stack.Screen name="edit-event/[eventId]" options={{ headerShown: true, title: 'Edit get-together', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
+        <Stack.Screen name="messages/index" options={{ headerShown: true, title: 'Messages', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>
   );

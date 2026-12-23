@@ -3,6 +3,7 @@ import type { Href } from 'expo-router';
 
 import { deviceTimeZone, formatClock, formatDay } from '@/events/rules';
 import { postSummary } from '@/feed/rules';
+import { threadPreviewLine, unreadLabel } from '@/messages/rules';
 
 /** The day and clock time an instant has in a time zone, as 'YYYY-MM-DD' and 'HH:MM'. */
 export function zonedParts(iso: string, zone: string) {
@@ -80,11 +81,25 @@ export function movePin(pins: PinnedBubble[], index: number, step: -1 | 1): Pinn
 const PREVIEW = 110;
 
 export function threadPreview(thread: HomeThread) {
+  if (thread.source === 'dm') return threadPreviewLine(thread.thread);
   const text = postSummary(thread.post).replace(/\s+/g, ' ').trim();
   return text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1)}…` : text;
 }
 
 export function threadMeta(thread: HomeThread) {
+  if (thread.source === 'dm') return thread.thread.unread > 0 ? unreadLabel(thread.thread.unread) : 'Message';
   const replies = thread.post.replyCount;
   return `${thread.post.authorName}${replies > 0 ? ` · ${replies} ${replies === 1 ? 'reply' : 'replies'}` : ''}`;
+}
+
+/** Who or what a recent conversation is with: a bubble's name, or a person's. */
+export const threadTitle = (thread: HomeThread) => (thread.source === 'dm' ? thread.thread.other.displayName : thread.bubbleName);
+
+export const threadKey = (thread: HomeThread) => (thread.source === 'dm' ? `dm-${thread.thread.other.userId}` : `post-${thread.post.id}`);
+
+/** Where tapping a recent conversation goes. */
+export function threadHref(thread: HomeThread): Href {
+  return thread.source === 'dm'
+    ? { pathname: '/messages/[userId]', params: { userId: thread.thread.other.userId } }
+    : { pathname: '/post/[postId]', params: { postId: thread.post.id } };
 }

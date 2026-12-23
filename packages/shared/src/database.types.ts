@@ -38,6 +38,9 @@ export type Database = {
 "add_reply":
 { Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
                            },
+"begin_dm_upload":
+{ Args: { "p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_recipient": string,"p_request": string,"p_width": number }; Returns: Json
+                           },
 "begin_upload":
 { Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_request": string,"p_width": number }; Returns: Json
                            },
@@ -86,6 +89,9 @@ export type Database = {
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
                            },
+"get_dm":
+{ Args: { "p_before"?: number,"p_limit"?: number,"p_user": string }; Returns: Json
+                           },
 "get_event":
 { Args: { "p_event": string }; Returns: Json
                            },
@@ -101,6 +107,12 @@ export type Database = {
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
                            },
+"list_contacts":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"list_dms":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
 "list_events":
 { Args: { "p_after_at"?: string,"p_after_id"?: string,"p_bubble": string,"p_limit"?: number,"p_scope": string }; Returns: Json
                            },
@@ -109,6 +121,9 @@ export type Database = {
                            },
 "list_recommendations":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number,"p_type"?: string }; Returns: Json
+                           },
+"mark_read":
+{ Args: { "p_seq": number,"p_thread": string }; Returns: Json
                            },
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
@@ -133,6 +148,12 @@ export type Database = {
                            },
 "save_profile":
 { Args: { "p_name": string }; Returns: undefined
+                           },
+"send_dm":
+{ Args: { "p_body": string,"p_media"?: (string)[],"p_recipient": string,"p_request": string,"p_source_post"?: string,"p_source_reply"?: string }; Returns: Json
+                           },
+"set_block":
+{ Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined

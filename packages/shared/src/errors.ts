@@ -4,6 +4,7 @@ export type BubbleErrorCode =
   | 'profile_required'
   | 'invalid_input'
   | 'forbidden'
+  | 'cannot_message'
   | 'not_found'
   | 'invitation_unavailable'
   | 'request_conflict'
@@ -39,6 +40,7 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/already a member/i, 'already_member'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed/i, 'version_conflict'],
+  [/can't send messages/i, 'cannot_message'],
   [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
   [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id)/, 'invalid_input'],

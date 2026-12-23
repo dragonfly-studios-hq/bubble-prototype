@@ -143,6 +143,11 @@ export default function PostThreadScreen() {
             <PostCard
               post={post}
               busy={action.busy}
+              onReplyPrivately={
+                post.authorId === userId
+                  ? undefined
+                  : () => router.push({ pathname: '/messages/[userId]', params: { userId: post.authorId, postId: post.id, about: `${post.authorName}’s post` } })
+              }
               onToggle={(key, on) =>
                 void update(async () => {
                   const reactions = await api.setReaction({ postId: post.id }, key, on);
@@ -223,6 +228,11 @@ export default function PostThreadScreen() {
               busy={action.busy}
               canDelete={canDelete(reply, userId, isAdmin)}
               onReply={nested ? undefined : () => setReplyingTo(reply)}
+              onReplyPrivately={
+                reply.authorId === userId
+                  ? undefined
+                  : () => router.push({ pathname: '/messages/[userId]', params: { userId: reply.authorId, replyId: reply.id, about: `${reply.authorName}’s reply` } })
+              }
               onDelete={() =>
                 confirm('Delete this reply?', 'Delete reply', () => {
                   void update(async () => {

@@ -55,7 +55,8 @@ const event = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   counts: { yes: 1, maybe: 0, no: 0 },
   ...overrides,
 });
-const thread = (body: string, replies = 0): HomeThread => ({
+type BubbleThread = Extract<HomeThread, { source: 'bubble' }>;
+const thread = (body: string, replies = 0): BubbleThread => ({
   source: 'bubble',
   bubbleId: B1,
   bubbleName: 'Book club',
@@ -63,13 +64,29 @@ const thread = (body: string, replies = 0): HomeThread => ({
   post: {
     id: '00000000-0000-4000-8000-00000000a001', bubbleId: B1, kind: 'update', body, version: 1, authorId: 'u-other', authorName: 'Grace',
     createdAt: '2030-01-01T00:00:00Z', editedAt: null, replyCount: replies, reactions: [], activity: null, attachments: [],
-  } as unknown as HomeThread['post'],
+  } as unknown as BubbleThread['post'],
 });
-const home = (overrides: Partial<Home> = {}): Home => ({ actions: [], actionCount: 0, pins: [], recent: [], events: [], ...overrides });
+const home = (overrides: Partial<Home> = {}): Home => ({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [], ...overrides });
 const rsvp: HomeAction = { kind: 'rsvp', id: E1, bubbleId: B1, bubbleName: 'Book club', dueAt: '2030-03-02T18:30:00Z', title: 'Brunch', timeZone: 'UTC' };
 
 beforeEach(() => {
   jest.clearAllMocks();
+});
+
+const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
+  source: 'dm',
+  activityAt: '2030-01-02T00:00:00Z',
+  thread: {
+    id: '00000000-0000-4000-8000-00000000d001',
+    other: { userId: 'u-cara', displayName: 'Cara' },
+    lastSeq: 3,
+    readSeq: 3 - unread,
+    unread,
+    lastMessageAt: '2030-01-02T00:00:00Z',
+    canSend: true,
+    blockedByMe: false,
+    lastMessage: { senderId: lastSenderId, body: 'See you at six', attachmentCount: 0, createdAt: '2030-01-02T00:00:00Z' },
+  },
 });
 
 describe('home rules', () => {
@@ -117,6 +134,23 @@ describe('home rules', () => {
 });
 
 describe('home screen', () => {
+  it('lists direct messages with the bubble threads, with their unread count, and opens the conversation', async () => {
+    mockApi.getHome.mockResolvedValue(home({ unreadMessages: 2, recent: [dmThread(2), thread('Anyone read it?', 2)] }));
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Cara, 2 unread messages, See you at six' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-cara' } });
+    expect(screen.getByRole('button', { name: /Book club, Grace/ })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Messages, 2 unread messages' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/messages');
+  });
+
+  it('prefixes your own last message and keeps the Messages entry when nothing is unread', async () => {
+    mockApi.getHome.mockResolvedValue(home({ recent: [dmThread(0, 'u-me')] }));
+    render(<Landing />);
+    expect(await screen.findByRole('button', { name: 'Cara, Message, You: See you at six' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Messages' })).toBeTruthy();
+  });
+
   it('collapses empty sections and still offers to create a bubble', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);

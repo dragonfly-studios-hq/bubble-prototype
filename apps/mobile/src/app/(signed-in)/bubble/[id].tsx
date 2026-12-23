@@ -86,6 +86,7 @@ export default function BubbleInfo() {
             busy={action.busy}
             onSetRole={(member, role) => void act(() => api.setMemberRole(bubble.id, member.userId, role))}
             onRemove={(member) => void act(() => api.removeMember(bubble.id, member.userId))}
+            onMessage={(member) => router.push({ pathname: '/messages/[userId]', params: { userId: member.userId } })}
           />
         </Section>
 
