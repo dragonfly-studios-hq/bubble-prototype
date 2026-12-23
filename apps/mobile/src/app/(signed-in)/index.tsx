@@ -30,7 +30,7 @@ export default function Landing() {
             key={bubble.id}
             accessibilityRole="button"
             accessibilityLabel={bubble.name}
-            onPress={() => router.push({ pathname: '/bubble/[id]', params: { id: bubble.id } })}
+            onPress={() => router.push({ pathname: '/feed/[id]', params: { id: bubble.id } })}
             style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
             <Text style={styles.bubbleName}>{bubble.name}</Text>
             <Text style={styles.bubbleMeta}>

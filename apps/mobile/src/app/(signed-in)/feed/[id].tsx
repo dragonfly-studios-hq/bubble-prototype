@@ -1,0 +1,131 @@
+import { useFocusEffect, useLocalSearchParams, useRouter, Redirect, Stack } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useAccount } from '@/account/AccountProvider';
+import { PostCard } from '@/feed/PostCard';
+import { useFeed } from '@/feed/useFeed';
+import { api } from '@/lib/supabase';
+import { colors } from '@/theme';
+import { Button } from '@/ui/Button';
+import { useAction } from '@/ui/useAction';
+
+// Errors that mean this bubble is no longer available to the person.
+const GONE = new Set(['forbidden', 'not_found', 'not_member']);
+
+export default function Feed() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { account, refresh: refreshAccount } = useAccount();
+  const feed = useFeed(id);
+  const action = useAction();
+  const [refreshing, setRefreshing] = useState(false);
+  const { refresh } = feed;
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const gone = feed.code !== null && GONE.has(feed.code);
+  useEffect(() => {
+    if (gone) void refreshAccount();
+  }, [gone, refreshAccount]);
+
+  const bubble = account?.bubbles.find((b) => b.id === id);
+  if (!bubble) return <Redirect href="/" />;
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const toggle = (postId: string, key: Parameters<typeof api.setReaction>[1], on: boolean) =>
+    void action.run(
+      async () => feed.setReactions(postId, await api.setReaction({ postId }, key, on)),
+      (error) => {
+        if (error.code === 'not_found') void refresh();
+      },
+    );
+
+  const problem = action.problem ?? (feed.status === 'ready' ? feed.problem : null);
+  return (
+    <SafeAreaView edges={['bottom']} style={styles.screen}>
+      <Stack.Screen
+        options={{
+          title: bubble.name,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Members and invitations"
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
+              <Text style={styles.headerLink}>Members</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      {feed.status === 'error' ? (
+        <View style={styles.center}>
+          <Text style={styles.empty}>{feed.problem}</Text>
+          <Button label="Try again" onPress={() => void refresh()} />
+        </View>
+      ) : (
+        <FlatList
+          data={feed.items}
+          keyExtractor={(post) => post.id}
+          contentContainerStyle={styles.list}
+          contentInsetAdjustmentBehavior="automatic"
+          onEndReached={() => void feed.loadMore()}
+          onEndReachedThreshold={0.6}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Button label="Share an update" onPress={() => router.push({ pathname: '/new-post', params: { bubbleId: id } })} />
+              {problem ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {problem}
+                </Text>
+              ) : null}
+            </View>
+          }
+          ListEmptyComponent={
+            feed.status === 'loading' ? (
+              <ActivityIndicator color={colors.brand} style={styles.spinner} />
+            ) : (
+              <Text style={styles.empty}>No posts yet. Be the first to share something with {bubble.name}.</Text>
+            )
+          }
+          ListFooterComponent={feed.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
+          renderItem={({ item }) => (
+            <PostCard
+              post={item}
+              busy={action.busy}
+              onOpen={() => router.push({ pathname: '/post/[postId]', params: { postId: item.id } })}
+              onToggle={(key, on) => toggle(item.id, key, on)}
+            />
+          )}
+          ItemSeparatorComponent={() => <View style={styles.gap} />}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  list: { padding: 20, paddingBottom: 40 },
+  header: { gap: 12, marginBottom: 16 },
+  gap: { height: 14 },
+  center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
+  spinner: { marginVertical: 24 },
+  empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  error: { color: '#b3261e', fontSize: 15 },
+  headerLink: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+});
