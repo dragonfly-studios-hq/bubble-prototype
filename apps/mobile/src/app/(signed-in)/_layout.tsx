@@ -1,5 +1,61 @@
 import { Stack } from 'expo-router';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AccountProvider, useAccount } from '@/account/AccountProvider';
+import { useAuth } from '@/auth/AuthProvider';
+import { colors } from '@/theme';
+import { Button } from '@/ui/Button';
+
+function Gate() {
+  const { status, account, problem, refresh } = useAccount();
+  const { signOut } = useAuth();
+
+  if (!account) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.body}>
+          {status === 'error' ? (
+            <>
+              <Text accessibilityRole="header" style={styles.title}>
+                Couldn’t load your account
+              </Text>
+              <Text style={styles.copy}>{problem}</Text>
+              <Button label="Try again" onPress={refresh} />
+              <Button label="Sign out" variant="quiet" onPress={() => signOut()} />
+            </>
+          ) : (
+            <ActivityIndicator color={colors.brand} size="large" />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const needsName = account.displayName === null;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+      <Stack.Protected guard={needsName}>
+        <Stack.Screen name="name" />
+      </Stack.Protected>
+      <Stack.Protected guard={!needsName}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function Layout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <AccountProvider>
+      <Gate />
+    </AccountProvider>
+  );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  body: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '700' },
+  copy: { color: colors.quiet, fontSize: 18 },
+});
