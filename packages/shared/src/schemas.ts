@@ -18,6 +18,12 @@ export const role = z.enum(['admin', 'member']);
 export const decision = z.enum(['approve', 'decline']);
 export const requestId = z.uuid('A request id is required.');
 
+export const postKind = z.enum(['update', 'major_update']);
+export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
+export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
+export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
+export const feedLimit = z.number().int().min(1).max(50);
+
 export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId });
 export const acceptInviteInput = z.union([
   z.object({ token: z.string().min(1) }),
@@ -59,7 +65,44 @@ export const issuedInvitation = z.object({ invitationId: id, token: z.string(), 
 export const referralPending = z.object({ status: z.literal('pending') });
 export const referralReview = z.union([issuedInvitation, z.object({ status: z.literal('declined') })]);
 
+export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
+export const reactions = z.array(reactionSummary);
+export const post = z.object({
+  id,
+  bubbleId: id,
+  kind: postKind,
+  body: z.string(),
+  version: z.number(),
+  authorId: id,
+  authorName: z.string(),
+  createdAt: timestamp,
+  editedAt: timestamp.nullable(),
+  replyCount: z.number(),
+  reactions,
+});
+export const reply = z.object({
+  id,
+  postId: id,
+  parentId: id.nullable(),
+  body: z.string(),
+  authorId: id,
+  authorName: z.string(),
+  createdAt: timestamp,
+  reactions,
+});
+export const feedCursor = z.object({ createdAt: timestamp, id });
+export const feedPage = z.object({ items: z.array(post), nextCursor: feedCursor.nullable() });
+export const postThread = z.object({ post, replies: z.array(reply) });
+
 export type Role = z.infer<typeof role>;
+export type PostKind = z.infer<typeof postKind>;
+export type ReactionKey = z.infer<typeof reactionKey>;
+export type ReactionSummary = z.infer<typeof reactionSummary>;
+export type Post = z.infer<typeof post>;
+export type Reply = z.infer<typeof reply>;
+export type FeedCursor = z.infer<typeof feedCursor>;
+export type FeedPage = z.infer<typeof feedPage>;
+export type PostThread = z.infer<typeof postThread>;
 export type Bubble = z.infer<typeof bubble>;
 export type BubbleMember = z.infer<typeof bubbleMember>;
 export type Account = z.infer<typeof account>;

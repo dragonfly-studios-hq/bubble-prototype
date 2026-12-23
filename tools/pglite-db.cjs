@@ -6,6 +6,7 @@ async function setupDb(db){
     create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;`);
-  await db.exec(await fs.readFile(path.join(__dirname,'../supabase/migrations/202612220001_core.sql'),'utf8'));
+  const dir=path.join(__dirname,'../supabase/migrations');
+  for(const file of (await fs.readdir(dir)).filter(f=>f.endsWith('.sql')).sort()) await db.exec(await fs.readFile(path.join(dir,file),'utf8'));
 }
 module.exports={setupDb};

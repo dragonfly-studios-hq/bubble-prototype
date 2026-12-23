@@ -76,6 +76,64 @@ export function createApi(client: RpcClient) {
     removeMember: async (bubbleId: string, userId: string) => {
       await call('remove_member', { p_bubble: bubbleId, p_user: userId }, done);
     },
+
+    /** Newest first. Pass the previous page's nextCursor to continue; a null nextCursor means the end. */
+    listFeed: async (bubbleId: string, options: { before?: s.FeedCursor | null; limit?: number } = {}) =>
+      call(
+        'list_feed',
+        {
+          p_bubble: bubbleId,
+          p_before_at: options.before?.createdAt ?? null,
+          p_before_id: options.before?.id ?? null,
+          p_limit: parseInput(s.feedLimit.default(20), options.limit),
+        },
+        s.feedPage,
+      ),
+    /** Pass the same requestId when retrying the same draft; the server then returns the original post. */
+    createPost: async (input: { bubbleId: string; kind: s.PostKind; body: string; requestId: string }) =>
+      call(
+        'create_post',
+        {
+          p_bubble: input.bubbleId,
+          p_kind: parseInput(s.postKind, input.kind),
+          p_body: parseInput(s.postBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.post,
+      ),
+    getPost: async (postId: string) => call('get_post', { p_post: postId }, s.postThread),
+    /** version is the one the editor loaded; a newer version on the server raises version_conflict. */
+    editPost: async (postId: string, body: string, version: number) =>
+      call('edit_post', { p_post: postId, p_body: parseInput(s.postBody, body), p_version: version }, s.post),
+    deletePost: async (postId: string) => {
+      await call('delete_post', { p_post: postId }, done);
+    },
+    addReply: async (input: { postId: string; parentId?: string | null; body: string; requestId: string }) =>
+      call(
+        'add_reply',
+        {
+          p_post: input.postId,
+          p_parent: input.parentId ?? null,
+          p_body: parseInput(s.replyBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.reply,
+      ),
+    deleteReply: async (replyId: string) => {
+      await call('delete_reply', { p_reply: replyId }, done);
+    },
+    /** Exactly one of target.postId / target.replyId. Returns the target's updated reaction counts. */
+    setReaction: async (target: { postId: string } | { replyId: string }, reaction: s.ReactionKey, on: boolean) =>
+      call(
+        'set_reaction',
+        {
+          p_post: 'postId' in target ? target.postId : null,
+          p_reply: 'replyId' in target ? target.replyId : null,
+          p_reaction: parseInput(s.reactionKey, reaction),
+          p_on: on,
+        },
+        s.reactions,
+      ),
   };
 }
 

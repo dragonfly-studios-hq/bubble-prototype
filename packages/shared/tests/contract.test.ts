@@ -124,6 +124,63 @@ describe('API against the real migration', () => {
   });
 });
 
+describe('feed against the real migration', () => {
+  let bubbleId: string;
+  const asked = (n: number) => `10000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+
+  it('posts, pages, replies, reacts, edits and deletes', async () => {
+    bubbleId = (await cara.createBubble({ name: 'Feed', requestId: asked(1) })).bubbleId;
+    const { token } = await cara.createInvite(bubbleId, 'bob@example.test');
+    await bob.acceptInvite({ token });
+
+    const first = await bob.createPost({ bubbleId, kind: 'update', body: ' First ', requestId: asked(2) });
+    expect(first).toMatchObject({ body: 'First', authorName: 'Bob', version: 1, replyCount: 0, reactions: [] });
+    expect((await bob.createPost({ bubbleId, kind: 'update', body: 'First', requestId: asked(2) })).id).toBe(first.id);
+    for (let i = 3; i < 8; i++) await cara.createPost({ bubbleId, kind: 'major_update', body: `Post ${i}`, requestId: asked(i) });
+
+    const page1 = await bob.listFeed(bubbleId, { limit: 4 });
+    expect(page1.items).toHaveLength(4);
+    const page2 = await bob.listFeed(bubbleId, { limit: 4, before: page1.nextCursor });
+    expect(page2.items).toHaveLength(2);
+    expect(page2.nextCursor).toBeNull();
+    expect(new Set([...page1.items, ...page2.items].map((p) => p.id)).size).toBe(6);
+
+    const reply = await cara.addReply({ postId: first.id, body: 'Hi Bob', requestId: asked(20) });
+    const nested = await bob.addReply({ postId: first.id, parentId: reply.id, body: 'Hi!', requestId: asked(21) });
+    expect(nested.parentId).toBe(reply.id);
+    expect(await code(bob.addReply({ postId: first.id, parentId: nested.id, body: 'deep', requestId: asked(22) }))).toBe('not_found');
+
+    expect(await bob.setReaction({ postId: first.id }, 'love', true)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
+    expect(await cara.setReaction({ replyId: reply.id }, 'laugh', true)).toEqual([{ reaction: 'laugh', count: 1, mine: true }]);
+    expect(await bob.setReaction({ postId: first.id }, 'love', false)).toEqual([]);
+
+    const thread = await cara.getPost(first.id);
+    expect(thread.post.replyCount).toBe(2);
+    expect(thread.replies.map((r) => r.id)).toEqual([reply.id, nested.id]);
+
+    const edited = await bob.editPost(first.id, 'First!', 1);
+    expect(edited).toMatchObject({ body: 'First!', version: 2 });
+    expect(await code(bob.editPost(first.id, 'stale', 1))).toBe('version_conflict');
+    expect(await code(cara.editPost(first.id, 'mine now', 2))).toBe('forbidden');
+
+    await cara.deleteReply(nested.id);
+    await cara.deletePost(first.id);
+    expect(await code(bob.getPost(first.id))).toBe('not_found');
+    expect(await code(eve.listFeed(bubbleId))).toBe('email_not_verified');
+  });
+
+  it('rejects bad feed input without calling the server', async () => {
+    const rpc = vi.fn();
+    const api = createApi({ rpc });
+    expect(await code(api.createPost({ bubbleId, kind: 'update', body: '  ', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.createPost({ bubbleId, kind: 'poll' as never, body: 'x', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.addReply({ postId: bubbleId, body: 'x'.repeat(1001), requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.setReaction({ postId: bubbleId }, 'angry' as never, true))).toBe('invalid_input');
+    expect(await code(api.listFeed(bubbleId, { limit: 500 }))).toBe('invalid_input');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('input validation', () => {
   it('rejects bad input without calling the server', async () => {
     const rpc = vi.fn();
