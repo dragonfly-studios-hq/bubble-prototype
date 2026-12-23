@@ -42,7 +42,7 @@ function Gate() {
         <Stack.Screen name="name" />
       </Stack.Protected>
       <Stack.Protected guard={!needsName}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="bubble/[id]" options={{ headerShown: true, title: 'Bubble info', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />
@@ -53,10 +53,8 @@ function Gate() {
         <Stack.Screen name="edit-event/[eventId]" options={{ headerShown: true, title: 'Edit get-together', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
-        <Stack.Screen name="messages/index" options={{ headerShown: true, title: 'Messages', headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
-        <Stack.Screen name="account" options={{ headerShown: true, title: 'Account', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications', headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>

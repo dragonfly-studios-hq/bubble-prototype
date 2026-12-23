@@ -1,7 +1,9 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Backdrop, Glass } from '@/ui/Glass';
 
 import { formatWhen } from '@/feed/rules';
 import { colors } from '@/theme';
@@ -31,10 +33,17 @@ export default function Inbox() {
     }
   }
 
-  const compose = <Button label="New message" onPress={() => router.push('/messages/new')} />;
+  const compose = (
+    <View style={styles.head}>
+      <Text accessibilityRole="header" style={styles.title}>
+        Inbox
+      </Text>
+      <Button label="New message" onPress={() => router.push('/messages/new')} />
+    </View>
+  );
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen options={{ title: 'Messages' }} />
+    <Backdrop>
+    <SafeAreaView edges={['top']} style={styles.screen}>
       {inbox.status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.brand} size="large" />
@@ -46,6 +55,7 @@ export default function Inbox() {
         </View>
       ) : (
         <FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={inbox.items}
           keyExtractor={(thread) => thread.id ?? thread.other.userId}
           contentContainerStyle={styles.list}
@@ -61,7 +71,8 @@ export default function Inbox() {
               accessibilityRole="button"
               accessibilityLabel={`${item.other.displayName}, ${item.unread > 0 ? `${unreadLabel(item.unread)}, ` : ''}${threadPreviewLine(item)}`}
               onPress={() => router.push({ pathname: '/messages/[userId]', params: { userId: item.other.userId } })}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              style={({ pressed }) => [pressed && styles.pressed]}>
+              <Glass style={styles.row}>
               <View style={styles.top}>
                 <Text numberOfLines={1} style={[styles.name, item.unread > 0 && styles.bold]}>
                   {item.other.displayName}
@@ -74,20 +85,24 @@ export default function Inbox() {
                 </Text>
                 <UnreadBadge count={item.unread} />
               </View>
+              </Glass>
             </Pressable>
           )}
         />
       )}
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
+  head: { gap: 12, paddingBottom: 6 },
+  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
   list: { gap: 10, padding: 20 },
   center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   copy: { color: colors.quiet, fontSize: 18, paddingVertical: 12 },
-  row: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
+  row: { gap: 4, padding: 16 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   name: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '600' },

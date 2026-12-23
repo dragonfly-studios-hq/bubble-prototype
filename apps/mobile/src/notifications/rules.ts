@@ -25,7 +25,7 @@ export function describeNotification(n: Notification): NotificationLine {
       return {
         title: `${who(n)} sent you a message`,
         detail: null,
-        href: n.actor ? { pathname: '/messages/[userId]', params: { userId: n.actor.userId } } : '/messages',
+        href: n.actor ? { pathname: '/messages/[userId]', params: { userId: n.actor.userId } } : '/inbox',
       };
     case 'reply':
       return {
@@ -53,7 +53,7 @@ export function pushDestination(data: unknown): Href | null {
   const kind = data && typeof data === 'object' ? (data as { kind?: unknown }).kind : undefined;
   switch (kind) {
     case 'message':
-      return '/messages';
+      return '/inbox';
     case 'invitation':
       return '/';
     case 'reply':
