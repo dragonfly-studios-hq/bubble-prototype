@@ -44,6 +44,9 @@ export type Database = {
 "begin_upload":
 { Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_request": string,"p_width": number }; Returns: Json
                            },
+"cancel_account_deletion":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "cancel_event":
 { Args: { "p_event": string,"p_following"?: boolean,"p_version": number }; Returns: Json
                            },
@@ -52,6 +55,9 @@ export type Database = {
                            },
 "close_bubble":
 { Args: { "p_bubble": string }; Returns: undefined
+                           },
+"close_operator_report":
+{ Args: { "p_outcome": string,"p_report": string }; Returns: undefined
                            },
 "complete_upload":
 { Args: { "p_byte_size": number,"p_duration_ms": number,"p_media": string }; Returns: undefined
@@ -77,6 +83,9 @@ export type Database = {
 "delete_reply":
 { Args: { "p_reply": string }; Returns: undefined
                            },
+"due_account_deletions":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "edit_event":
 { Args: { "p_date": string,"p_duration_minutes": number,"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place": string,"p_time": string,"p_title": string,"p_version": number }; Returns: Json
                            },
@@ -94,6 +103,9 @@ export type Database = {
                            },
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
+                           },
+"get_account_deletion":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_dm":
 { Args: { "p_before"?: number,"p_limit"?: number,"p_user": string }; Returns: Json
@@ -125,11 +137,17 @@ export type Database = {
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
+"list_mutes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
                            },
 "list_recommendations":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number,"p_type"?: string }; Returns: Json
+                           },
+"list_reports":
+{ Args: { "p_bubble": string }; Returns: Json
                            },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
@@ -139,6 +157,12 @@ export type Database = {
                            },
 "notification_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"operator_reports":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"prepare_account_deletion":
+{ Args: { "p_user": string }; Returns: undefined
                            },
 "refer":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
@@ -158,6 +182,15 @@ export type Database = {
 "reorder_pins":
 { Args: { "p_bubbles": (string)[] }; Returns: Json
                            },
+"report_content":
+{ Args: { "p_detail"?: string,"p_message": string,"p_post": string,"p_reason": string,"p_reply": string }; Returns: Json
+                           },
+"request_account_deletion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"resolve_report":
+{ Args: { "p_action": string,"p_report": string }; Returns: undefined
+                           },
 "review_referral":
 { Args: { "p_decision": string,"p_referral": string }; Returns: Json
                            },
@@ -175,6 +208,9 @@ export type Database = {
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
+                           },
+"set_mute":
+{ Args: { "p_bubble": string,"p_muted": boolean }; Returns: Json
                            },
 "set_pin":
 { Args: { "p_bubble": string,"p_pinned": boolean }; Returns: Json

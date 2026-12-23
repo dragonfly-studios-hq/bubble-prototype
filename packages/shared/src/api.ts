@@ -347,6 +347,42 @@ export function createApi(client: RpcClient) {
       call('register_device', { p_token: parseInput(s.deviceToken, token), p_platform: 'ios' }, done),
     unregisterDevice: async (token: string) =>
       call('unregister_device', { p_token: parseInput(s.deviceToken, token) }, done),
+    /** Reports a post, a reply or a message you received. Reporting the same thing again changes nothing. */
+    report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
+      const v = parseInput(s.reportTarget, target);
+      return call(
+        'report_content',
+        {
+          p_post: 'postId' in v ? v.postId : null,
+          p_reply: 'replyId' in v ? v.replyId : null,
+          p_message: 'messageId' in v ? v.messageId : null,
+          p_reason: parseInput(s.reportReason, reason),
+          p_detail: parseInput(s.reportDetail.optional(), detail) || null,
+        },
+        s.reportReceipt,
+      );
+    },
+    /** Open reports about posts and replies in a bubble. Admins only. */
+    listReports: async (bubbleId: string) => call('list_reports', { p_bubble: parseInput(z.guid(), bubbleId) }, s.reportList),
+    /** `remove` deletes the content; `dismiss` keeps it. Either way every open report about it is closed. */
+    resolveReport: async (reportId: string, action: s.ReportAction) => {
+      await call('resolve_report', { p_report: parseInput(z.guid(), reportId), p_action: parseInput(s.reportAction, action) }, done);
+    },
+    listMutes: async () => call('list_mutes', {}, s.mutedBubbles),
+    /** Returns every bubble you have muted. */
+    setMute: async (bubbleId: string, muted: boolean) =>
+      call('set_mute', { p_bubble: parseInput(z.guid(), bubbleId), p_muted: muted }, s.mutedBubbles),
+    /** Your pending request to delete your account, or null. */
+    getAccountDeletion: async () => call('get_account_deletion', {}, s.accountDeletion),
+    /** Starts a seven day grace period; asking again keeps the original date. */
+    requestAccountDeletion: async () => {
+      const result = await call('request_account_deletion', {}, s.accountDeletion);
+      if (!result) throw new BubbleError('invalid_response', 'Unexpected response from request_account_deletion.');
+      return result;
+    },
+    cancelAccountDeletion: async () => {
+      await call('cancel_account_deletion', {}, done);
+    },
     /** A new pin goes last. Returns the pins in order. */
     setPin: async (bubbleId: string, pinned: boolean) =>
       call('set_pin', { p_bubble: parseInput(z.guid(), bubbleId), p_pinned: pinned }, s.pinList),

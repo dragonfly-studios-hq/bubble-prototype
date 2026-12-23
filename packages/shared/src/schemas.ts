@@ -398,6 +398,33 @@ export const notificationLimit = z.number().int().min(1).max(50);
 export const unreadCount = z.number().int().min(0);
 export const deviceToken = z.string().min(10).max(300);
 
+// Safety. Reports name one thing; reporters are never shown to the person reported or to bubble admins.
+export const reportReason = z.enum(['spam', 'harassment', 'inappropriate', 'other']);
+export const reportDetail = z.string().trim().max(500, 'Use up to 500 characters of detail.');
+export const reportTarget = z.union([
+  z.object({ postId: id }),
+  z.object({ replyId: id }),
+  z.object({ messageId: id }),
+]);
+export const reportReceipt = z.object({ id, status: z.literal('received') });
+export const report = z.object({
+  id,
+  kind: z.enum(['post', 'reply']),
+  reason: reportReason,
+  detail: z.string(),
+  /** What the content says now, or what it said when reported if it has gone. */
+  excerpt: z.string().nullable(),
+  postId: id.nullable(),
+  replyId: id.nullable(),
+  createdAt: timestamp,
+  author: z.object({ userId: id, displayName: z.string() }).nullable(),
+});
+export const reportList = z.array(report);
+export const reportAction = z.enum(['remove', 'dismiss']);
+/** Bubbles you have muted. A muted bubble sends no push alerts; its notifications still appear in your inbox. */
+export const mutedBubbles = z.array(id);
+export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
+
 /** What changed, never what it contains. The app refetches under its own access. */
 export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
@@ -468,3 +495,9 @@ export type IssuedInvitation = z.infer<typeof issuedInvitation>;
 export type ReferralReview = z.infer<typeof referralReview>;
 export type CreateBubbleInput = z.input<typeof createBubbleInput>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteInput>;
+export type ReportReason = z.infer<typeof reportReason>;
+export type ReportTarget = z.infer<typeof reportTarget>;
+export type ReportReceipt = z.infer<typeof reportReceipt>;
+export type Report = z.infer<typeof report>;
+export type ReportAction = z.infer<typeof reportAction>;
+export type AccountDeletion = z.infer<typeof accountDeletion>;
