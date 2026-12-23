@@ -89,22 +89,60 @@ export function createApi(client: RpcClient) {
         },
         s.feedPage,
       ),
-    /** Pass the same requestId when retrying the same draft; the server then returns the original post. */
-    createPost: async (input: { bubbleId: string; kind: s.PostKind; body: string; requestId: string }) =>
-      call(
+    /** Pass the same requestId when retrying the same draft; the server then returns the original post.
+     *  An activity post carries `activity`; leave its verdict out to just share it (kept out of history). */
+    createPost: async (input: {
+      bubbleId: string;
+      kind: s.PostKind;
+      body: string;
+      requestId: string;
+      activity?: s.ActivityInput;
+    }) => {
+      const isActivity = input.kind === 'activity';
+      const activity = isActivity ? parseInput(s.activityInput, input.activity) : null;
+      if (!isActivity && input.activity) throw new BubbleError('invalid_input', 'Choose a post type.');
+      return call(
         'create_post',
         {
           p_bubble: input.bubbleId,
           p_kind: parseInput(s.postKind, input.kind),
-          p_body: parseInput(s.postBody, input.body),
+          p_body: parseInput(isActivity ? s.activityComment : s.postBody, input.body),
           p_request: parseInput(s.requestId, input.requestId),
+          p_activity_type: activity?.type ?? null,
+          p_title: activity?.title ?? null,
+          p_verdict: activity?.verdict ?? null,
         },
         s.post,
-      ),
+      );
+    },
     getPost: async (postId: string) => call('get_post', { p_post: postId }, s.postThread),
-    /** version is the one the editor loaded; a newer version on the server raises version_conflict. */
+    /** version is the one the editor loaded; a newer version on the server raises version_conflict.
+     *  Plain posts can't be emptied; the server enforces that, activity comments may be empty. */
     editPost: async (postId: string, body: string, version: number) =>
-      call('edit_post', { p_post: postId, p_body: parseInput(s.postBody, body), p_version: version }, s.post),
+      call('edit_post', { p_post: postId, p_body: parseInput(s.activityComment, body), p_version: version }, s.post),
+    /** Adds, changes (or with null clears) the author's recommendation on an activity post. */
+    setVerdict: async (postId: string, verdict: s.Verdict | null, version: number) =>
+      call(
+        'set_verdict',
+        { p_post: postId, p_verdict: verdict === null ? null : parseInput(s.verdict, verdict), p_version: version },
+        s.post,
+      ),
+    /** Recommendation history, newest first, optionally for one activity type. Same paging as listFeed. */
+    listRecommendations: async (
+      bubbleId: string,
+      options: { type?: s.ActivityType | null; before?: s.FeedCursor | null; limit?: number } = {},
+    ) =>
+      call(
+        'list_recommendations',
+        {
+          p_bubble: bubbleId,
+          p_type: options.type ? parseInput(s.activityType, options.type) : null,
+          p_before_at: options.before?.createdAt ?? null,
+          p_before_id: options.before?.id ?? null,
+          p_limit: parseInput(s.feedLimit.default(20), options.limit),
+        },
+        s.recommendationPage,
+      ),
     deletePost: async (postId: string) => {
       await call('delete_post', { p_post: postId }, done);
     },

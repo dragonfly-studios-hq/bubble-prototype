@@ -169,9 +169,49 @@ describe('feed against the real migration', () => {
     expect(await code(eve.listFeed(bubbleId))).toBe('email_not_verified');
   });
 
+  it('shares activities, keeps recommendation history and filters it', async () => {
+    const ramen = await bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(30), activity: { type: 'ate', title: ' Marufuku Ramen ' },
+    });
+    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null });
+    expect((await bob.listRecommendations(bubbleId)).items).toEqual([]);
+
+    const book = await bob.createPost({
+      bubbleId, kind: 'activity', body: 'Loved it', requestId: asked(31),
+      activity: { type: 'read', title: 'Project Hail Mary', verdict: 'highly_recommend' },
+    });
+    const rated = await bob.setVerdict(ramen.id, 'mixed', ramen.version);
+    expect(rated).toMatchObject({ version: 2, activity: { verdict: 'mixed' } });
+    expect(await code(bob.setVerdict(ramen.id, 'would_skip', 1))).toBe('version_conflict');
+    expect(await code(cara.setVerdict(ramen.id, null, 2))).toBe('forbidden');
+
+    const history = await cara.listRecommendations(bubbleId);
+    expect(history.items.map((e) => [e.postId, e.verdict, e.authorName])).toEqual([
+      [book.id, 'highly_recommend', 'Bob'],
+      [ramen.id, 'mixed', 'Bob'],
+    ]);
+    expect((await cara.listRecommendations(bubbleId, { type: 'read' })).items).toHaveLength(1);
+    expect((await bob.listRecommendations(bubbleId, { limit: 1 })).nextCursor).not.toBeNull();
+
+    expect((await bob.setVerdict(ramen.id, null, 2)).activity?.verdict).toBeNull();
+    expect((await cara.listRecommendations(bubbleId)).items).toHaveLength(1);
+    expect(await bob.editPost(ramen.id, '', 3)).toMatchObject({ body: '' });
+    await bob.deletePost(book.id);
+    expect((await cara.listRecommendations(bubbleId)).items).toEqual([]);
+    expect(await code(eve.listRecommendations(bubbleId))).toBe('email_not_verified');
+  });
+
   it('rejects bad feed input without calling the server', async () => {
     const rpc = vi.fn();
     const api = createApi({ rpc });
+    expect(await code(api.createPost({ bubbleId, kind: 'activity', body: '', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(
+      await code(api.createPost({ bubbleId, kind: 'activity', body: '', requestId: newRequestId(), activity: { type: 'flew' as never, title: 'x' } })),
+    ).toBe('invalid_input');
+    expect(
+      await code(api.createPost({ bubbleId, kind: 'update', body: 'x', requestId: newRequestId(), activity: { type: 'ate', title: 'x' } })),
+    ).toBe('invalid_input');
+    expect(await code(api.setVerdict(bubbleId, 'great' as never, 1))).toBe('invalid_input');
     expect(await code(api.createPost({ bubbleId, kind: 'update', body: '  ', requestId: newRequestId() }))).toBe('invalid_input');
     expect(await code(api.createPost({ bubbleId, kind: 'poll' as never, body: 'x', requestId: newRequestId() }))).toBe('invalid_input');
     expect(await code(api.addReply({ postId: bubbleId, body: 'x'.repeat(1001), requestId: newRequestId() }))).toBe('invalid_input');

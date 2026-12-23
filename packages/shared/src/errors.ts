@@ -41,7 +41,7 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/changed by someone else/i, 'version_conflict'],
   [/Only a bubble admin|Only the author|Use leave/i, 'forbidden'],
   [/not found|not available|No referral available/i, 'not_found'],
-  [/^(Use a |Use 1–|Enter a |Choose |Provide |A request id)/, 'invalid_input'],
+  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |A request id)/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */

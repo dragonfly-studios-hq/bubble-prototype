@@ -1,4 +1,4 @@
-import type { FeedCursor, Post, ReactionKey, Reply } from '@bubble/shared';
+import type { ActivityType, FeedCursor, Post, ReactionKey, Reply, Verdict } from '@bubble/shared';
 
 export const REACTIONS: { key: ReactionKey; emoji: string; label: string }[] = [
   { key: 'like', emoji: '👍', label: 'Like' },
@@ -12,7 +12,42 @@ export const REACTIONS: { key: ReactionKey; emoji: string; label: string }[] = [
 export const POST_KINDS = [
   { key: 'update', label: 'Update', hint: 'Share something with your bubble.' },
   { key: 'major_update', label: 'Major life update', hint: 'Big news your bubble should not miss.' },
+  { key: 'activity', label: 'Activity', hint: 'Share something you did. Add a recommendation only if you want it remembered.' },
 ] as const;
+
+export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; placeholder: string }[] = [
+  { key: 'ate', label: 'I ate', prompt: 'Where did you eat?', placeholder: 'Marufuku Ramen' },
+  { key: 'watched', label: 'I watched', prompt: 'What did you watch?', placeholder: 'Dune 3' },
+  { key: 'read', label: 'I read', prompt: 'What did you read?', placeholder: 'Project Hail Mary' },
+  { key: 'went', label: 'I went', prompt: 'Where did you go?', placeholder: 'Sausalito by ferry' },
+  { key: 'made', label: 'I made', prompt: 'What did you make?', placeholder: 'Scallion pancakes' },
+  { key: 'bought', label: 'I bought', prompt: 'What did you buy?', placeholder: 'A secondhand pasta roller' },
+  { key: 'played', label: 'I played', prompt: 'What did you play?', placeholder: 'A very competitive round of Codenames' },
+  { key: 'listened', label: 'I listened', prompt: 'What was on repeat?', placeholder: 'Our fog-run playlist' },
+  { key: 'tried', label: 'I tried', prompt: 'What did you try?', placeholder: 'A beginner pottery class' },
+  { key: 'hiked', label: 'I hiked', prompt: 'Where did you hike?', placeholder: 'Lands End Trail' },
+  { key: 'ran', label: 'I ran', prompt: 'What did you run?', placeholder: 'Sunset Spring 4K' },
+  { key: 'live_music', label: 'I saw a show', prompt: 'Who did you see?', placeholder: 'The Fillmore' },
+];
+
+export const VERDICTS: { key: Verdict; label: string; mark: string }[] = [
+  { key: 'highly_recommend', label: 'Highly recommend', mark: '✦' },
+  { key: 'mixed', label: 'Mixed', mark: '≈' },
+  { key: 'would_skip', label: 'Would skip', mark: '−' },
+];
+
+export const activityLabel = (type: ActivityType) => ACTIVITIES.find((a) => a.key === type)?.label ?? 'I did';
+export const verdictLabel = (verdict: Verdict) => VERDICTS.find((v) => v.key === verdict)?.label ?? '';
+
+/** "I ate Marufuku Ramen", or null for a post that isn't an activity. */
+export const activityHeadline = (post: Pick<Post, 'activity'>) =>
+  post.activity ? `${activityLabel(post.activity.type)} ${post.activity.title}` : null;
+
+/** One readable line for screen readers and tests: the headline (activity), verdict and text. */
+export function postSummary(post: Pick<Post, 'activity' | 'body'>): string {
+  const parts = [activityHeadline(post), post.activity?.verdict ? verdictLabel(post.activity.verdict) : null, post.body];
+  return parts.filter(Boolean).join('. ');
+}
 
 export const kindLabel = (kind: Post['kind']) => POST_KINDS.find((k) => k.key === kind)?.label ?? 'Update';
 

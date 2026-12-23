@@ -4,7 +4,7 @@ import { BubbleError, type Post, type Reply } from '@bubble/shared';
 
 import NewPost from '@/app/(signed-in)/new-post';
 import PostThreadScreen from '@/app/(signed-in)/post/[postId]';
-import { appendPage, canDelete, canEdit, formatWhen, refreshWindow, threadReplies } from '@/feed/rules';
+import { appendPage, canDelete, canEdit, formatWhen, postSummary, refreshWindow, threadReplies } from '@/feed/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
@@ -16,6 +16,7 @@ jest.mock('@/lib/supabase', () => ({
     deleteReply: jest.fn(),
     addReply: jest.fn(),
     setReaction: jest.fn(),
+    setVerdict: jest.fn(),
   },
 }));
 const mockApi = jest.mocked(api);
@@ -45,6 +46,7 @@ const post = (overrides: Partial<Post> = {}): Post => ({
   editedAt: null,
   replyCount: 0,
   reactions: [],
+  activity: null,
   ...overrides,
 });
 const reply = (id: string, parentId: string | null, authorId = 'u-other'): Reply => ({
@@ -86,6 +88,13 @@ describe('feed rules', () => {
     // When the fresh page reaches the end, or no longer overlaps what was loaded, it is the whole feed.
     expect(refreshWindow(current, { items: [post({ id: 'a' })], nextCursor: null }).items).toHaveLength(1);
     expect(refreshWindow(current, { items: [post({ id: 'x' })], nextCursor: { createdAt: 't', id: 'x' } }).items.map((p) => p.id)).toEqual(['x']);
+  });
+
+  it('describes activities for screen readers and leaves plain posts as they were', () => {
+    const activity = { type: 'ate', title: 'Marufuku Ramen', verdict: 'highly_recommend' } as const;
+    expect(postSummary(post({ body: 'Hello' }))).toBe('Hello');
+    expect(postSummary(post({ kind: 'activity', body: '', activity: { ...activity, verdict: null } }))).toBe('I ate Marufuku Ramen');
+    expect(postSummary(post({ kind: 'activity', body: 'Great broth', activity }))).toBe('I ate Marufuku Ramen. Highly recommend. Great broth');
   });
 
   it('puts each answer under its reply', () => {
@@ -137,6 +146,32 @@ describe('new post', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({ bubbleId: 'b-1', kind: 'major_update', body: 'We moved!' });
+  });
+
+  it('shares an activity as just sharing unless a recommendation is chosen', async () => {
+    mockApi.createPost.mockResolvedValue(post());
+    render(<NewPost />);
+    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText('Use 1–120 characters for what you did.')).toBeTruthy();
+    expect(mockApi.createPost).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Just sharing' }).props.accessibilityState.selected).toBe(true);
+
+    fireEvent.press(screen.getByRole('radio', { name: 'I watched' }));
+    fireEvent.changeText(screen.getByLabelText('What did you watch?'), ' Dune 3 ');
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
+    expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({
+      kind: 'activity',
+      body: '',
+      activity: { type: 'watched', title: 'Dune 3', verdict: null },
+    });
+
+    fireEvent.press(screen.getByRole('radio', { name: 'Highly recommend' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
+    expect(mockApi.createPost.mock.calls[1]![0].activity).toMatchObject({ verdict: 'highly_recommend' });
+    expect(mockApi.createPost.mock.calls[1]![0].requestId).not.toBe(mockApi.createPost.mock.calls[0]![0].requestId);
   });
 });
 
@@ -198,6 +233,46 @@ describe('post thread', () => {
     await waitFor(() => expect(mockApi.addReply).toHaveBeenCalledTimes(2));
     expect(mockApi.addReply.mock.calls[1]![0].parentId).toBeNull();
     expect(mockApi.addReply.mock.calls[1]![0].requestId).not.toBe(mockApi.addReply.mock.calls[0]![0].requestId);
+  });
+
+  it('lets only the author add, change or clear a recommendation', async () => {
+    const dinner = (verdict: 'mixed' | null, authorId: string) =>
+      post({ kind: 'activity', body: '', authorId, activity: { type: 'ate', title: 'Marufuku Ramen', verdict } });
+    mockApi.getPost.mockResolvedValue({ post: dinner(null, 'u-other'), replies: [] });
+    const view = render(<PostThreadScreen />);
+    await screen.findByText('I ate Marufuku Ramen');
+    expect(screen.queryByRole('button', { name: 'Add recommendation' })).toBeNull();
+    view.unmount();
+
+    mockApi.getPost.mockResolvedValue({ post: dinner(null, mockUser.id), replies: [] });
+    mockApi.setVerdict.mockResolvedValue(dinner('mixed', mockUser.id));
+    render(<PostThreadScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Add recommendation' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Mixed' }));
+    await waitFor(() => expect(mockApi.setVerdict).toHaveBeenCalledWith('p-1', 'mixed', 1));
+    expect(await screen.findByRole('button', { name: 'Change recommendation' })).toBeTruthy();
+    expect(screen.getByText(/Mixed/)).toBeTruthy();
+  });
+
+  it('lets an activity comment be emptied but not a plain post', async () => {
+    const activityPost = post({ kind: 'activity', body: 'Great', authorId: mockUser.id, activity: { type: 'read', title: 'Dune', verdict: null } });
+    mockApi.getPost.mockResolvedValue({ post: activityPost, replies: [] });
+    mockApi.editPost.mockResolvedValue({ ...activityPost, body: '' });
+    const view = render(<PostThreadScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit post' }));
+    fireEvent.changeText(screen.getByLabelText('Edit your post'), '');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mockApi.editPost).toHaveBeenCalledWith('p-1', '', 1));
+    view.unmount();
+
+    mockApi.editPost.mockClear();
+    mockApi.getPost.mockResolvedValue({ post: post({ authorId: mockUser.id }), replies: [] });
+    render(<PostThreadScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit post' }));
+    fireEvent.changeText(screen.getByLabelText('Edit your post'), '  ');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Use 1–2000 characters for a post.')).toBeTruthy();
+    expect(mockApi.editPost).not.toHaveBeenCalled();
   });
 
   it('confirms before deleting a reply', async () => {

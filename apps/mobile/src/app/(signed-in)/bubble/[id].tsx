@@ -1,4 +1,4 @@
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { MembersList } from '@/bubbles/MembersList';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
+import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
 
@@ -19,6 +20,7 @@ const STALE = new Set(['forbidden', 'not_found', 'not_member', 'last_admin', 'ad
 
 export default function BubbleInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { account, refresh } = useAccount();
   const { session } = useAuth();
   const action = useAction();
@@ -60,6 +62,14 @@ export default function BubbleInfo() {
         ) : null}
 
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
+
+        <Section title="Recommendations" hint="Activities your bubble has recommended, to find again later.">
+          <Button
+            label="See recommendation history"
+            variant="quiet"
+            onPress={() => router.push({ pathname: '/recommendations/[id]', params: { id: bubble.id } })}
+          />
+        </Section>
 
         <Section title={`Members (${bubble.members.length})`}>
           <MembersList

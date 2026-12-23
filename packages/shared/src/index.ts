@@ -5,6 +5,9 @@ export * as schemas from './schemas';
 export type {
   Account,
   AcceptInviteInput,
+  Activity,
+  ActivityInput,
+  ActivityType,
   Bubble,
   BubbleMember,
   CreateBubbleInput,
@@ -17,9 +20,12 @@ export type {
   Profile,
   ReactionKey,
   ReactionSummary,
+  Recommendation,
+  RecommendationPage,
   Reply,
   ReceivedInvitation,
   ReferralReview,
   Role,
+  Verdict,
 } from './schemas';
 export type { Database, Json } from './database.types';

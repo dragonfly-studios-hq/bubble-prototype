@@ -63,10 +63,10 @@ export default function Feed() {
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Members and invitations"
+              accessibilityLabel="Bubble info: members, invitations and recommendations"
               hitSlop={8}
               onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
-              <Text style={styles.headerLink}>Members</Text>
+              <Text style={styles.headerLink}>Info</Text>
             </Pressable>
           ),
         }}
