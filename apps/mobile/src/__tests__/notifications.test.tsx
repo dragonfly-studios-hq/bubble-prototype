@@ -33,6 +33,8 @@ const mockModule = {
   setNotificationHandler: jest.fn(),
 };
 jest.mock('expo-notifications', () => mockModule);
+let mockNativePresent = true;
+jest.mock('expo', () => ({ requireOptionalNativeModule: () => (mockNativePresent ? {} : null) }));
 
 const mockApi = jest.mocked(api);
 const mockSupabase = jest.mocked(supabase);
@@ -251,5 +253,19 @@ describe('phone alerts', () => {
     mockApi.unregisterDevice.mockRejectedValue(new Error('offline'));
     await expect(forgetPush()).resolves.toBeUndefined();
     expect(mockApi.unregisterDevice).toHaveBeenCalledWith('ExponentPushToken[abc123]');
+  });
+
+  it('stays off, without loading the package, in a build that lacks the native module', async () => {
+    let push!: typeof import('@/notifications/push');
+    mockNativePresent = false;
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      push = require('@/notifications/push');
+    });
+    expect(push.notificationsModule()).toBeNull();
+    expect(await push.pushStatus()).toBe('unavailable');
+    await expect(push.forgetPush()).resolves.toBeUndefined();
+    expect(mockModule.getPermissionsAsync).not.toHaveBeenCalled();
+    mockNativePresent = true;
   });
 });

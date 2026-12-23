@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo';
 
 import { api } from '@/lib/supabase';
 
@@ -15,6 +16,11 @@ let loaded: Module | null | undefined;
  */
 export function notificationsModule(): Module | null {
   if (loaded !== undefined) return loaded;
+  // Metro reports a missing native module as a fatal error even inside try/catch, so check first.
+  if (!requireOptionalNativeModule('ExpoPushTokenManager')) {
+    loaded = null;
+    return loaded;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     loaded = require('expo-notifications') as Module;
