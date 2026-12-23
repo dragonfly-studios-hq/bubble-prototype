@@ -231,9 +231,10 @@ export const eventSummary = z.object({
 export const pollVoter = z.object({ userId: id, name: z.string() });
 export const pollOption = z.object({
   id,
-  // A choice option has a label; a date option has startsAt.
+  // A choice option has a label; a date option has startsAt, and localDate is that day in the event's time zone.
   label: z.string().nullable(),
   startsAt: timestamp.nullable(),
+  localDate: z.string().nullable(),
   chosen: z.boolean(),
   votes: z.number(),
   mine: z.boolean(),

@@ -179,6 +179,7 @@ language sql stable set search_path = '' as $$
       where r.occurrence_id = o.id),
     'polls', (select coalesce(jsonb_agg(jsonb_build_object('id', pl.id, 'kind', pl.kind, 'closed', pl.closed_at is not null,
         'options', (select coalesce(jsonb_agg(jsonb_build_object('id', po.id, 'label', po.label, 'startsAt', po.starts_at,
+            'localDate', (po.starts_at at time zone o.time_zone)::date,
             'chosen', po.chosen,
             'votes', (select count(*) from bubble_private.votes v join bubble_private.members m
                 on m.bubble_id = o.bubble_id and m.user_id = v.user_id and m.status = 'active' where v.option_id = po.id),

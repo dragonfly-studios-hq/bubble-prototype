@@ -224,6 +224,7 @@ select is(public.get_event(tests.get('p1'))->'polls'->1->>'kind', 'date', 'the d
 insert into tests.kv select 'd' || n, public.get_event(tests.get('p1'))->'polls'->1->'options'->(n - 1)->>'id' from generate_series(1, 3) n;
 select is((select to_char((o->>'startsAt')::timestamptz, 'YYYY-MM-DD') from jsonb_array_elements(public.get_event(tests.get('p1'))->'polls'->1->'options') o limit 1),
   to_char(current_date + 40, 'YYYY-MM-DD'), 'the earliest date comes first');
+select is(public.get_event(tests.get('p1'))->'polls'->1->'options'->0->>'localDate', to_char(current_date + 40, 'YYYY-MM-DD'), 'a date option names its day in the event zone');
 select throws_ilike($$select public.set_rsvp(tests.get('p1'), 'yes')$$, 'Choose a confirmed event%', 'RSVPs wait until the date is confirmed');
 select tests.act_as(1);
 select public.vote(tests.get('d1'));
