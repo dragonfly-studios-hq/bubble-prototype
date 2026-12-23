@@ -10,6 +10,7 @@ import { PostCard } from '@/feed/PostCard';
 import { ReplyComposer } from '@/feed/ReplyComposer';
 import { ReplyRow } from '@/feed/ReplyRow';
 import { canDelete, canEdit, threadReplies } from '@/feed/rules';
+import { VerdictPicker } from '@/feed/VerdictPicker';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -46,6 +47,7 @@ export default function PostThreadScreen() {
   const [replyingTo, setReplyingTo] = useState<Reply | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [editProblem, setEditProblem] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const fetchThread = useCallback(async () => {
     const next = await loadThread(postId);
@@ -110,7 +112,7 @@ export default function PostThreadScreen() {
   }
 
   async function saveEdit() {
-    const parsed = schemas.postBody.safeParse(draft);
+    const parsed = (post.kind === 'activity' ? schemas.activityComment : schemas.postBody).safeParse(draft);
     if (!parsed.success) {
       setEditProblem(parsed.error.issues[0]?.message ?? 'Check your post and try again.');
       return;
@@ -179,6 +181,29 @@ export default function PostThreadScreen() {
             </View>
           ) : null}
 
+          {draft === null && post.activity && canEdit(post, userId) ? (
+            <View style={styles.recommendation}>
+              <Button
+                label={post.activity.verdict ? 'Change recommendation' : 'Add recommendation'}
+                variant="quiet"
+                onPress={() => setPicking((open) => !open)}
+              />
+              {picking ? (
+                <VerdictPicker
+                  value={post.activity.verdict}
+                  disabled={action.busy}
+                  onChange={(verdict) =>
+                    void update(async () => {
+                      const next = await api.setVerdict(post.id, verdict, post.version);
+                      patch((thread) => ({ ...thread, post: next }));
+                      setPicking(false);
+                    })
+                  }
+                />
+              ) : null}
+            </View>
+          ) : null}
+
           {action.problem ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {action.problem}
@@ -230,6 +255,7 @@ const styles = StyleSheet.create({
   copy: { color: colors.quiet, fontSize: 18 },
   editor: { gap: 8 },
   owner: { flexDirection: 'row', justifyContent: 'space-between' },
+  recommendation: { gap: 8 },
   section: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 6 },
   error: { color: '#b3261e', fontSize: 15 },
 });

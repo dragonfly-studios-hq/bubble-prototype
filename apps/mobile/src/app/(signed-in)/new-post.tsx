@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { POST_KINDS } from '@/feed/rules';
+import { Chips } from '@/feed/Chips';
+import { ACTIVITIES, POST_KINDS } from '@/feed/rules';
+import { VerdictPicker } from '@/feed/VerdictPicker';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -19,17 +21,37 @@ export default function NewPost() {
   const request = useRequestId();
   const [kind, setKind] = useState<schemas.PostKind>('update');
   const [body, setBody] = useState('');
+  const [activityType, setActivityType] = useState<schemas.ActivityType>('ate');
+  const [title, setTitle] = useState('');
+  const [verdict, setVerdict] = useState<schemas.Verdict | null>(null);
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
 
+  const isActivity = kind === 'activity';
+  const activity = ACTIVITIES.find((a) => a.key === activityType) ?? ACTIVITIES[0]!;
+  // Any change to the draft is a different request, so a retry of the same draft reuses its id.
+  const changed = <T,>(set: (value: T) => void) => (value: T) => {
+    set(value);
+    request.renew();
+  };
+
   async function submit() {
-    const parsed = schemas.postBody.safeParse(body);
-    if (!parsed.success) {
-      setFieldProblem(parsed.error.issues[0]?.message ?? 'Check your post and try again.');
+    const parsedBody = (isActivity ? schemas.activityComment : schemas.postBody).safeParse(body);
+    const parsedActivity = isActivity ? schemas.activityInput.safeParse({ type: activityType, title, verdict }) : null;
+    // Report the title first: it's the first field an activity form asks for.
+    const invalid = (parsedActivity && !parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
+    if (invalid || !parsedBody.success) {
+      setFieldProblem(invalid?.issues[0]?.message ?? 'Check your post and try again.');
       return;
     }
     setFieldProblem(null);
     const ok = await action.run(async () => {
-      await api.createPost({ bubbleId, kind, body: parsed.data, requestId: request.id });
+      await api.createPost({
+        bubbleId,
+        kind,
+        body: parsedBody.data,
+        requestId: request.id,
+        activity: parsedActivity?.success ? parsedActivity.data : undefined,
+      });
     });
     if (ok) router.back();
   }
@@ -46,27 +68,44 @@ export default function NewPost() {
                 accessibilityRole="radio"
                 accessibilityLabel={option.label}
                 accessibilityState={{ selected: kind === option.key }}
-                onPress={() => {
-                  setKind(option.key);
-                  request.renew();
-                }}
+                onPress={changed(() => setKind(option.key))}
                 style={[styles.kind, kind === option.key && styles.kindOn]}>
                 <Text style={[styles.kindLabel, kind === option.key && styles.kindLabelOn]}>{option.label}</Text>
               </Pressable>
             ))}
           </View>
           <Text style={styles.hint}>{POST_KINDS.find((o) => o.key === kind)?.hint}</Text>
+          {isActivity ? (
+            <>
+              <Chips
+                label="What did you do?"
+                options={ACTIVITIES}
+                value={activityType}
+                onChange={changed<schemas.ActivityType>(setActivityType)}
+              />
+              <Field
+                label={activity.prompt}
+                maxLength={120}
+                onChangeText={changed(setTitle)}
+                placeholder={activity.placeholder}
+                value={title}
+              />
+            </>
+          ) : null}
           <Field
-            label="Your post"
+            label={isActivity ? 'Comment (optional)' : 'Your post'}
             maxLength={2000}
             multiline
-            onChangeText={(text) => {
-              setBody(text);
-              request.renew();
-            }}
-            placeholder="What’s happening?"
+            onChangeText={changed(setBody)}
+            placeholder={isActivity ? 'Anything to add?' : 'What’s happening?'}
             value={body}
           />
+          {isActivity ? (
+            <View style={styles.verdict}>
+              <Text style={styles.verdictLabel}>Recommendation</Text>
+              <VerdictPicker value={verdict} onChange={changed(setVerdict)} />
+            </View>
+          ) : null}
           {problem ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {problem}
@@ -83,8 +122,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   body: { gap: 16, padding: 20 },
-  kinds: { flexDirection: 'row', gap: 8 },
-  kind: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, flex: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kind: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, flexGrow: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  verdict: { gap: 8 },
+  verdictLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   kindOn: { backgroundColor: colors.wash, borderColor: colors.brand },
   kindLabel: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   kindLabelOn: { color: colors.brand },
