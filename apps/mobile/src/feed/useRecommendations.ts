@@ -1,6 +1,7 @@
 import { toBubbleError, type ActivityType, type FeedCursor, type Recommendation } from '@bubble/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 
 const PAGE = 20;
@@ -44,6 +45,8 @@ export function useRecommendations(bubbleId: string, type: ActivityType | null) 
       }));
     }
   }, [bubbleId, type]);
+
+  useLive(['feed', 'members'], refresh, bubbleId);
 
   const loadMore = useCallback(async () => {
     const { cursor, status, type: shown } = latest.current;

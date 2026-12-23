@@ -14,8 +14,11 @@ import { PinnedBubbles } from '@/home/PinnedBubbles';
 import { actionsHidden, describeAction, inViewerZone, threadHref, threadKey } from '@/home/rules';
 import { ThreadRow } from '@/home/ThreadRow';
 import { useHome } from '@/home/useHome';
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { unreadLabel } from '@/messages/rules';
+import { unreadNotificationsLabel } from '@/notifications/rules';
+import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { UnreadBadge } from '@/messages/UnreadBadge';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -30,6 +33,11 @@ export default function Home() {
   const [pinBusy, setPinBusy] = useState(false);
   const [pinProblem, setPinProblem] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const alerts = useUnreadNotifications();
+
+  // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
+  useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
+  useLive(['members', 'invitations'], () => void refreshAccount());
 
   // Reload when the screen comes back into view and whenever the account changes (an invitation was answered).
   useFocusEffect(
@@ -58,7 +66,7 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh()]);
     } finally {
       setRefreshing(false);
     }
@@ -131,6 +139,17 @@ export default function Home() {
               onToggleReorder={() => setReordering((on) => !on)}
             />
           </Section>
+        ) : null}
+
+        {home ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
+            onPress={() => router.push('/notifications')}
+            style={({ pressed }) => [styles.messages, pressed && styles.pressed]}>
+            <Text style={styles.messagesLabel}>Notifications</Text>
+            <UnreadBadge count={alerts.count} label={unreadNotificationsLabel(alerts.count)} />
+          </Pressable>
         ) : null}
 
         {home ? (

@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
+import { LiveProvider } from '@/live/LiveProvider';
+import { PushEffects } from '@/notifications/PushEffects';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 
@@ -34,6 +36,7 @@ function Gate() {
 
   const needsName = account.displayName === null;
   return (
+    <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Protected guard={needsName}>
         <Stack.Screen name="name" />
@@ -53,16 +56,23 @@ function Gate() {
         <Stack.Screen name="messages/index" options={{ headerShown: true, title: 'Messages', headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
+        <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications', headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>
+    {needsName ? null : <PushEffects />}
+    </>
   );
 }
 
 export default function Layout() {
+  const { session } = useAuth();
+  if (!session) return null;
   return (
-    <AccountProvider>
-      <Gate />
-    </AccountProvider>
+    <LiveProvider userId={session.user.id}>
+      <AccountProvider>
+        <Gate />
+      </AccountProvider>
+    </LiveProvider>
   );
 }
 

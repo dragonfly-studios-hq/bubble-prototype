@@ -1,6 +1,7 @@
 import { toBubbleError, type EventScope } from '@bubble/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { appendPage, type EventList } from './rules';
 
@@ -46,6 +47,8 @@ export function useEvents(bubbleId: string, scope: EventScope) {
       }));
     }
   }, [bubbleId, scope]);
+
+  useLive(['events', 'members'], refresh, bubbleId);
 
   const loadMore = useCallback(async () => {
     const { list, status } = latest.current;

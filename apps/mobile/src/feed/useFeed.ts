@@ -1,6 +1,7 @@
 import { toBubbleError, type Post } from '@bubble/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { appendPage, refreshWindow, type Feed } from './rules';
 
@@ -45,6 +46,8 @@ export function useFeed(bubbleId: string) {
       }));
     }
   }, [bubbleId]);
+
+  useLive(['feed', 'members'], refresh, bubbleId);
 
   const loadMore = useCallback(async () => {
     const { feed, status } = latest.current;

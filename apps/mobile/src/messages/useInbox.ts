@@ -1,6 +1,7 @@
 import { toBubbleError, type DmListCursor, type DmThread } from '@bubble/shared';
 import { useCallback, useRef, useState } from 'react';
 
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 
 type State = {
@@ -25,6 +26,8 @@ export function useInbox() {
       setState((current) => ({ ...current, status: current.status === 'ready' ? 'ready' : 'error', problem: toBubbleError(error).message }));
     }
   }, []);
+
+  useLive(['dm'], refresh);
 
   const loadMore = useCallback(async () => {
     if (!state.nextCursor || busy.current) return;

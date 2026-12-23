@@ -4,6 +4,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Pro
 import { AppState } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
+import { forgetPush } from '@/notifications/push';
 
 type AuthContextValue = {
   status: 'loading' | 'signedOut' | 'signedIn';
@@ -50,6 +51,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Stop alerts for this account on this phone while the session can still prove who it is.
+    await forgetPush();
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
   }, []);

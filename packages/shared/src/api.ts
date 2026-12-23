@@ -327,6 +327,26 @@ export function createApi(client: RpcClient) {
     /** People you share a bubble with. */
     listContacts: async (limit = 100) =>
       call('list_contacts', { p_limit: parseInput(s.contactLimit, limit) }, s.contactList),
+    /** Newest first, with the unread count. Only notifications you can still act on are listed. */
+    listNotifications: async (options: { before?: s.NotificationListCursor | null; limit?: number } = {}) =>
+      call(
+        'list_notifications',
+        {
+          p_before_at: options.before?.createdAt ?? null,
+          p_before_id: options.before?.id ?? null,
+          p_limit: parseInput(s.notificationLimit.default(30), options.limit),
+        },
+        s.notificationList,
+      ),
+    notificationCount: async () => call('notification_count', {}, s.unreadCount),
+    /** Marks the given notifications, or all of them when none are given. Returns the new unread count. */
+    markNotificationsRead: async (ids?: string[]) =>
+      call('mark_notifications_read', { p_ids: ids ? parseInput(z.array(z.guid()).min(1).max(100), ids) : null }, s.unreadCount),
+    /** Registers this phone for push alerts; a token follows whoever registered it last. */
+    registerDevice: async (token: string) =>
+      call('register_device', { p_token: parseInput(s.deviceToken, token), p_platform: 'ios' }, done),
+    unregisterDevice: async (token: string) =>
+      call('unregister_device', { p_token: parseInput(s.deviceToken, token) }, done),
     /** A new pin goes last. Returns the pins in order. */
     setPin: async (bubbleId: string, pinned: boolean) =>
       call('set_pin', { p_bubble: parseInput(z.guid(), bubbleId), p_pinned: pinned }, s.pinList),

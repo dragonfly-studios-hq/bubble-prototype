@@ -1,6 +1,7 @@
 import { toBubbleError, type DmMessage, type DmThread, type SentDm } from '@bubble/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { newestSeq, withNewest, withOlder, withRefreshed } from './rules';
 
@@ -53,6 +54,8 @@ export function useConversation(userId: string) {
     setState(initial);
     void refresh();
   }, [refresh]);
+
+  useLive(['dm'], refresh);
 
   const loadOlder = useCallback(async () => {
     const before = state.nextBefore;
