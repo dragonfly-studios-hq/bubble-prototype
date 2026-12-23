@@ -61,13 +61,22 @@ export default function Feed() {
         options={{
           title: bubble.name,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Bubble info: members, invitations and recommendations"
-              hitSlop={8}
-              onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
-              <Text style={styles.headerLink}>Info</Text>
-            </Pressable>
+            <View style={styles.headerLinks}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Get-togethers"
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id } })}>
+                <Text style={styles.headerLink}>Events</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Bubble info: members, invitations and recommendations"
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
+                <Text style={styles.headerLink}>Info</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -128,4 +137,5 @@ const styles = StyleSheet.create({
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   error: { color: '#b3261e', fontSize: 15 },
   headerLink: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+  headerLinks: { flexDirection: 'row', gap: 16 },
 });

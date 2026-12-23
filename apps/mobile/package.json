@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@bubble/shared": "*",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@supabase/supabase-js": "^2.120.1",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",

@@ -63,6 +63,14 @@ export default function BubbleInfo() {
 
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
+        <Section title="Past gatherings" hint="Pictures and notes from get-togethers your bubble has had.">
+          <Button
+            label="See past gatherings"
+            variant="quiet"
+            onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: bubble.id, scope: 'past' } })}
+          />
+        </Section>
+
         <Section title="Recommendations" hint="Activities your bubble has recommended, to find again later.">
           <Button
             label="See recommendation history"
