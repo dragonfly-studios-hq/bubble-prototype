@@ -53,6 +53,7 @@ export default function NewMessage() {
           data={people}
           keyExtractor={(person) => person.userId}
           contentContainerStyle={styles.list}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={<Field label="Search people" autoCapitalize="none" onChangeText={setQuery} placeholder="Name or bubble" value={query} />}
           ListEmptyComponent={
