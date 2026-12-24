@@ -944,6 +944,39 @@ describe('catch up against the real migration', () => {
   });
 });
 
+describe('bubble activity against the real migration', () => {
+  // Gus and Hal once more, in another new bubble.
+  const gus = createApi(clientFor(8));
+  const hal = createApi(clientFor(9));
+  const stamp = (n: number) => `a3000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let bubbleId: string;
+
+  beforeAll(async () => {
+    bubbleId = (await gus.createBubble({ name: 'Activity club', requestId: stamp(1) })).bubbleId;
+    await hal.joinWithLink((await gus.createInviteLink(bubbleId)).token);
+  });
+  afterAll(async () => { await gus.closeBubble(bubbleId); });
+
+  const entry = async (api: typeof gus) => (await api.listBubbleActivity()).find((e) => e.bubbleId === bubbleId);
+
+  it('counts what is new, previews the latest and clears when the bubble is opened', async () => {
+    expect(await entry(hal)).toMatchObject({ unread: 0, last: null });
+    await gus.createPost({ bubbleId, kind: 'update', body: 'Hello   there', requestId: stamp(2) });
+    expect(await entry(hal)).toMatchObject({
+      unread: 1,
+      last: { kind: 'post', postKind: 'update', text: 'Hello there', mine: false, actor: { displayName: 'Gus' } },
+    });
+    expect(await entry(gus)).toMatchObject({ unread: 0, last: { mine: true } });
+
+    await hal.markBubbleSeen(bubbleId);
+    expect(await entry(hal)).toMatchObject({ unread: 0 });
+  });
+
+  it('refuses a bubble you are not in', async () => {
+    expect(await code(createApi(clientFor(1)).markBubbleSeen(bubbleId))).toBe('not_found');
+  });
+});
+
 describe('error mapping and ids', () => {
   it('maps transport and auth failures', () => {
     expect(toBubbleError(new TypeError('Failed to fetch')).code).toBe('network');

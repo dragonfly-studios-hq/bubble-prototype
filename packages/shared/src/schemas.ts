@@ -290,6 +290,23 @@ export const catchUpCursor = z.object({ at: timestamp, id });
 /** `unread` counts every unseen item, not just this page. */
 export const catchUpPage = z.object({ items: z.array(catchUpItem), nextCursor: catchUpCursor.nullable(), unread: z.number() });
 
+/** One bubble's activity: how much is new since you last opened it, and its latest post or gathering. */
+export const bubbleActivity = z.object({
+  bubbleId: id,
+  unread: z.number(),
+  last: z
+    .object({
+      at: timestamp,
+      kind: z.enum(['post', 'event']),
+      postKind: postKind.nullable(),
+      /** A short preview: the post, or the title of an activity or gathering. */
+      text: z.string(),
+      mine: z.boolean(),
+      actor: z.object({ userId: id, displayName: z.string() }),
+    })
+    .nullable(),
+});
+
 const actionBase = { id, bubbleName: z.string(), dueAt: timestamp.nullable() };
 /** Something only this member can do. `id` is the thing to open: an invitation, a bubble or a gathering. */
 export const homeAction = z.discriminatedUnion('kind', [
@@ -520,6 +537,7 @@ export type PlanPage = z.infer<typeof planPage>;
 export type CatchUpItem = z.infer<typeof catchUpItem>;
 export type CatchUpCursor = z.infer<typeof catchUpCursor>;
 export type CatchUpPage = z.infer<typeof catchUpPage>;
+export type BubbleActivity = z.infer<typeof bubbleActivity>;
 export type HomeAction = z.infer<typeof homeAction>;
 export type PinnedBubble = z.infer<typeof pinnedBubble>;
 export type HomeThread = z.infer<typeof homeThread>;

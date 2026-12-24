@@ -1,11 +1,12 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, Redirect, Stack } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { PostCard } from '@/feed/PostCard';
 import { useFeed } from '@/feed/useFeed';
+import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -23,11 +24,26 @@ export default function Feed() {
   const [refreshing, setRefreshing] = useState(false);
   const { refresh } = feed;
 
+  // Opening a bubble marks it seen, and so does news arriving while it is open on screen. Only a marker: failing is fine.
+  const open = useRef(false);
+  const markSeen = useCallback(async () => {
+    try {
+      await api.markBubbleSeen(id);
+    } catch {
+      return;
+    }
+  }, [id]);
   useFocusEffect(
     useCallback(() => {
+      open.current = true;
       void refresh();
-    }, [refresh]),
+      void markSeen();
+      return () => {
+        open.current = false;
+      };
+    }, [refresh, markSeen]),
   );
+  useLive(['feed', 'events'], () => open.current && void markSeen(), id);
 
   const gone = feed.code !== null && GONE.has(feed.code);
   useEffect(() => {
