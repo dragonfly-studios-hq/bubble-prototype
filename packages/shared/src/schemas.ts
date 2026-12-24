@@ -304,7 +304,6 @@ export const homeAction = z.discriminatedUnion('kind', [
   z.object({ ...actionBase, kind: z.literal('referral'), bubbleId: id, count: z.number() }),
   z.object({ ...actionBase, kind: z.literal('invite'), bubbleId: id }),
   z.object({ ...actionBase, kind: z.literal('poll'), bubbleId: id, title: z.string(), pollKind: z.enum(['date', 'choice']) }),
-  z.object({ ...actionBase, kind: z.literal('rsvp'), bubbleId: id, title: z.string(), timeZone: z.string() }),
 ]);
 export const pinnedBubble = z.object({ id, name: z.string() });
 export const pinList = z.array(pinnedBubble);

@@ -58,12 +58,6 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
         detail: action.dueAt ? `${action.bubbleName} · ${viewerTime(action.dueAt, zone)}` : action.bubbleName,
         href: { pathname: '/event/[eventId]', params: { eventId: action.id } },
       };
-    case 'rsvp':
-      return {
-        title: `Say if you’re coming to ${action.title}`,
-        detail: `${action.bubbleName} · ${action.dueAt ? viewerTime(action.dueAt, zone) : ''}`,
-        href: { pathname: '/event/[eventId]', params: { eventId: action.id } },
-      };
   }
 }
 
