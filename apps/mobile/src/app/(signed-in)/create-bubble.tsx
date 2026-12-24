@@ -157,7 +157,7 @@ export default function CreateBubble() {
               maxLength={DESCRIPTION_MAX}
               multiline
               onChangeText={setDescription}
-              placeholder="Hiking friends who love a Saturday trail and a good snack"
+              placeholder="Write something…"
               placeholderTextColor="rgba(255,255,255,0.6)"
               style={styles.description}
               value={description}
