@@ -185,9 +185,6 @@ export type Database = {
 "mark_bubble_seen":
 { Args: { "p_bubble": string }; Returns: undefined
                            },
-"mark_catch_up_seen":
-{ Args: Record<PropertyKey, never>; Returns: undefined
-                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
                            },
@@ -261,7 +258,7 @@ export type Database = {
 { Args: { "p_bubble": string,"p_pinned": boolean }; Returns: Json
                            },
 "set_reaction":
-{ Args: { "p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json
+{ Args: { "p_message"?: string,"p_on": boolean,"p_post": string,"p_reaction": string,"p_reply": string }; Returns: Json
                            },
 "set_rsvp":
 { Args: { "p_event": string,"p_response": string }; Returns: Json

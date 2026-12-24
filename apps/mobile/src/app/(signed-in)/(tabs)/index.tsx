@@ -1,12 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
-import { CatchUpBlock, CATCH_UP_WIDGET_SIZE } from '@/catchup/CatchUpBlock';
+import { CatchUpFeed, FEED_PAGE } from '@/catchup/CatchUpFeed';
 import { useCatchUp } from '@/catchup/useCatchUp';
 import { ActionRow } from '@/home/ActionRow';
 import { Hero } from '@/home/Hero';
@@ -26,6 +26,8 @@ import { Button } from '@/ui/Button';
 import { Backdrop } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 
+const LOAD_AHEAD = 800;
+
 export default function Home() {
   const router = useRouter();
   const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
@@ -35,8 +37,8 @@ export default function Home() {
   const intros = useIntroductions();
   const plans = useUpcomingPlans(WIDGET_SIZE);
   const { refresh: refreshPlans } = plans;
-  const catchUp = useCatchUp(CATCH_UP_WIDGET_SIZE);
-  const { refresh: refreshCatchUp } = catchUp;
+  const catchUp = useCatchUp(FEED_PAGE);
+  const { refresh: refreshCatchUp, loadMore: loadMoreCatchUp } = catchUp;
   const { activity, refresh: refreshActivity } = useBubbleActivity();
   const pins = useMemo(() => rankPins(home?.pins ?? [], activity), [home, activity]);
 
@@ -67,6 +69,12 @@ export default function Home() {
     }
   }
 
+  // The feed keeps loading as the end of the page nears.
+  function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - LOAD_AHEAD) void loadMoreCatchUp();
+  }
+
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
@@ -78,6 +86,8 @@ export default function Home() {
         <ScrollView
           contentContainerStyle={styles.body}
           contentInsetAdjustmentBehavior="automatic"
+          onScroll={onScroll}
+          scrollEventThrottle={100}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>
@@ -113,8 +123,6 @@ export default function Home() {
 
             <PlansBlock plans={plans} />
 
-            <CatchUpBlock catchUp={catchUp} />
-
             {prompts.length > 0 ? (
               <Block title="Needs you">
                 {prompts.map((action) => {
@@ -131,6 +139,8 @@ export default function Home() {
               </Text>
             ) : null}
           </Sheet>
+
+          <CatchUpFeed catchUp={catchUp} />
         </ScrollView>
       </SafeAreaView>
     </Backdrop>
@@ -139,7 +149,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { flexGrow: 1 },
+  body: { flexGrow: 1, paddingBottom: 120 },
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 20, paddingTop: 4 },
   title: { color: colors.ink, fontSize: 34, fontWeight: '800' },
   bell: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },

@@ -1,5 +1,6 @@
+import { ScrollView } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BubbleError, type CatchUpItem, type EventSummary, type Home, type HomeAction } from '@bubble/shared';
+import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type EventSummary, type Home, type HomeAction } from '@bubble/shared';
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import { dailyGreeting } from '@/home/greeting';
@@ -8,7 +9,7 @@ import { choicesFor, rsvpStatus } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), markCatchUpSeen: jest.fn(), listBubbleActivity: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -33,6 +34,7 @@ jest.mock('@/account/AccountProvider', () => ({
   useAccount: () => ({ account: mockAccount, linkToken: null, problem: null, dismissLink: jest.fn(), refresh: mockRefreshAccount }),
 }));
 
+jest.mock('expo-crypto', () => ({ randomUUID: () => '11111111-1111-4111-8111-111111111111' }));
 const mockApi = jest.mocked(api);
 const B1 = '00000000-0000-4000-8000-00000000b001';
 const B2 = '00000000-0000-4000-8000-00000000b002';
@@ -66,7 +68,7 @@ beforeEach(() => {
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
-  mockApi.listCatchUp.mockResolvedValue({ items: [], nextCursor: null, unread: 0 });
+  mockApi.listCatchUp.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.listBubbleActivity.mockResolvedValue([]);
 });
 
@@ -206,28 +208,118 @@ describe('home screen', () => {
     expect(screen.queryByText('Plan 5')).toBeNull();
   });
 
-  it('shows the latest things others did, marks the new ones, and opens them', async () => {
-    mockApi.getHome.mockResolvedValue(home());
-    const base = { at: new Date().toISOString(), bubble: { id: B1, name: 'Book club' }, actor: { userId: 'u-other', displayName: 'Mary' } };
-    const items: CatchUpItem[] = [
-      { ...base, kind: 'event', id: E1, title: 'Brunch', unread: true },
-      { ...base, kind: 'post', id: '00000000-0000-4000-8000-00000000a009', postKind: 'activity', title: 'Pho Bar', activityType: 'ate', unread: false },
-    ];
-    const next = { at: base.at, id: E1 };
-    mockApi.listCatchUp.mockResolvedValue({ items, nextCursor: next, unread: 1 });
-    render(<Landing />);
-    expect(await screen.findByText('Catch up')).toBeTruthy();
-    expect(screen.getByText('1 new item')).toBeTruthy();
-    expect(screen.getByText('Mary created an event')).toBeTruthy();
-    expect(screen.getByText('Mary posted an activity')).toBeTruthy();
-    expect(screen.getByText('Pho Bar')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: /^New, Mary created an event, Brunch, Book club/ }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
-    fireEvent.press(screen.getByRole('button', { name: /^Mary posted an activity/ }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/post/[postId]', params: { postId: '00000000-0000-4000-8000-00000000a009' } });
-    fireEvent.press(screen.getByRole('button', { name: 'Show all' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/catch-up');
-    expect(mockApi.markCatchUpSeen).not.toHaveBeenCalled();
+  describe('the Catch up feed', () => {
+    const at = new Date().toISOString();
+    const P1 = '00000000-0000-4000-8000-00000000a001';
+    const P2 = '00000000-0000-4000-8000-00000000a002';
+    const M1 = '00000000-0000-4000-8000-00000000f001';
+    const mary = { userId: 'u-mary', displayName: 'Mary' };
+    const post = (id: string, bubbleId: string): CatchUpPost['copies'][number]['post'] => ({
+      id, bubbleId, kind: 'update', body: 'Who is in for Friday?', version: 1, authorId: 'u-mary', authorName: 'Mary', createdAt: at,
+      editedAt: null, replyCount: 0, reactions: [], activity: null, attachments: [],
+    });
+    const shared: CatchUpPost = {
+      kind: 'post', id: P1, at, mine: false, author: mary,
+      copies: [{ bubble: { id: B1, name: 'Book club' }, post: post(P1, B1) }, { bubble: { id: B2, name: 'Hiking' }, post: post(P2, B2) }],
+    };
+    const brunch: CatchUpEvent = { kind: 'event', id: E1, at, mine: false, author: mary, bubble: { id: B1, name: 'Book club' }, note: 'Bring a friend', event: event() };
+    const dm: CatchUpDm = {
+      kind: 'dm', id: M1, at, mine: false, author: mary,
+      message: { id: M1, threadId: C1, seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Psst', createdAt: at, source: null, attachments: [], reactions: [] },
+    };
+
+    it('says who posted where, once for a post shared into several bubbles, and just the name for a message', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listCatchUp.mockResolvedValue({ items: [brunch, shared, dm], nextCursor: null });
+      render(<Landing />);
+      expect(await screen.findByLabelText('Mary to Book club, Hiking')).toBeTruthy();
+      expect(screen.getByLabelText('Mary to Book club')).toBeTruthy();
+      expect(screen.getByLabelText('Mary')).toBeTruthy();
+      expect(screen.getAllByText('Who is in for Friday?')).toHaveLength(1);
+      expect(screen.getByText('Bring a friend')).toBeTruthy();
+      expect(screen.getByText('Psst')).toBeTruthy();
+      expect(screen.getByText('You’re all caught up')).toBeTruthy();
+    });
+
+    it('says your own are yours', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listCatchUp.mockResolvedValue({ items: [{ ...shared, mine: true }], nextCursor: null });
+      render(<Landing />);
+      expect(await screen.findByLabelText('You to Book club, Hiking')).toBeTruthy();
+    });
+
+    it('reacts and replies on the bubble picked with the chip', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listCatchUp.mockResolvedValue({ items: [shared], nextCursor: null });
+      mockApi.setReaction.mockResolvedValue([{ reaction: 'love', count: 1, mine: true }]);
+      mockApi.addReply.mockResolvedValue({} as never);
+      render(<Landing />);
+      fireEvent.press(await screen.findByRole('button', { name: 'Replying in Book club. Change bubble' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Use Hiking' }));
+      expect(screen.getByRole('button', { name: 'Replying in Hiking. Change bubble' })).toBeTruthy();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Love' }));
+      await waitFor(() => expect(mockApi.setReaction).toHaveBeenCalledWith({ postId: P2 }, 'love', true));
+      expect(await screen.findByRole('button', { name: 'Love, 1, you reacted' })).toBeTruthy();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Reply to Mary' }));
+      fireEvent.changeText(screen.getByLabelText('Write a reply to Mary'), 'Count me in');
+      fireEvent.press(screen.getByRole('button', { name: 'Send reply to Mary' }));
+      await waitFor(() => expect(mockApi.addReply).toHaveBeenCalledWith({ postId: P2, parentId: null, body: 'Count me in', requestId: expect.any(String) }));
+      expect(await screen.findByRole('button', { name: '1 reply. Open' })).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: '1 reply. Open' }));
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/post/[postId]', params: { postId: P2 } });
+    });
+
+    it('reacts to and answers a private message in that conversation', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listCatchUp.mockResolvedValue({ items: [dm], nextCursor: null });
+      mockApi.setReaction.mockResolvedValue([{ reaction: 'laugh', count: 1, mine: true }]);
+      mockApi.sendDm.mockResolvedValue({} as never);
+      render(<Landing />);
+      fireEvent.press(await screen.findByRole('button', { name: 'Haha' }));
+      await waitFor(() => expect(mockApi.setReaction).toHaveBeenCalledWith({ messageId: M1 }, 'laugh', true));
+      fireEvent.press(screen.getByRole('button', { name: 'Reply to Mary' }));
+      fireEvent.changeText(screen.getByLabelText('Write a message to Mary'), 'Ha, same');
+      fireEvent.press(screen.getByRole('button', { name: 'Send message to Mary' }));
+      await waitFor(() => expect(mockApi.sendDm).toHaveBeenCalledWith({ recipientId: 'u-mary', body: 'Ha, same', requestId: expect.any(String) }));
+      expect(await screen.findByText('Sent')).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'Message from Mary: Psst' }));
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-mary' } });
+    });
+
+    it('answers a plan in the feed, and sends a plan with no date to vote', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      const undecided: CatchUpEvent = { ...brunch, id: C1, event: event({ id: C1, title: 'Hike', status: 'proposed', startsAt: null, localDate: null }) };
+      mockApi.listCatchUp.mockResolvedValue({ items: [brunch, undecided], nextCursor: null });
+      mockApi.setRsvp.mockResolvedValue(event({ myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } }) as never);
+      render(<Landing />);
+      fireEvent.press(await screen.findByRole('button', { name: 'I’m going to Brunch' }));
+      await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'yes'));
+      expect(await screen.findByText('🎉 You’re going')).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'Hike, needs a date, Book club' }));
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: C1 } });
+    });
+
+    it('loads more when the end of the page nears, and only says caught up at the very end', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      const next = { at, id: P1 };
+      mockApi.listCatchUp.mockImplementation(async (options) => (options?.before ? { items: [dm], nextCursor: null } : { items: [shared], nextCursor: next }));
+      render(<Landing />);
+      expect(await screen.findByLabelText('Mary to Book club, Hiking')).toBeTruthy();
+      expect(screen.queryByText('You’re all caught up')).toBeNull();
+      fireEvent.scroll(screen.UNSAFE_getByType(ScrollView), { nativeEvent: { contentOffset: { y: 500 }, contentSize: { height: 1000 }, layoutMeasurement: { height: 600 } } });
+      expect(await screen.findByText('Psst')).toBeTruthy();
+      expect(mockApi.listCatchUp).toHaveBeenLastCalledWith({ before: next, limit: 20 });
+      expect(screen.getByText('You’re all caught up')).toBeTruthy();
+    });
+
+    it('says what to expect when there is nothing yet', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      render(<Landing />);
+      expect(await screen.findByText('Posts, plans and messages will show up here.')).toBeTruthy();
+      expect(screen.queryByText('You’re all caught up')).toBeNull();
+    });
   });
 
   it('answers an invitation from the widget with a tick', async () => {
