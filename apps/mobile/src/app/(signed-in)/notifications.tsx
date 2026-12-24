@@ -76,7 +76,7 @@ export default function Notifications() {
           onRefresh={onRefresh}
           refreshing={refreshing}
           ListFooterComponent={list.loadingMore ? <ActivityIndicator color={colors.brand} /> : undefined}
-          ListEmptyComponent={<Text style={styles.copy}>Nothing new. Replies, messages, invitations and get-together reminders show up here.</Text>}
+          ListEmptyComponent={<Text style={styles.copy}>Nothing new. Replies, reactions, new members, plans and reminders show up here.</Text>}
           renderItem={({ item }) => {
             const line = describeNotification(item);
             const unread = !item.readAt;
