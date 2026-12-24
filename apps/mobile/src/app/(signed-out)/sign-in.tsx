@@ -6,6 +6,8 @@ import { schemas, toBubbleError } from '@bubble/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Backdrop } from '@/ui/Glass';
+import { Wordmark } from '@/ui/Wordmark';
 
 export default function SignIn() {
   const { requestSignInLink } = useAuth();
@@ -33,59 +35,61 @@ export default function SignIn() {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
-        <Text style={styles.eyebrow}>Private beta</Text>
-        <Text accessibilityRole="header" style={styles.title}>
-          Bubble
-        </Text>
-        <Text style={styles.copy}>Your people, lately.</Text>
+    <Backdrop>
+      <SafeAreaView style={styles.screen}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
+          <Text style={styles.eyebrow}>Private beta</Text>
+          <View style={styles.wordmark}>
+            <Wordmark size={40} />
+          </View>
+          <Text style={styles.copy}>Your people, lately.</Text>
 
-        {sentTo ? (
-          <View style={styles.form}>
-            <Text style={styles.heading}>Check your email</Text>
-            <Text style={styles.copy}>
-              We sent a sign-in link to {sentTo}. Open it on this phone to continue.
-            </Text>
-            <Button label="Use a different email" variant="quiet" onPress={() => setSentTo(null)} />
-          </View>
-        ) : (
-          <View style={styles.form}>
-            <TextInput
-              accessibilityLabel="Email address"
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              editable={!busy}
-              inputMode="email"
-              keyboardType="email-address"
-              onChangeText={setEmail}
-              onSubmitEditing={submit}
-              placeholder="you@example.com"
-              placeholderTextColor={colors.quiet}
-              returnKeyType="go"
-              style={styles.input}
-              textContentType="emailAddress"
-              value={email}
-            />
-            {problem ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {problem}
+          {sentTo ? (
+            <View style={styles.form}>
+              <Text style={styles.heading}>Check your email</Text>
+              <Text style={styles.copy}>
+                We sent a sign-in link to {sentTo}. Open it on this phone to continue.
               </Text>
-            ) : null}
-            <Button label="Email me a sign-in link" busy={busy} onPress={submit} />
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <Button label="Use a different email" variant="quiet" onPress={() => setSentTo(null)} />
+            </View>
+          ) : (
+            <View style={styles.form}>
+              <TextInput
+                accessibilityLabel="Email address"
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                editable={!busy}
+                inputMode="email"
+                keyboardType="email-address"
+                onChangeText={setEmail}
+                onSubmitEditing={submit}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.quiet}
+                returnKeyType="go"
+                style={styles.input}
+                textContentType="emailAddress"
+                value={email}
+              />
+              {problem ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {problem}
+                </Text>
+              ) : null}
+              <Button label="Email me a sign-in link" busy={busy} onPress={submit} />
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   body: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   eyebrow: { color: colors.brand, fontSize: 13, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  title: { color: colors.ink, fontSize: 48, fontWeight: '700', marginTop: 8 },
+  wordmark: { marginTop: 12 },
   copy: { color: colors.quiet, fontSize: 18, marginTop: 8 },
   form: { gap: 14, marginTop: 36 },
   heading: { color: colors.ink, fontSize: 22, fontWeight: '700' },

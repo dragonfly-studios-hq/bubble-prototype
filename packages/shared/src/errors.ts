@@ -62,7 +62,7 @@ export function toBubbleError(error: unknown): BubbleError {
   }
   for (const [pattern, mapped] of byMessage) if (pattern.test(message)) return new BubbleError(mapped, message);
   if (/fetch|network|timed? ?out/i.test(message)) {
-    return new BubbleError('network', 'Could not reach Bubble. Check your connection and try again.');
+    return new BubbleError('network', 'Could not reach bubbled. Check your connection and try again.');
   }
   return new BubbleError('unknown', message || 'Something went wrong. Try again.');
 }

@@ -421,9 +421,9 @@ describe('home screen', () => {
 
   it('keeps invitations usable when Home cannot load', async () => {
     mockAccount.invitations = [{ id: '00000000-0000-4000-8000-00000000c002', bubbleName: 'Chess', invitedBy: null, expiresAt: '2030-01-01T00:00:00Z', fromLink: false }];
-    mockApi.getHome.mockRejectedValue(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.getHome.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
     render(<Landing />);
-    expect(await screen.findByText('Could not reach Bubble.')).toBeTruthy();
+    expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
     expect(screen.getByText('Chess')).toBeTruthy();
     mockAccount.invitations = [];
   });

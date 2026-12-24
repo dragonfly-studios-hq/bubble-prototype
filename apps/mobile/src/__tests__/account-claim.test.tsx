@@ -57,7 +57,7 @@ describe('opening an invitation link', () => {
 
   it('reports a network failure instead of swallowing it', async () => {
     mockPending.get.mockResolvedValue(token);
-    mockApi.claimInviteLink.mockRejectedValue(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.claimInviteLink.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
     open();
     expect(await screen.findByText('error:none')).toBeTruthy();
   });

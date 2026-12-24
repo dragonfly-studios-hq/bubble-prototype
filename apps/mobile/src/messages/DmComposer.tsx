@@ -38,7 +38,7 @@ export function DmComposer({ recipientId, recipientName, replyingTo, onDropReply
       uploads.add(picked.files);
       setProblem(picked.problems[0] ?? null);
     } catch {
-      setProblem('We couldn’t open your photos. Check that Bubble can access them in Settings.');
+      setProblem('We couldn’t open your photos. Check that bubbled can access them in Settings.');
     }
   }
 

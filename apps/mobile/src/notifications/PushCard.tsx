@@ -36,7 +36,7 @@ export function PushCard() {
       <Text style={styles.title}>Get alerts on this phone</Text>
       <Text style={styles.copy}>
         {status === 'denied'
-          ? 'Alerts are turned off for Bubble. You can turn them on in Settings.'
+          ? 'Alerts are turned off for bubbled. You can turn them on in Settings.'
           : 'Hear about replies, messages, invitations and get-togethers. Alerts never include names or what was said.'}
       </Text>
       {status === 'denied' ? (

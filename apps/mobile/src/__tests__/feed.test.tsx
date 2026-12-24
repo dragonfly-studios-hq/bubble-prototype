@@ -119,11 +119,11 @@ describe('new post', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('keeps one request id across a retry, and gets a new one once the text changes', async () => {
-    mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.')).mockResolvedValue(post());
+    mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.')).mockResolvedValue(post());
     render(<NewPost />);
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    await screen.findByText('Could not reach Bubble.');
+    await screen.findByText('Could not reach bubbled.');
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
     const [first, second] = mockApi.createPost.mock.calls.map(([input]) => input);
@@ -131,11 +131,11 @@ describe('new post', () => {
     expect(mockBack).toHaveBeenCalled();
 
     screen.unmount();
-    mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     render(<NewPost />);
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    await screen.findByText('Could not reach Bubble.');
+    await screen.findByText('Could not reach bubbled.');
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day!');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(4));

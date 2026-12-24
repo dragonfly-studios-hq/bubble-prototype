@@ -139,14 +139,14 @@ describe('composing to several places', () => {
   it('keeps what went out, retries only what did not, and then closes', async () => {
     mockApi.createPost
       .mockResolvedValueOnce({} as Post)
-      .mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'))
+      .mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'))
       .mockResolvedValue({} as Post);
     render(<NewPost />);
     tick('Post to Book Club');
     tick('Post to Hiking');
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Trail day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Hiking: Could not reach Bubble.')).toBeTruthy();
+    expect(await screen.findByText('Hiking: Could not reach bubbled.')).toBeTruthy();
     expect(screen.getByText('Posted to Book Club.')).toBeTruthy();
     expect(mockBack).not.toHaveBeenCalled();
     // What already went out is frozen, so both places keep the same words.

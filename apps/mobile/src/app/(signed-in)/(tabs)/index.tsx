@@ -24,6 +24,7 @@ import { useUpcomingPlans } from '@/plans/usePlans';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Backdrop } from '@/ui/Glass';
+import { Wordmark } from '@/ui/Wordmark';
 import { Icon } from '@/ui/Icon';
 
 const LOAD_AHEAD = 800;
@@ -90,9 +91,7 @@ export default function Home() {
           scrollEventThrottle={100}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}>
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Bubbles
-            </Text>
+            <Wordmark />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
@@ -150,8 +149,7 @@ export default function Home() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flexGrow: 1, paddingBottom: 120 },
-  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 20, paddingTop: 4 },
-  title: { color: colors.ink, fontSize: 34, fontWeight: '800' },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52, paddingBottom: 16, paddingHorizontal: 20, paddingTop: 4 },
   bell: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   dot: { backgroundColor: colors.brand, borderColor: '#fff', borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 8, top: 8, width: 12 },
   pressed: { opacity: 0.6 },

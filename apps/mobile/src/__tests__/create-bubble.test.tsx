@@ -52,7 +52,7 @@ describe('name ideas', () => {
 
 describe('CreateBubble', () => {
   it('reuses one request id when the same form is retried', async () => {
-    mockApi.createBubble.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.createBubble.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     mockApi.createBubble.mockResolvedValueOnce({ bubbleId: 'b-9' });
     render(<CreateBubble />);
     await nameYourBubble('Brunch');
@@ -152,7 +152,7 @@ describe('CreateBubble', () => {
 
   it('keeps the bubble when an invitation fails, names who was missed, and retries only that person', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
-    mockApi.inviteConnection.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    mockApi.inviteConnection.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     mockApi.inviteConnection.mockResolvedValueOnce({ invitationId: 'i-2', expiresAt: '2030-01-01T00:00:00Z' });
     mockApi.inviteConnection.mockResolvedValueOnce({ invitationId: 'i-1', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
