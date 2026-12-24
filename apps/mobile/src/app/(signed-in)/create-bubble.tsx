@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -165,33 +165,7 @@ export default function CreateBubble() {
             <Text style={styles.counter}>
               {description.length}/{DESCRIPTION_MAX}
             </Text>
-            {ideas.length > 0 && writing ? (
-              <View style={styles.names}>
-                <View style={styles.namesHead}>
-                  <Text style={styles.hello}>Name it</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Back to name ideas"
-                    hitSlop={8}
-                    onPress={() => {
-                      setWriting(false);
-                      setName('');
-                    }}>
-                    <Text style={styles.shuffle}>See ideas</Text>
-                  </Pressable>
-                </View>
-                <TextInput
-                  accessibilityLabel="Bubble name"
-                  autoFocus
-                  maxLength={60}
-                  onChangeText={setName}
-                  placeholder="Type your bubble’s name"
-                  placeholderTextColor={colors.quiet}
-                  style={styles.nameInput}
-                  value={name}
-                />
-              </View>
-            ) : ideas.length > 0 ? (
+            {ideas.length > 0 ? (
               <View style={styles.names}>
                 <View style={styles.namesHead}>
                   <Text style={styles.hello}>Pick a name</Text>
@@ -200,31 +174,46 @@ export default function CreateBubble() {
                   </Pressable>
                 </View>
                 {ideas.map((idea) => {
-                  const on = chosenName === idea;
+                  const on = !writing && chosenName === idea;
                   return (
                     <Pressable
                       key={idea}
                       accessibilityRole="button"
                       accessibilityLabel={`Name it ${idea}`}
                       accessibilityState={{ selected: on }}
-                      onPress={() => setName(idea)}
+                      onPress={() => {
+                        setName(idea);
+                        setWriting(false);
+                        Keyboard.dismiss();
+                      }}
                       style={({ pressed }) => [styles.idea, on && styles.ideaOn, pressed && styles.dim]}>
                       <Text style={styles.ideaText}>{idea}</Text>
                       {on ? <Icon name="checkmark.circle.fill" size={22} color={colors.brand} /> : null}
                     </Pressable>
                   );
                 })}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Write my own name"
-                  onPress={() => {
-                    setWriting(true);
-                    setName('');
-                  }}
-                  style={({ pressed }) => [styles.idea, pressed && styles.dim]}>
-                  <Text style={styles.ideaText}>Write my own</Text>
+                <View style={[styles.idea, writing && styles.ideaOn]}>
+                  <TextInput
+                    accessibilityLabel="Write my own name"
+                    maxLength={60}
+                    onBlur={() => {
+                      if (name.trim() === '') setWriting(false);
+                    }}
+                    onChangeText={(text) => {
+                      setWriting(true);
+                      setName(text);
+                    }}
+                    onFocus={() => {
+                      if (!writing) setName('');
+                      setWriting(true);
+                    }}
+                    placeholder="Write my own"
+                    placeholderTextColor={colors.ink}
+                    style={styles.ownInput}
+                    value={writing ? name : ''}
+                  />
                   <Icon name="pencil" size={18} color={colors.brand} />
-                </Pressable>
+                </View>
               </View>
             ) : null}
           </LinearGradient>
@@ -287,7 +276,7 @@ const styles = StyleSheet.create({
   ideaOn: { borderColor: colors.ink },
   ideaText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   dim: { opacity: 0.7 },
-  nameInput: { backgroundColor: '#fff', borderRadius: 16, color: colors.ink, fontSize: 18, fontWeight: '600', minHeight: 52, paddingHorizontal: 16 },
+  ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
   linkRow: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },

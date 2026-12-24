@@ -27,8 +27,8 @@ const pressCreate = () => fireEvent.press(screen.getByRole('button', { name: 'Cr
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 const nameYourBubble = async (text: string) => {
   type('Description', 'Hiking friends who love a Saturday trail');
-  fireEvent.press(await screen.findByRole('button', { name: 'Write my own name' }, { timeout: 2000 }));
-  type('Bubble name', text);
+  await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 });
+  type('Write my own name', text);
 };
 const invitePerson = async (search: string, label: string) => {
   await screen.findByLabelText('Search your connections');
@@ -84,28 +84,28 @@ describe('CreateBubble', () => {
 
   it('shows no name ideas until there is a description', () => {
     render(<CreateBubble />);
-    expect(screen.queryByRole('button', { name: 'Write my own name' })).toBeNull();
-    expect(screen.queryByLabelText('Bubble name')).toBeNull();
+    expect(screen.queryByLabelText('Write my own name')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Show other names' })).toBeNull();
   });
 
-  it('turns Write my own into the name field, with no ideas beside it', async () => {
+  it('lets you type your own name in its own box while the ideas stay', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
     render(<CreateBubble />);
     await nameYourBubble('Sole Mates');
-    expect(screen.queryByRole('button', { name: 'Write my own name' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Name it / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Name it Summit Seekers' })).toBeTruthy();
+    expect(screen.getByLabelText('Write my own name').props.value).toBe('Sole Mates');
     pressCreate();
     await waitFor(() => expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sole Mates' })));
   });
 
-  it('brings the ideas back, and drops a typed name, when you go back to them', async () => {
+  it('swaps your typed name for an idea you tap, and empties the box', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
     render(<CreateBubble />);
     await nameYourBubble('Sole Mates');
-    fireEvent.press(screen.getByRole('button', { name: 'Back to name ideas' }));
-    expect(await screen.findByRole('button', { name: 'Name it Summit Seekers' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Name it Summit Seekers' }));
+    expect(screen.getByLabelText('Write my own name').props.value).toBe('');
     pressCreate();
-    expect(screen.getByRole('alert')).toHaveTextContent(/bubble name/);
+    await waitFor(() => expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers' })));
   });
 
   it('lists no connections until you search, leaves out blocked people, and pins who you add', async () => {
