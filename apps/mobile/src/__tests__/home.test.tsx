@@ -68,7 +68,7 @@ const thread = (body: string, replies = 0): BubbleThread => ({
   } as unknown as BubbleThread['post'],
 });
 const home = (overrides: Partial<Home> = {}): Home => ({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [], ...overrides });
-const rsvp: HomeAction = { kind: 'rsvp', id: E1, bubbleId: B1, bubbleName: 'Book club', dueAt: '2030-03-02T18:30:00Z', title: 'Brunch', timeZone: 'UTC' };
+const vote: HomeAction = { kind: 'poll', pollKind: 'choice', id: E1, bubbleId: B1, bubbleName: 'Book club', dueAt: '2030-03-02T18:30:00Z', title: 'Brunch' };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -107,13 +107,12 @@ describe('home rules', () => {
   });
 
   it('turns each prompt into a line that opens the right item', () => {
-    expect(describeAction(rsvp, 'UTC')).toEqual({
-      title: 'Say if you’re coming to Brunch',
+    expect(describeAction(vote, 'UTC')).toEqual({
+      title: 'Vote on the options for Brunch',
       detail: 'Book club · Sat, Mar 2 · 6:30 PM',
       href: { pathname: '/event/[eventId]', params: { eventId: E1 } },
     });
-    const vote = describeAction({ ...rsvp, kind: 'poll', pollKind: 'date', dueAt: null } as HomeAction, 'UTC');
-    expect(vote).toMatchObject({ title: 'Vote on dates for Brunch', detail: 'Book club' });
+    expect(describeAction({ ...vote, pollKind: 'date', dueAt: null }, 'UTC')).toMatchObject({ title: 'Vote on dates for Brunch', detail: 'Book club' });
     expect(describeAction({ kind: 'referral', id: B1, bubbleId: B1, bubbleName: 'Book club', dueAt: null, count: 2 }).title).toBe('2 referrals to review');
     expect(describeAction({ kind: 'referral', id: B1, bubbleId: B1, bubbleName: 'Book club', dueAt: null, count: 1 }).href).toEqual({
       pathname: '/bubble/[id]', params: { id: B1 },
@@ -175,9 +174,9 @@ describe('home screen', () => {
   });
 
   it('shows prompts and recent threads, and each opens its item', async () => {
-    mockApi.getHome.mockResolvedValue(home({ actions: [rsvp], actionCount: 7, recent: [thread('Anyone read it?', 2)] }));
+    mockApi.getHome.mockResolvedValue(home({ actions: [vote], actionCount: 7, recent: [thread('Anyone read it?', 2)] }));
     render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: /Say if you’re coming to Brunch/ }));
+    fireEvent.press(await screen.findByRole('button', { name: /Vote on the options for Brunch/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
     expect(screen.getByText('6 more waiting for you.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /Book club, Grace · 2 replies, Anyone read it\?/ }));

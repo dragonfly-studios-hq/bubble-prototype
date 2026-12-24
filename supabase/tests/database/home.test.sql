@@ -67,27 +67,25 @@ select is(public.get_home() -> 'actions' -> 0 ->> 'invitedBy', 'Cara', 'the invi
 select tests.act_as(2);
 select is(tests.kinds(), '', 'other people do not see it');
 
--- RSVP and poll prompts ---------------------------------------------------------------------------------------
+-- Poll prompts (RSVPs are answered from Upcoming plans, so they are not prompted for) ---------------------------------------------------------------------------------------
 select tests.act_as(2);
 insert into tests.kv select 'e1', (public.create_event(tests.get('bubble'), 'Pizza night', 'in_person', 'UTC', '19:30',
   array[current_date + 10], tests.req(1), '', 'Bob''s place', null, 90, null, null, array['Thai', 'Pizza']))->>'id';
 insert into tests.kv select 'e2', (public.create_event(tests.get('bubble'), 'Games night', 'in_person', 'UTC', '19:30',
   array[current_date + 12, current_date + 13], tests.req(2), '', 'Bob''s place'))->>'id';
 select tests.act_as(1);
-select is(tests.kinds(), 'poll,rsvp,poll', 'a dated gathering asks for an RSVP and a vote, and an undated one only for a vote');
-select is(public.get_home() -> 'actions' -> 2 ->> 'pollKind', 'date', 'the undated gathering asks for a date vote');
-select is(public.get_home() -> 'actions' -> 2 -> 'dueAt', 'null'::jsonb, 'a date vote has no deadline');
-select is((public.get_home() -> 'actions' -> 1 ->> 'dueAt')::timestamptz, ((current_date + 10) + time '19:30') at time zone 'UTC',
-  'an RSVP is due when the gathering starts');
-select is(public.get_home() -> 'actions' -> 1 ->> 'id', tests.get('e1')::text, 'the prompt carries the gathering to open');
+select is(tests.kinds(), 'poll,poll', 'a dated gathering asks only for a vote, never for an RSVP, and an undated one for a date vote');
+select is(public.get_home() -> 'actions' -> 1 ->> 'pollKind', 'date', 'the undated gathering asks for a date vote');
+select is(public.get_home() -> 'actions' -> 1 -> 'dueAt', 'null'::jsonb, 'a date vote has no deadline');
+select is(public.get_home() -> 'actions' -> 0 ->> 'id', tests.get('e1')::text, 'the prompt carries the gathering to open');
 select is(tests.kinds(1), 'poll', 'a section is cut at the limit');
-select is(public.get_home(1) -> 'actionCount', '3'::jsonb, 'the count still covers every action');
+select is(public.get_home(1) -> 'actionCount', '2'::jsonb, 'the count still covers every action');
 select tests.act_as(4);
-select is(tests.kinds(), 'poll,rsvp,poll', 'every member is asked');
+select is(tests.kinds(), 'poll,poll', 'every member is asked');
 
 select tests.act_as(1);
 select public.set_rsvp(tests.get('e1'), 'maybe');
-select is(tests.kinds(), 'poll,poll', 'answering an RSVP clears its prompt');
+select is(tests.kinds(), 'poll,poll', 'answering an RSVP changes nothing here');
 select public.vote(tests.opt(tests.get('e1'), 'choice', 0), true);
 select is(tests.kinds(), 'poll', 'voting on the choice poll clears its prompt');
 select public.vote(tests.opt(tests.get('e2'), 'date', 0), true);
@@ -96,7 +94,7 @@ select is(tests.kinds(), '', 'voting for any date clears the date prompt');
 -- Referrals go to admins ----------------------------------------------------------------------------------------
 select tests.act_as(2);
 select public.refer(tests.get('bubble'), 'frank@example.test');
-select is(tests.kinds(), 'poll,rsvp,poll', 'the referring member sees no referral action');
+select is(tests.kinds(), 'poll,poll', 'the referring member sees no referral action');
 select tests.act_as(1);
 select is(tests.kinds(), 'referral', 'an admin is asked to review a referral');
 select is(public.get_home() -> 'actions' -> 0 -> 'count', '1'::jsonb, 'the referral action counts what is waiting');
@@ -105,7 +103,7 @@ select is(public.get_home() -> 'actions' -> 0 -> 'count', '1'::jsonb, 'the refer
 select tests.act_as(2);
 select public.cancel_event(tests.get('e2'), 1, false);
 select tests.act_as(4);
-select is(tests.kinds(), 'poll,rsvp', 'a cancelled gathering stops asking for a vote');
+select is(tests.kinds(), 'poll', 'a cancelled gathering stops asking for a vote');
 reset role;
 update bubble_private.members set status = 'removed' where bubble_id = tests.get('bubble') and user_id = tests.uid(4);
 select tests.act_as(4);

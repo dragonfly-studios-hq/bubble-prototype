@@ -423,12 +423,10 @@ describe('home against the real migration', () => {
     await bob.acceptInvite({ token: (await cara.createInvite(brunch, 'bob@example.test')).token });
   });
 
-  it('asks for what only you can do and clears it when you do it', async () => {
+  it('asks for what only you can do, but never for an RSVP', async () => {
     expect((await cara.getHome(10)).actions.filter((a) => a.bubbleId === hiking).map((a) => a.kind)).toEqual(['invite']);
     const event = await cara.createEvent({ ...base, bubbleId: brunch, title: 'Picnic', dates: [day(5)], requestId: asked(3) });
     const here = async () => (await bob.getHome(10)).actions.filter((a) => a.bubbleId === brunch);
-    expect(await here()).toMatchObject([{ kind: 'rsvp', id: event.id, title: 'Picnic', timeZone: 'UTC' }]);
-    await bob.setRsvp(event.id, 'yes');
     expect(await here()).toEqual([]);
     expect((await bob.getHome(10)).events.filter((e) => e.bubbleId === brunch).map((e) => e.id)).toEqual([event.id]);
   });
