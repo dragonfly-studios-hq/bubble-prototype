@@ -154,11 +154,11 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
-  it('posts straight to a lone bubble, or asks which bubble when there are several', async () => {
+  it('opens the composer from Post an update', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: 'Post an update' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/compose');
+    expect(mockPush).toHaveBeenLastCalledWith('/new-post');
   });
 
   it('shows prompts, and each opens its item', async () => {

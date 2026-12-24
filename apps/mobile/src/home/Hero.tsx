@@ -14,7 +14,7 @@ import { dailyGreeting } from './greeting';
 /** The intro to Home: a daily line for the member and the three things they most often want to do. */
 export function Hero({ name }: { name: string }) {
   const router = useRouter();
-  const { account, refresh } = useAccount();
+  const { refresh } = useAccount();
   const [joining, setJoining] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,9 +43,7 @@ export function Hero({ name }: { name: string }) {
   }
 
   function post() {
-    const bubbles = account?.bubbles ?? [];
-    if (bubbles.length === 1) router.push({ pathname: '/new-post', params: { bubbleId: bubbles[0]!.id } });
-    else router.push('/compose');
+    router.push('/new-post');
   }
 
   return (

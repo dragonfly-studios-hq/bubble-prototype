@@ -5,10 +5,13 @@ import { colors } from '@/theme';
 import { formatDuration, isVideoFile, remainingSlots } from './rules';
 import type { UploadItem } from './useUploads';
 
+/** What the tray needs of a file. Files not yet sent can use status 'ready' and no problem. */
+export type TrayItem = Pick<UploadItem, 'key' | 'file' | 'status'> & { problem?: string | null };
+
 type Props = {
-  items: UploadItem[];
+  items: TrayItem[];
   onPick: () => void;
-  onRetry: (key: string) => void;
+  onRetry?: (key: string) => void;
   onRemove: (key: string) => void;
 };
 
@@ -45,7 +48,7 @@ export function AttachmentTray({ items, onPick, onRetry, onRemove }: Props) {
               style={styles.remove}>
               <Text style={styles.removeText}>✕</Text>
             </Pressable>
-            {item.status === 'failed' ? (
+            {item.status === 'failed' && onRetry ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${noun} ${index + 1}`} onPress={() => onRetry(item.key)} style={styles.retry}>
                 <Text style={styles.retryText}>Retry</Text>
               </Pressable>
@@ -63,7 +66,7 @@ export function AttachmentTray({ items, onPick, onRetry, onRemove }: Props) {
   );
 }
 
-export function statusText(item: Pick<UploadItem, 'status' | 'problem'>) {
+export function statusText(item: Pick<TrayItem, 'status' | 'problem'>) {
   if (item.status === 'ready') return 'ready';
   if (item.status === 'uploading') return 'uploading';
   return item.problem ?? 'failed';

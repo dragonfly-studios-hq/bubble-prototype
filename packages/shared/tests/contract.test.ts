@@ -977,6 +977,22 @@ describe('catch up against the real migration', () => {
   it('refuses a bad limit', async () => {
     expect(await code(hal.listCatchUp({ limit: 500 }))).toBe('invalid_input');
   });
+
+  it('shows a post shared into two bubbles as one card with both copies', async () => {
+    const other = (await gus.createBubble({ name: 'Second club', requestId: stamp(5) })).bubbleId;
+    try {
+      await hal.joinWithLink((await gus.createInviteLink(other)).token);
+      const crosspostId = stamp(6);
+      const one = await gus.createPost({ bubbleId, kind: 'update', body: 'Both clubs', requestId: stamp(7), crosspostId });
+      const two = await gus.createPost({ bubbleId: other, kind: 'update', body: 'Both clubs', requestId: stamp(8), crosspostId });
+      const card = (await hal.listCatchUp()).items.find((i) => i.kind === 'post' && i.copies.some((c) => c.post.id === one.id));
+      expect(card?.kind === 'post' && card.copies.map((c) => c.post.id).sort()).toEqual([one.id, two.id].sort());
+      expect(await code(gus.createPost({ bubbleId: other, kind: 'update', body: 'Twice', requestId: stamp(9), crosspostId }))).toBe('invalid_input');
+      expect(await code(hal.createPost({ bubbleId, kind: 'update', body: 'Mine', requestId: stamp(10), crosspostId }))).toBe('invalid_input');
+    } finally {
+      await gus.closeBubble(other);
+    }
+  });
 });
 
 describe('bubble activity against the real migration', () => {

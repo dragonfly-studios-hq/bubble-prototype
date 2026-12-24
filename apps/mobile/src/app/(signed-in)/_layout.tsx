@@ -66,7 +66,6 @@ function Gate() {
             ),
           })}
         />
-        <Stack.Screen name="compose" options={{ headerShown: true, title: 'Post to…', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />

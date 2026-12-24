@@ -17,7 +17,7 @@ import {
 } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { createPost: jest.fn(), beginUpload: jest.fn() },
+  api: { createPost: jest.fn(), beginUpload: jest.fn(), listContacts: jest.fn().mockResolvedValue([]) },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn() },
 }));
 jest.mock('@/media/pick', () => ({ pickFiles: jest.fn() }));
@@ -25,6 +25,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack }),
   useLocalSearchParams: () => ({ bubbleId: 'b-1' }),
 }));
+jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { bubbles: [{ id: 'b-1', name: 'Book Club', role: 'member' }] } }) }));
 const mockBack = jest.fn();
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}` }));
@@ -94,48 +95,38 @@ describe('composer with files', () => {
     await screen.findByLabelText('photo 1, ready');
   }
 
-  it('uploads a picked photo and posts it without any text', async () => {
+  it('uploads a picked photo when you post, and posts it without any text', async () => {
     mockApi.createPost.mockResolvedValue({} as Post);
     await addPhoto();
-    expect(mockMedia.uploadFile).toHaveBeenCalledWith('b-1/m-1', expect.any(ArrayBuffer), 'image/jpeg');
+    expect(mockMedia.uploadFile).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
+    expect(mockApi.beginUpload).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', contentType: 'image/jpeg' }));
+    expect(mockMedia.uploadFile).toHaveBeenCalledWith('b-1/m-1', expect.any(ArrayBuffer), 'image/jpeg');
     expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({ body: '', mediaIds: ['00000000-0000-4000-8000-00000000000a'] });
     expect(mockBack).toHaveBeenCalled();
   });
 
-  it('blocks posting while a file is uploading', async () => {
-    mockMedia.finishUpload.mockReturnValue(new Promise(() => {}));
-    render(<NewPost />);
-    fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
-    await screen.findByLabelText('photo 1, uploading');
-    expect(screen.getByRole('button', { name: 'Post' }).props.accessibilityState.disabled).toBe(true);
-  });
-
   it('lets a failed upload be retried without reserving a second slot, then posts', async () => {
+    mockApi.createPost.mockResolvedValue({} as Post);
     mockMedia.uploadFile.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
-    render(<NewPost />);
-    fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
-    await screen.findByLabelText('photo 1, Could not reach Bubble.');
-
+    await addPhoto();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Retry or remove the files that didn’t upload, then post.')).toBeTruthy();
+    expect(await screen.findByText('Could not reach Bubble.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Retry photo 1' }));
-    await screen.findByLabelText('photo 1, ready');
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
     expect(mockApi.beginUpload).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Retry or remove the files that didn’t upload, then post.')).toBeNull();
   });
 
-  it('offers no retry for a file the server refused, only removal', async () => {
+  it('removes a file the server refused and says so, without posting', async () => {
     mockMedia.finishUpload.mockRejectedValueOnce(new BubbleError('invalid_input', 'That file isn’t a supported photo or video.'));
-    render(<NewPost />);
-    fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
-    await screen.findByLabelText('photo 1, That file isn’t a supported photo or video.');
-    expect(screen.queryByRole('button', { name: 'Retry photo 1' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Remove photo 1' }));
+    await addPhoto();
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    expect(await screen.findByText(/That file isn’t a supported photo or video\. We removed it/)).toBeTruthy();
     expect(screen.queryByLabelText(/^photo 1/)).toBeNull();
+    expect(mockApi.createPost).not.toHaveBeenCalled();
   });
 
   it('shows why a chosen file was turned down', async () => {

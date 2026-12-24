@@ -2,8 +2,8 @@ import { toBubbleError, type UploadReservation } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useState } from 'react';
 
-import { api, media } from '@/lib/supabase';
 import type { PreparedFile } from './rules';
+import { transferFile, type UploadTarget } from './transfer';
 
 export type UploadStatus = 'uploading' | 'ready' | 'failed' | 'rejected';
 
@@ -16,9 +16,6 @@ export type UploadItem = {
   requestId: string;
   reservation: UploadReservation | null;
 };
-
-/** Where the files are going: a bubble's post, or a direct conversation with one person. */
-export type UploadTarget = string | { recipientId: string };
 
 /**
  * Files chosen for a post or message. Each one uploads as soon as it is picked: reserve a slot, send the bytes, then ask the
@@ -36,23 +33,9 @@ export function useUploads(target: UploadTarget) {
   const send = useCallback(
     async (item: UploadItem) => {
       patch(item.key, { status: 'uploading', problem: null });
-      let reservation = item.reservation;
       try {
-        const details = {
-          contentType: item.file.contentType,
-          byteSize: item.file.byteSize,
-          durationMs: item.file.durationMs,
-          width: item.file.width,
-          height: item.file.height,
-          requestId: item.requestId,
-        };
-        reservation ??= recipientId
-          ? await api.beginDmUpload({ recipientId, ...details })
-          : await api.beginUpload({ bubbleId: bubbleId!, ...details });
-        patch(item.key, { reservation });
-        const bytes = await (await fetch(item.file.uri)).arrayBuffer();
-        await media.uploadFile(reservation.path, bytes, item.file.contentType);
-        await media.finishUpload(reservation.mediaId);
+        const where = recipientId ? { recipientId } : bubbleId!;
+        await transferFile(where, item.file, item.requestId, item.reservation, (reservation) => patch(item.key, { reservation }));
         patch(item.key, { status: 'ready' });
       } catch (error) {
         const failure = toBubbleError(error);

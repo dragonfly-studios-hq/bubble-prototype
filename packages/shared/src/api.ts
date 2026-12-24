@@ -111,6 +111,8 @@ export function createApi(client: RpcClient) {
       activity?: s.ActivityInput;
       /** Ready uploads (see beginUpload and createMediaApi), in display order. A post with files may have no text. */
       mediaIds?: string[];
+      /** The same id on each copy of a post shared into several bubbles, so Catch up shows them as one card. */
+      crosspostId?: string | null;
     }) => {
       const isActivity = input.kind === 'activity';
       const activity = isActivity ? parseInput(s.activityInput, input.activity) : null;
@@ -127,6 +129,7 @@ export function createApi(client: RpcClient) {
           p_title: activity?.title ?? null,
           p_verdict: activity?.verdict ?? null,
           p_media: mediaIds,
+          p_crosspost: input.crosspostId ? parseInput(z.guid(), input.crosspostId) : null,
         },
         s.post,
       );

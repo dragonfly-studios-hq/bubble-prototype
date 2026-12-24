@@ -10,6 +10,7 @@ import { api } from '@/lib/supabase';
 jest.mock('@/lib/supabase', () => ({
   api: {
     createPost: jest.fn(),
+    listContacts: jest.fn().mockResolvedValue([]),
     getPost: jest.fn(),
     editPost: jest.fn(),
     deletePost: jest.fn(),
@@ -33,7 +34,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${S
 const mockUser = { id: 'u-me' };
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: mockUser } }) }));
 let mockRole: 'admin' | 'member' = 'member';
-jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { bubbles: [{ id: 'b-1', role: mockRole }] } }) }));
+jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { bubbles: [{ id: 'b-1', name: 'Book Club', role: mockRole }] } }) }));
 
 const post = (overrides: Partial<Post> = {}): Post => ({
   id: 'p-1',
@@ -123,17 +124,22 @@ describe('new post', () => {
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await screen.findByText('Could not reach Bubble.');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
     const [first, second] = mockApi.createPost.mock.calls.map(([input]) => input);
     expect(second!.requestId).toBe(first!.requestId);
     expect(mockBack).toHaveBeenCalled();
 
+    screen.unmount();
     mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await screen.findByText('Could not reach Bubble.');
     fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day!');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(3));
-    expect(mockApi.createPost.mock.calls[2]![0].requestId).not.toBe(first!.requestId);
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(4));
+    expect(mockApi.createPost.mock.calls[3]![0].requestId).not.toBe(mockApi.createPost.mock.calls[2]![0].requestId);
   });
 
   it('sends the chosen post type and refuses an empty post', async () => {
@@ -169,6 +175,11 @@ describe('new post', () => {
       activity: { type: 'watched', title: 'Dune 3', verdict: null },
     });
 
+    // The first post went out, which closes the screen; start another with a recommendation.
+    screen.unmount();
+    render(<NewPost />);
+    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
+    fireEvent.changeText(screen.getByLabelText('Where did you eat?'), 'Ramen');
     fireEvent.press(screen.getByRole('radio', { name: 'Highly recommend' }));
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
