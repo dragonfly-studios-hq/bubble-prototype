@@ -5,10 +5,12 @@ import { BubbleError, type Bubble, type Contact, type DmConversation, type DmMes
 import { MembersList } from '@/bubbles/MembersList';
 import Conversation from '@/app/(signed-in)/messages/[userId]';
 import NewMessage from '@/app/(signed-in)/messages/new';
+import Inbox from '@/app/(signed-in)/(tabs)/inbox';
 import { api, media } from '@/lib/supabase';
 import { pickFiles } from '@/media/pick';
 import {
   badgeText,
+  initialOf,
   contactDetail,
   filterContacts,
   sendBlockReason,
@@ -28,6 +30,7 @@ jest.mock('@/lib/supabase', () => ({
     removeConnection: jest.fn(),
     listContacts: jest.fn(),
     beginDmUpload: jest.fn(),
+    listDms: jest.fn(),
   },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn() },
 }));
@@ -38,6 +41,7 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), replace: mockReplace, push: mockPush }),
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (callback: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(callback, [callback]),
   // The header button is rendered so the options menu can be opened.
   Stack: { Screen: ({ options }: { options?: { headerRight?: () => unknown } }) => options?.headerRight?.() ?? null },
 }));
@@ -139,6 +143,33 @@ describe('message rules', () => {
   it('describes a contact by shared bubbles, or as introduced when there are none', () => {
     expect(contactDetail({ userId: '1', displayName: 'Cara', bubbles: ['Book club', 'Hiking'], blockedByMe: false })).toBe('Book club · Hiking');
     expect(contactDetail({ userId: '2', displayName: 'Fay', bubbles: [], blockedByMe: false })).toBe('Introduced');
+  });
+});
+
+describe('inbox', () => {
+  it('takes the first letter of a name for the avatar', () => {
+    expect([initialOf('cara'), initialOf('  Éva Lu'), initialOf('')]).toEqual(['C', 'É', '?']);
+  });
+
+  it('lists conversations with an initial and the unread count, and opens one', async () => {
+    mockApi.listDms.mockResolvedValue({
+      items: [thread({ unread: 2 }), thread({ id: null, other: { userId: 'u-dan', displayName: 'Dan' }, unread: 0, lastMessage: null, lastMessageAt: null })],
+      nextCursor: null,
+      unreadTotal: 2,
+    });
+    render(<Inbox />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Cara, 2 unread messages, See you at six' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-cara' } });
+    expect(screen.getByText('C', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('D', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('starts a message from the compose icon', async () => {
+    mockApi.listDms.mockResolvedValue({ items: [], nextCursor: null, unreadTotal: 0 });
+    render(<Inbox />);
+    fireEvent.press(await screen.findByRole('button', { name: 'New message' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/messages/new');
+    expect(screen.getByText(/No messages yet/)).toBeTruthy();
   });
 });
 
