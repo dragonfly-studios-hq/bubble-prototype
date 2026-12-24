@@ -78,7 +78,7 @@ export type Database = {
 { Args: { "p_bubble": string }; Returns: Json
                            },
 "create_post":
-{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
+{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_crosspost"?: string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
                            },
 "decline_invite":
 { Args: { "p_invitation": string,"p_reason"?: string }; Returns: undefined
