@@ -267,6 +267,21 @@ export function createApi(client: RpcClient) {
         },
         s.planPage,
       ),
+    /** What other members posted or planned in your bubbles since you joined, newest first. */
+    listCatchUp: async (options: { before?: s.CatchUpCursor | null; limit?: number } = {}) =>
+      call(
+        'list_catch_up',
+        {
+          p_before_at: options.before?.at ?? null,
+          p_before_id: options.before?.id ?? null,
+          p_limit: parseInput(s.feedLimit.default(20), options.limit),
+        },
+        s.catchUpPage,
+      ),
+    /** Marks everything in Catch up as seen. */
+    markCatchUpSeen: async () => {
+      await call('mark_catch_up_seen', {}, done);
+    },
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */
