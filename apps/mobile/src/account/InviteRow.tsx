@@ -45,8 +45,8 @@ export function InviteRow({ invitation }: { invitation: ReceivedInvitation }) {
         </View>
         {declining ? null : (
           <View style={styles.choices}>
-            <Choice label={`Decline invitation to ${invitation.bubbleName}`} glyph="✕" tone="no" disabled={busy !== null} onPress={() => setDeclining(true)} />
-            <Choice label={`Accept invitation to ${invitation.bubbleName}`} glyph="✓" tone="yes" disabled={busy !== null} onPress={() => resolve('accept')} />
+            <Choice label={`Decline invitation to ${invitation.bubbleName}`} glyph="❌" disabled={busy !== null} onPress={() => setDeclining(true)} />
+            <Choice label={`Accept invitation to ${invitation.bubbleName}`} glyph="✅" disabled={busy !== null} onPress={() => resolve('accept')} />
           </View>
         )}
       </View>

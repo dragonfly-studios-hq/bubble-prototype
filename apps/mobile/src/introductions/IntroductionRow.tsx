@@ -5,26 +5,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Choice } from '@/ui/Choice';
-import { Glass } from '@/ui/Glass';
-import { Section } from '@/ui/Section';
 
-/** People someone you know would like you to meet. Renders nothing when there are none. */
-export function IntroductionsWidget({ introductions, onAnswered }: { introductions: Introduction[]; onAnswered(): Promise<void> | void }) {
-  if (introductions.length === 0) return null;
-  return (
-    <Section title="Introductions" hint="You’ll only be connected if you both say yes.">
-      <Glass>
-        {introductions.map((introduction, index) => (
-          <View key={introduction.id} style={index > 0 && styles.divider}>
-            <IntroductionRow introduction={introduction} onAnswered={onAnswered} />
-          </View>
-        ))}
-      </Glass>
-    </Section>
-  );
-}
-
-function IntroductionRow({ introduction, onAnswered }: { introduction: Introduction; onAnswered(): Promise<void> | void }) {
+/** One introduction: who, who introduced them, and a tick or cross. */
+export function IntroductionRow({ introduction, onAnswered }: { introduction: Introduction; onAnswered(): Promise<void> | void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { person, introducedBy } = introduction;
@@ -53,8 +36,8 @@ function IntroductionRow({ introduction, onAnswered }: { introduction: Introduct
           <Text style={styles.copy}>Introduced by {introducedBy.displayName}</Text>
         </View>
         <View style={styles.choices}>
-          <Choice label={`Decline introduction to ${person.displayName}`} glyph="✕" tone="no" disabled={busy} onPress={() => void answer(false)} />
-          <Choice label={`Accept introduction to ${person.displayName}`} glyph="✓" tone="yes" disabled={busy} onPress={() => void answer(true)} />
+          <Choice label={`Decline introduction to ${person.displayName}`} glyph="❌" disabled={busy} onPress={() => void answer(false)} />
+          <Choice label={`Accept introduction to ${person.displayName}`} glyph="✅" disabled={busy} onPress={() => void answer(true)} />
         </View>
       </View>
       {problem ? (
@@ -67,7 +50,6 @@ function IntroductionRow({ introduction, onAnswered }: { introduction: Introduct
 }
 
 const styles = StyleSheet.create({
-  divider: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth },
   row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   text: { flex: 1, gap: 2 },

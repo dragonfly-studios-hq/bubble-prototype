@@ -1,9 +1,7 @@
-import type { EventSummary, HomeAction, HomeThread, PinnedBubble } from '@bubble/shared';
+import type { BubbleActivity, EventSummary, HomeAction, PinnedBubble } from '@bubble/shared';
 import type { Href } from 'expo-router';
 
 import { deviceTimeZone, formatClock, formatDay } from '@/events/rules';
-import { postSummary } from '@/feed/rules';
-import { threadPreviewLine, unreadLabel } from '@/messages/rules';
 
 /** The day and clock time an instant has in a time zone, as 'YYYY-MM-DD' and 'HH:MM'. */
 export function zonedParts(iso: string, zone: string) {
@@ -63,37 +61,14 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
 
 export const actionsHidden = (count: number, shown: number) => Math.max(0, count - shown);
 
-/** Moves one pin up (-1) or down (+1). Returns the same list when it cannot move. */
-export function movePin(pins: PinnedBubble[], index: number, step: -1 | 1): PinnedBubble[] {
-  const target = index + step;
-  if (index < 0 || target < 0 || target >= pins.length) return pins;
-  const next = [...pins];
-  [next[index], next[target]] = [next[target]!, next[index]!];
-  return next;
-}
+/** '9+' past nine, so a pin's badge stays a small circle. */
+export const pinBadge = (count: number) => (count > 9 ? '9+' : String(count));
 
-const PREVIEW = 110;
-
-export function threadPreview(thread: HomeThread) {
-  if (thread.source === 'dm') return threadPreviewLine(thread.thread);
-  const text = postSummary(thread.post).replace(/\s+/g, ' ').trim();
-  return text.length > PREVIEW ? `${text.slice(0, PREVIEW - 1)}…` : text;
-}
-
-export function threadMeta(thread: HomeThread) {
-  if (thread.source === 'dm') return thread.thread.unread > 0 ? unreadLabel(thread.thread.unread) : 'Message';
-  const replies = thread.post.replyCount;
-  return `${thread.post.authorName}${replies > 0 ? ` · ${replies} ${replies === 1 ? 'reply' : 'replies'}` : ''}`;
-}
-
-/** Who or what a recent conversation is with: a bubble's name, or a person's. */
-export const threadTitle = (thread: HomeThread) => (thread.source === 'dm' ? thread.thread.other.displayName : thread.bubbleName);
-
-export const threadKey = (thread: HomeThread) => (thread.source === 'dm' ? `dm-${thread.thread.other.userId}` : `post-${thread.post.id}`);
-
-/** Where tapping a recent conversation goes. */
-export function threadHref(thread: HomeThread): Href {
-  return thread.source === 'dm'
-    ? { pathname: '/messages/[userId]', params: { userId: thread.thread.other.userId } }
-    : { pathname: '/post/[postId]', params: { postId: thread.post.id } };
+/** Pinned bubbles with their unread count, the one with the latest activity first. Quiet ones keep the order they were pinned in. */
+export function rankPins(pins: PinnedBubble[], activity: Map<string, BubbleActivity>): { id: string; name: string; unread: number }[] {
+  const latest = (id: string) => activity.get(id)?.last?.at ?? '';
+  return pins
+    .map((pin, order) => ({ ...pin, unread: activity.get(pin.id)?.unread ?? 0, order }))
+    .sort((a, b) => latest(b.id).localeCompare(latest(a.id)) || a.order - b.order)
+    .map(({ order: _order, ...pin }) => pin);
 }

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAccount } from '@/account/AccountProvider';
 import { orderInvitations } from '@/account/invitations';
 import { InviteRow } from '@/account/InviteRow';
-import { EmptyInvites } from '@/home/InvitesWidget';
+import { EmptyInvites } from '@/home/InvitesBlock';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Backdrop, Glass } from '@/ui/Glass';
