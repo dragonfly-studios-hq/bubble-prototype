@@ -433,6 +433,24 @@ describe('home against the real migration', () => {
     expect((await bob.getHome(10)).events.filter((e) => e.bubbleId === brunch).map((e) => e.id)).toEqual([event.id]);
   });
 
+  it('lists upcoming plans across bubbles, with a total and a cursor', async () => {
+    const ids = [
+      (await cara.createEvent({ ...base, bubbleId: brunch, title: 'Later', dates: [day(9)], requestId: asked(7) })).id,
+      (await cara.createEvent({ ...base, bubbleId: hiking, title: 'Sooner', dates: [day(8)], requestId: asked(8) })).id,
+    ];
+    const mine = (page: { items: { id: string }[] }) => page.items.filter((e) => ids.includes(e.id)).map((e) => e.id);
+    const all = await cara.listUpcomingPlans({ limit: 50 });
+    expect(mine(all)).toEqual([ids[1], ids[0]]);
+    expect(all.total).toBe(all.items.length);
+    const first = await cara.listUpcomingPlans({ limit: 1 });
+    expect(first.total).toBe(all.total);
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).not.toBeNull();
+    expect((await cara.listUpcomingPlans({ limit: 50, after: first.nextCursor })).items.map((e) => e.id)).not.toContain(first.items[0]?.id);
+    expect(mine(await bob.listUpcomingPlans({ limit: 50 }))).toEqual([ids[0]]);
+    expect(await code(cara.listUpcomingPlans({ limit: 0 }))).toBe('invalid_input');
+  });
+
   it('lists recent threads by their latest activity', async () => {
     const older = await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Older', requestId: asked(4) });
     await cara.createPost({ bubbleId: brunch, kind: 'update', body: 'Newer', requestId: asked(5) });

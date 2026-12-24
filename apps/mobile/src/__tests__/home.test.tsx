@@ -6,7 +6,7 @@ import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threa
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -74,6 +74,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
+  mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
 });
 
 const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
@@ -168,21 +169,46 @@ describe('home screen', () => {
     expect(screen.getByText('Pin a bubble from the Bubbles tab and it shows up here.')).toBeTruthy();
     expect(screen.queryByText('Invitations')).toBeNull();
     expect(screen.queryByText('Recent conversations')).toBeNull();
-    expect(screen.queryByText('Coming up')).toBeNull();
+    expect(screen.queryByText('Upcoming plans')).toBeNull();
     expect(screen.getByRole('button', { name: 'New bubble' })).toBeTruthy();
   });
 
-  it('shows prompts, recent threads and events, and each opens its item', async () => {
-    mockApi.getHome.mockResolvedValue(home({ actions: [rsvp], actionCount: 7, recent: [thread('Anyone read it?', 2)], events: [event()] }));
+  it('shows prompts and recent threads, and each opens its item', async () => {
+    mockApi.getHome.mockResolvedValue(home({ actions: [rsvp], actionCount: 7, recent: [thread('Anyone read it?', 2)] }));
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: /Say if you’re coming to Brunch/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
     expect(screen.getByText('6 more waiting for you.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /Book club, Grace · 2 replies, Anyone read it\?/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/post/[postId]', params: { postId: '00000000-0000-4000-8000-00000000a001' } });
-    expect(screen.getByText('Coming up')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: /^Brunch,/ }));
+  });
+
+  it('lists upcoming plans with their bubble, answers one in place and opens it', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event()], total: 1, nextCursor: null });
+    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'maybe', counts: { yes: 1, maybe: 1, no: 0 } } as never);
+    render(<Landing />);
+    expect(await screen.findByText('Upcoming plans')).toBeTruthy();
+    expect(screen.getByText('Book club')).toBeTruthy();
+    expect(screen.queryByText(/Show all/)).toBeNull();
+    fireEvent.press(screen.getByRole('radio', { name: 'Maybe' }));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'maybe'));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Maybe' }).props.accessibilityState.selected).toBe(true));
+    fireEvent.press(screen.getByRole('button', { name: /^Brunch, Book club,/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
+  });
+
+  it('clears an answer by tapping it again, and shows five with a way to see all of them', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    const plans = Array.from({ length: 6 }, (_, n) => event({ id: `00000000-0000-4000-8000-00000000e10${n}`, title: `Plan ${n}`, myResponse: n === 0 ? 'yes' : null }));
+    mockApi.listUpcomingPlans.mockResolvedValue({ items: plans.slice(0, 5), total: 6, nextCursor: { at: '2030-03-02T18:30:00Z', id: plans[4]!.id } });
+    mockApi.setRsvp.mockResolvedValue({ ...plans[0]!, myResponse: null } as never);
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Show all (6)' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/plans');
+    expect(screen.queryByText('Plan 5')).toBeNull();
+    fireEvent.press(screen.getAllByRole('radio', { name: 'Yes' })[0]!);
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(plans[0]!.id, null));
   });
 
   it('answers an invitation from the widget with a tick', async () => {

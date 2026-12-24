@@ -18,6 +18,7 @@ export type {
   EventDetail,
   EventLocationKind,
   EventPage,
+  PlanPage,
   EventRepeat,
   EventScope,
   EventStatus,

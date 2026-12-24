@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/account/AccountProvider';
@@ -50,8 +50,22 @@ function Gate() {
         <Stack.Screen name="feed/[id]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
-        <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Get-together', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="edit-event/[eventId]" options={{ headerShown: true, title: 'Edit get-together', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Get-together', headerBackTitle: 'Back', presentation: 'modal' }} />
+        <Stack.Screen
+          name="edit-event/[eventId]"
+          options={({ navigation }) => ({
+            headerShown: true,
+            title: 'Edit get-together',
+            headerBackTitle: 'Cancel',
+            // Opened from the plan frame, which has no back button of its own to show.
+            headerLeft: () => (
+              <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={8} onPress={() => navigation.goBack()}>
+                <Text style={styles.headerAction}>Cancel</Text>
+              </Pressable>
+            ),
+          })}
+        />
         <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
@@ -79,6 +93,7 @@ export default function Layout() {
 }
 
 const styles = StyleSheet.create({
+  headerAction: { color: colors.brand, fontSize: 17, fontWeight: '600' },
   screen: { flex: 1, backgroundColor: colors.canvas },
   body: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '700' },

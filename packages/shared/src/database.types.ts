@@ -173,6 +173,9 @@ export type Database = {
 "list_reports":
 { Args: { "p_bubble": string }; Returns: Json
                            },
+"list_upcoming_plans":
+{ Args: { "p_after_at"?: string,"p_after_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
                            },

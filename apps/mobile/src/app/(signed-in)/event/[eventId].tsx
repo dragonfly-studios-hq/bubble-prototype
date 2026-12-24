@@ -187,7 +187,20 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
 
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen options={{ title: event.title }} />
+      <Stack.Screen
+        options={{
+          title: event.title,
+          headerLeft: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              hitSlop={8}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+              <Text style={styles.close}>Close</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <ScrollView
         contentContainerStyle={styles.body}
         contentInsetAdjustmentBehavior="automatic"
@@ -297,6 +310,7 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
 }
 
 const styles = StyleSheet.create({
+  close: { color: colors.brand, fontSize: 17, fontWeight: '600' },
   screen: { flex: 1, backgroundColor: colors.canvas },
   body: { gap: 24, padding: 20, paddingBottom: 40 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },

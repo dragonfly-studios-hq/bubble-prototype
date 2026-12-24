@@ -271,6 +271,8 @@ export const eventDetail = eventSummary.extend({
 });
 export const eventCursor = z.object({ at: timestamp, id });
 export const eventPage = z.object({ items: z.array(eventSummary), nextCursor: eventCursor.nullable() });
+/** Upcoming plans across all bubbles; `total` counts every one, not just this page. */
+export const planPage = eventPage.extend({ total: z.number() });
 
 const actionBase = { id, bubbleName: z.string(), dueAt: timestamp.nullable() };
 /** Something only this member can do. `id` is the thing to open: an invitation, a bubble or a gathering. */
@@ -498,6 +500,7 @@ export type RsvpResponse = z.infer<typeof rsvpResponse>;
 export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
 export type EventPage = z.infer<typeof eventPage>;
+export type PlanPage = z.infer<typeof planPage>;
 export type HomeAction = z.infer<typeof homeAction>;
 export type PinnedBubble = z.infer<typeof pinnedBubble>;
 export type HomeThread = z.infer<typeof homeThread>;
