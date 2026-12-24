@@ -12,8 +12,10 @@ import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Backdrop, Glass } from '@/ui/Glass';
+import { Divider } from '@/ui/Divider';
+import { Backdrop } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
+import { ScreenTitle } from '@/ui/ScreenTitle';
 
 export default function Bubbles() {
   const router = useRouter();
@@ -96,7 +98,7 @@ export default function Bubbles() {
             hitSlop={8}
             onPress={() => void togglePin(bubble.id, !isPinned)}
             style={[styles.pin, busy && styles.pressed]}>
-            <Icon name={isPinned ? 'pin.fill' : 'pin'} size={18} color={isPinned ? colors.brand : '#b9aec2'} />
+            <Icon name={isPinned ? 'pin.fill' : 'pin'} size={18} color={isPinned ? colors.ink : '#c4bacb'} />
           </Pressable>
         ) : null}
       </View>
@@ -111,13 +113,14 @@ export default function Bubbles() {
             {title}
           </Text>
         ) : null}
-        <Glass style={styles.list}>
+        <View>
           {bubbles.map((bubble, index) => (
-            <View key={bubble.id} style={index > 0 && styles.divided}>
+            <View key={bubble.id}>
+              {index > 0 ? <Divider /> : null}
               {row(bubble, isPinned)}
             </View>
           ))}
-        </Glass>
+        </View>
       </View>
     );
 
@@ -128,19 +131,19 @@ export default function Bubbles() {
           contentContainerStyle={styles.body}
           contentInsetAdjustmentBehavior="automatic"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}>
-          <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Bubbles
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Create a bubble"
-              hitSlop={8}
-              onPress={() => router.push('/create-bubble')}
-              style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-              <Icon name="plus" size={22} color={colors.brand} />
-            </Pressable>
-          </View>
+          <ScreenTitle
+            title="Bubbles"
+            action={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Create a bubble"
+                hitSlop={8}
+                onPress={() => router.push('/create-bubble')}
+                style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+                <Icon name="plus" size={22} color={colors.ink} />
+              </Pressable>
+            }
+          />
           {section('Pinned', pinned, true)}
           {section('Unread', unread, false)}
           {section('All bubbles', rest, false)}
@@ -163,16 +166,12 @@ export default function Bubbles() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { gap: 24, padding: 24 },
-  titleRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
+  body: { gap: 28, paddingHorizontal: 24, paddingVertical: 16 },
   add: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
-  group: { gap: 10 },
+  group: { gap: 6 },
   heading: { color: colors.quiet, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
-  list: { overflow: 'hidden' },
-  divided: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth },
   row: { alignItems: 'center', flexDirection: 'row' },
-  main: { flex: 1, gap: 3, paddingBottom: 14, paddingLeft: 16, paddingTop: 14 },
+  main: { flex: 1, gap: 4, paddingVertical: 16 },
   pressed: { opacity: 0.7 },
   line: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   name: { color: colors.ink, flexShrink: 1, fontSize: 18, fontWeight: '500' },
@@ -182,6 +181,6 @@ const styles = StyleSheet.create({
   news: { alignItems: 'center', flexDirection: 'row', gap: 5 },
   dot: { backgroundColor: colors.brand, borderRadius: 4, height: 8, width: 8 },
   newsText: { color: colors.brand, fontSize: 13, fontWeight: '600' },
-  pin: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 48 },
+  pin: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40 },
   error: { color: colors.danger, fontSize: 15 },
 });

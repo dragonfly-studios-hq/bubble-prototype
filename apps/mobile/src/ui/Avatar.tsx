@@ -13,5 +13,5 @@ export function Avatar({ initial, size = 44 }: { initial: string; size?: number 
 
 const styles = StyleSheet.create({
   circle: { alignItems: 'center', backgroundColor: '#e6dcf6', justifyContent: 'center' },
-  initial: { color: colors.brand, fontWeight: '600' },
+  initial: { color: colors.ink, fontWeight: '600' },
 });

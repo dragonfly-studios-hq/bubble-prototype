@@ -7,8 +7,10 @@ import { formatWhen } from '@/feed/rules';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
+import { Divider } from '@/ui/Divider';
 import { Backdrop } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
+import { ScreenTitle } from '@/ui/ScreenTitle';
 import { initialOf, threadPreviewLine, unreadLabel } from '@/messages/rules';
 import { UnreadBadge } from '@/messages/UnreadBadge';
 import { useInbox } from '@/messages/useInbox';
@@ -36,17 +38,19 @@ export default function Inbox() {
 
   const compose = (
     <View style={styles.head}>
-      <Text accessibilityRole="header" style={styles.title}>
-        Inbox
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="New message"
-        hitSlop={8}
-        onPress={() => router.push('/messages/new')}
-        style={({ pressed }) => [styles.compose, pressed && styles.pressed]}>
-        <Icon name="square.and.pencil" size={22} color={colors.brand} />
-      </Pressable>
+      <ScreenTitle
+        title="Inbox"
+        action={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New message"
+            hitSlop={8}
+            onPress={() => router.push('/messages/new')}
+            style={({ pressed }) => [styles.compose, pressed && styles.pressed]}>
+            <Icon name="square.and.pencil" size={22} color={colors.ink} />
+          </Pressable>
+        }
+      />
     </View>
   );
   return (
@@ -105,19 +109,17 @@ export default function Inbox() {
   );
 }
 
-const Separator = () => <View style={styles.separator} />;
+const Separator = () => <Divider inset={58} />;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12 },
-  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
+  head: { paddingBottom: 12 },
   compose: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
-  list: { padding: 24 },
+  list: { paddingHorizontal: 24, paddingVertical: 16 },
   center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   copy: { color: colors.quiet, fontSize: 18, paddingVertical: 12 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 14, paddingVertical: 12 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 14, paddingVertical: 14 },
   text: { flex: 1, gap: 3 },
-  separator: { backgroundColor: colors.edge, height: StyleSheet.hairlineWidth, marginLeft: 58 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   name: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '500' },

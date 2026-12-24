@@ -6,7 +6,9 @@ import { useAuth } from '@/auth/AuthProvider';
 import { DeletionPanel } from '@/safety/DeletionPanel';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Backdrop, Glass } from '@/ui/Glass';
+import { Divider } from '@/ui/Divider';
+import { Backdrop } from '@/ui/Glass';
+import { ScreenTitle } from '@/ui/ScreenTitle';
 
 export default function Profile() {
   const { account } = useAccount();
@@ -15,17 +17,16 @@ export default function Profile() {
     <Backdrop>
       <SafeAreaView edges={['top']} style={styles.screen}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
-          <Text accessibilityRole="header" style={styles.title}>
-            Profile
-          </Text>
+          <ScreenTitle title="Profile" />
           {account ? (
-            <Glass style={styles.card}>
+            <View style={styles.identity}>
               <Text style={styles.name}>{account.displayName}</Text>
               <Text style={styles.copy}>{account.email}</Text>
-            </Glass>
+            </View>
           ) : null}
+          <Divider />
           <View style={styles.actions}>
-            <Button label="Sign out" variant="quiet" onPress={() => signOut()} />
+            <Button label="Sign out" variant="plain" onPress={() => signOut()} />
           </View>
           <DeletionPanel />
         </ScrollView>
@@ -36,9 +37,8 @@ export default function Profile() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { gap: 20, padding: 24 },
-  title: { color: colors.ink, fontSize: 40, fontWeight: '700' },
-  card: { gap: 2, padding: 18 },
+  body: { gap: 20, paddingHorizontal: 24, paddingVertical: 16 },
+  identity: { gap: 4 },
   name: { color: colors.ink, fontSize: 22, fontWeight: '700' },
   copy: { color: colors.quiet, fontSize: 16 },
   actions: { gap: 8 },
