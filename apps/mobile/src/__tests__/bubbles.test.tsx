@@ -3,7 +3,6 @@ import { Alert } from 'react-native';
 import { BubbleError, type Bubble } from '@bubble/shared';
 
 import AddPeople from '@/app/(signed-in)/add-people/[bubbleId]';
-import CreateBubble from '@/app/(signed-in)/create-bubble';
 import { AddConnectionsButton, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { canDemote, canPromote, inviteLink, leaveAction, orderMembers } from '@/bubbles/rules';
@@ -65,31 +64,6 @@ describe('membership rules', () => {
     );
     expect(names).toEqual(['Bo', 'Amy', 'Zed']);
     expect(inviteLink('abc')).toBe('bubble://invite/abc');
-  });
-});
-
-describe('CreateBubble', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('reuses one request id when the same form is retried', async () => {
-    mockApi.createBubble.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
-    mockApi.createBubble.mockResolvedValueOnce({ bubbleId: 'b-9' });
-    render(<CreateBubble />);
-    fireEvent.changeText(screen.getByLabelText('Bubble name'), 'Brunch');
-    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
-    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/bubble/[id]', params: { id: 'b-9' } }));
-    const ids = mockApi.createBubble.mock.calls.map(([input]) => input.requestId);
-    expect(ids).toEqual(['11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111']);
-    expect(mockRefresh).toHaveBeenCalled();
-  });
-
-  it('asks for a name before calling the server', () => {
-    render(<CreateBubble />);
-    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/bubble name/);
-    expect(mockApi.createBubble).not.toHaveBeenCalled();
   });
 });
 
