@@ -86,6 +86,13 @@ describe('Bubbles tab', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
   });
 
+  it('still heads the list All bubbles when nothing is pinned or unread', async () => {
+    mockApi.getHome.mockResolvedValue(homeWith([]));
+    render(<BubblesTab />);
+    expect(await screen.findByRole('header', { name: 'All bubbles' })).toBeTruthy();
+    expect(screen.queryByText('Pinned')).toBeNull();
+  });
+
   it('shows what is new and the latest activity in an Unread section', async () => {
     mockApi.getHome.mockResolvedValue(homeWith([]));
     mockApi.listBubbleActivity.mockResolvedValue([entry(B3, 3, said(new Date().toISOString(), 'Next book picked'))]);

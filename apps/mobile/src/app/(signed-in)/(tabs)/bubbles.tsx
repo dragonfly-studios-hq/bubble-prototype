@@ -36,7 +36,6 @@ export default function Bubbles() {
 
   if (!account) return null;
   const { pinned, unread, rest } = sectionBubbles(account.bubbles, home?.pins.map((pin) => pin.id) ?? [], activity);
-  const showHeadings = [pinned, unread, rest].filter((list) => list.length > 0).length > 1;
 
   async function togglePin(id: string, pin: boolean) {
     setBusy(true);
@@ -108,11 +107,9 @@ export default function Bubbles() {
   const section = (title: string, bubbles: typeof account.bubbles, isPinned: boolean) =>
     bubbles.length === 0 ? null : (
       <View style={styles.group}>
-        {showHeadings ? (
-          <Text accessibilityRole="header" style={styles.heading}>
-            {title}
-          </Text>
-        ) : null}
+        <Text accessibilityRole="header" style={styles.heading}>
+          {title}
+        </Text>
         <View>
           {bubbles.map((bubble, index) => (
             <View key={bubble.id}>

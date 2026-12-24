@@ -14,7 +14,12 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="bubbles">
         <NativeTabs.Trigger.Label>Bubbles</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="forum" />
+        <NativeTabs.Trigger.Icon
+          src={{
+            default: require('../../../../assets/tab-bubbles.png'),
+            selected: require('../../../../assets/tab-bubbles-selected.png'),
+          }}
+        />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="inbox">
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
