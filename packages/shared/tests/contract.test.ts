@@ -903,6 +903,47 @@ describe('adding connections to a bubble against the real migration', () => {
   });
 });
 
+describe('catch up against the real migration', () => {
+  // Gus and Hal again, in a new bubble.
+  const gus = createApi(clientFor(8));
+  const hal = createApi(clientFor(9));
+  const stamp = (n: number) => `a2000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let bubbleId: string;
+
+  beforeAll(async () => {
+    bubbleId = (await gus.createBubble({ name: 'Catch club', requestId: stamp(1) })).bubbleId;
+    await hal.joinWithLink((await gus.createInviteLink(bubbleId)).token);
+  });
+  afterAll(async () => { await gus.closeBubble(bubbleId); });
+
+  it('shows what others posted and planned, tracks what is unread and marks it seen', async () => {
+    const post = await gus.createPost({ bubbleId, kind: 'update', body: 'Hello', requestId: stamp(2) });
+    const dinner = await gus.createEvent({
+      bubbleId, title: 'Dinner', dates: [new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)], timeZone: 'UTC',
+      time: '19:00', locationKind: 'in_person', place: 'Home', requestId: stamp(3),
+    });
+    const page = await hal.listCatchUp();
+    expect(page.unread).toBe(2);
+    expect(page.nextCursor).toBeNull();
+    expect(page.items).toMatchObject([
+      { kind: 'event', id: dinner.id, title: 'Dinner', unread: true, bubble: { id: bubbleId, name: 'Catch club' }, actor: { displayName: 'Gus' } },
+      { kind: 'post', id: post.id, postKind: 'update', title: null, unread: true },
+    ]);
+    expect((await gus.listCatchUp()).items).toEqual([]);
+
+    const first = await hal.listCatchUp({ limit: 1 });
+    expect(first.items.map((i) => i.id)).toEqual([dinner.id]);
+    expect((await hal.listCatchUp({ limit: 1, before: first.nextCursor })).items.map((i) => i.id)).toEqual([post.id]);
+
+    await hal.markCatchUpSeen();
+    expect(await hal.listCatchUp()).toMatchObject({ unread: 0, items: [{ unread: false }, { unread: false }] });
+  });
+
+  it('refuses a bad limit', async () => {
+    expect(await code(hal.listCatchUp({ limit: 500 }))).toBe('invalid_input');
+  });
+});
+
 describe('error mapping and ids', () => {
   it('maps transport and auth failures', () => {
     expect(toBubbleError(new TypeError('Failed to fetch')).code).toBe('network');

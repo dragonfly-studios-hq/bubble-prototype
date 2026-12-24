@@ -140,6 +140,9 @@ export type Database = {
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
                            },
+"list_catch_up":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
 "list_contacts":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -175,6 +178,9 @@ export type Database = {
                            },
 "list_upcoming_plans":
 { Args: { "p_after_at"?: string,"p_after_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"mark_catch_up_seen":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number

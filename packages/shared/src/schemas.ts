@@ -274,6 +274,22 @@ export const eventPage = z.object({ items: z.array(eventSummary), nextCursor: ev
 /** Upcoming plans across all bubbles; `total` counts every one, not just this page. */
 export const planPage = eventPage.extend({ total: z.number() });
 
+const catchUpBase = {
+  id,
+  at: timestamp,
+  bubble: z.object({ id, name: z.string() }),
+  actor: z.object({ userId: id, displayName: z.string() }),
+  unread: z.boolean(),
+};
+/** Something another member posted or planned. `id` is the post or the gathering to open. */
+export const catchUpItem = z.discriminatedUnion('kind', [
+  z.object({ ...catchUpBase, kind: z.literal('post'), postKind, title: z.string().nullable(), activityType: activityType.nullable() }),
+  z.object({ ...catchUpBase, kind: z.literal('event'), title: z.string() }),
+]);
+export const catchUpCursor = z.object({ at: timestamp, id });
+/** `unread` counts every unseen item, not just this page. */
+export const catchUpPage = z.object({ items: z.array(catchUpItem), nextCursor: catchUpCursor.nullable(), unread: z.number() });
+
 const actionBase = { id, bubbleName: z.string(), dueAt: timestamp.nullable() };
 /** Something only this member can do. `id` is the thing to open: an invitation, a bubble or a gathering. */
 export const homeAction = z.discriminatedUnion('kind', [
@@ -501,6 +517,9 @@ export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
 export type EventPage = z.infer<typeof eventPage>;
 export type PlanPage = z.infer<typeof planPage>;
+export type CatchUpItem = z.infer<typeof catchUpItem>;
+export type CatchUpCursor = z.infer<typeof catchUpCursor>;
+export type CatchUpPage = z.infer<typeof catchUpPage>;
 export type HomeAction = z.infer<typeof homeAction>;
 export type PinnedBubble = z.infer<typeof pinnedBubble>;
 export type HomeThread = z.infer<typeof homeThread>;

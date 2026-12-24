@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BubbleError, type EventSummary, type Home, type HomeAction, type HomeThread } from '@bubble/shared';
+import { BubbleError, type CatchUpItem, type EventSummary, type Home, type HomeAction, type HomeThread } from '@bubble/shared';
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threadPreview, viewerTime, zonedParts } from '@/home/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), markCatchUpSeen: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -75,6 +75,7 @@ beforeEach(() => {
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
+  mockApi.listCatchUp.mockResolvedValue({ items: [], nextCursor: null, unread: 0 });
 });
 
 const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
@@ -209,6 +210,30 @@ describe('home screen', () => {
     expect(screen.queryByText('Plan 5')).toBeNull();
     fireEvent.press(screen.getAllByRole('radio', { name: 'Yes' })[0]!);
     await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(plans[0]!.id, null));
+  });
+
+  it('shows the latest things others did, marks the new ones, and opens them', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    const base = { at: new Date().toISOString(), bubble: { id: B1, name: 'Book club' }, actor: { userId: 'u-other', displayName: 'Mary' } };
+    const items: CatchUpItem[] = [
+      { ...base, kind: 'event', id: E1, title: 'Brunch', unread: true },
+      { ...base, kind: 'post', id: '00000000-0000-4000-8000-00000000a009', postKind: 'activity', title: 'Pho Bar', activityType: 'ate', unread: false },
+    ];
+    const next = { at: base.at, id: E1 };
+    mockApi.listCatchUp.mockResolvedValue({ items, nextCursor: next, unread: 1 });
+    render(<Landing />);
+    expect(await screen.findByText('Catch up')).toBeTruthy();
+    expect(screen.getByText('1 new item')).toBeTruthy();
+    expect(screen.getByText('Mary created an event')).toBeTruthy();
+    expect(screen.getByText('Mary posted an activity')).toBeTruthy();
+    expect(screen.getByText('Pho Bar')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: /^New, Mary created an event, Brunch, Book club/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
+    fireEvent.press(screen.getByRole('button', { name: /^Mary posted an activity/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/post/[postId]', params: { postId: '00000000-0000-4000-8000-00000000a009' } });
+    fireEvent.press(screen.getByRole('button', { name: 'Show all' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/catch-up');
+    expect(mockApi.markCatchUpSeen).not.toHaveBeenCalled();
   });
 
   it('answers an invitation from the widget with a tick', async () => {

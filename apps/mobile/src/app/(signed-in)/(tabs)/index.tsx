@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
+import { CatchUpWidget, CATCH_UP_WIDGET_SIZE } from '@/catchup/CatchUpWidget';
+import { useCatchUp } from '@/catchup/useCatchUp';
 import { ActionRow } from '@/home/ActionRow';
 import { InvitesWidget } from '@/home/InvitesWidget';
 import { JoinWidget } from '@/home/JoinWidget';
@@ -39,6 +41,8 @@ export default function Home() {
   const intros = useIntroductions();
   const plans = useUpcomingPlans(WIDGET_SIZE);
   const { refresh: refreshPlans } = plans;
+  const catchUp = useCatchUp(CATCH_UP_WIDGET_SIZE);
+  const { refresh: refreshCatchUp } = catchUp;
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -50,8 +54,9 @@ export default function Home() {
       if (account) {
         void refresh();
         void refreshPlans();
+        void refreshCatchUp();
       }
-    }, [refresh, refreshPlans, account]),
+    }, [refresh, refreshPlans, refreshCatchUp, account]),
   );
 
   if (!account) return null;
@@ -73,7 +78,7 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshCatchUp()]);
     } finally {
       setRefreshing(false);
     }
@@ -131,6 +136,8 @@ export default function Home() {
         </Section>
 
         <PlansWidget plans={plans} />
+
+        <CatchUpWidget catchUp={catchUp} />
 
         {prompts.length > 0 ? (
           <Section title="Needs you">
