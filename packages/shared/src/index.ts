@@ -59,6 +59,7 @@ export type {
   Contact,
   Introduction,
   IntroductionCandidate,
+  InviteCandidate,
   DmConversation,
   DmList,
   DmListCursor,

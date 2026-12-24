@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
-import { InviteForm, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations, ReferForm, ReferralReview, type Act, type Issued } from '@/bubbles/InvitePanels';
+import { AddConnectionsButton, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations, ReferForm, ReferralReview, type Act, type Issued } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { MembersList } from '@/bubbles/MembersList';
 import { api } from '@/lib/supabase';
@@ -104,9 +104,9 @@ export default function BubbleInfo() {
             ) : null}
             <Section
               title="Invite people"
-              hint="New members can read this bubble’s existing posts and recommendations. Invite links work once and expire after 7 days. Email invitations are tied to one address.">
+              hint="New members can read this bubble’s existing posts and recommendations. Add people you’re connected with, or share an invite link that works once and expires after 7 days.">
+              <AddConnectionsButton bubble={bubble} busy={action.busy} />
               <InviteLinkButton bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
-              <InviteForm bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
             </Section>
             {bubble.inviteReplies.length > 0 ? (
               <Section title="Declined invitations" hint="Replies from the last 30 days.">

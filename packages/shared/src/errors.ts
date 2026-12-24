@@ -13,6 +13,7 @@ export type BubbleErrorCode =
   | 'last_admin'
   | 'too_many_pending'
   | 'already_member'
+  | 'already_invited'
   | 'already_connected'
   | 'not_member'
   | 'version_conflict'
@@ -41,6 +42,7 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/at least one admin|take over as admin/i, 'last_admin'],
   [/too many pending/i, 'too_many_pending'],
   [/already a member|already in that bubble/i, 'already_member'],
+  [/already has a pending invitation/i, 'already_invited'],
   [/already connected/i, 'already_connected'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed/i, 'version_conflict'],
