@@ -39,7 +39,7 @@ export default function Inbox() {
   const compose = (
     <View style={styles.head}>
       <ScreenTitle
-        title="Inbox"
+        title="Chats"
         action={
           <Pressable
             accessibilityRole="button"
