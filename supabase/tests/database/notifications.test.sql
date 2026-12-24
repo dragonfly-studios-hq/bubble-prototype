@@ -47,6 +47,8 @@ insert into bubble_private.bubbles (id, name, created_by) values ('b0000000-0000
 insert into tests.kv values ('bubble', 'b0000000-0000-4000-8000-000000000001');
 insert into bubble_private.members (bubble_id, user_id, role) values
   (tests.get('bubble'), tests.uid(1), 'admin'), (tests.get('bubble'), tests.uid(2), 'member');
+-- Joining is covered in its own section below; start the rest from a clean bell.
+delete from bubble_private.notifications;
 
 -- Replies ------------------------------------------------------------------------------------------------
 select tests.act_as(2);
@@ -87,12 +89,12 @@ select tests.act_as(1);
 select public.send_dm(tests.uid(2), 'first', tests.req(10));
 select public.send_dm(tests.uid(2), 'second', tests.req(11));
 reset role;
-select is(tests.kinds(2), 'message,reply', 'a conversation is one notification however many messages');
+select is(tests.kinds(2), 'reply', 'messages are not listed in the bell');
 select is((select count(*)::int from bubble_private.notifications where kind = 'message'), 1, 'stored once');
-select is(tests.count_for(2), 1, 'it is unread (the reply was already read)');
+select is(tests.count_for(2), 0, 'nor counted in it');
 select tests.act_as(2);
 select public.mark_read((public.get_dm(tests.uid(1)) -> 'thread' ->> 'id')::uuid, 2);
-select is(public.notification_count(), 0, 'reading the conversation clears its notification');
+select is(public.notification_count(), 0, 'reading the conversation leaves the bell at zero');
 reset role;
 
 -- Invitations ----------------------------------------------------------------------------------------------
@@ -125,6 +127,7 @@ select tests.act_as(3);
 select public.accept_invite(null, tests.get('invite3'));
 reset role;
 select is(tests.kinds(3), '', 'an accepted invitation disappears');
+delete from bubble_private.notifications where kind = 'member_joined';
 
 -- Reminders ----------------------------------------------------------------------------------------------
 insert into bubble_private.event_occurrences (id, bubble_id, organizer_id, title, location_kind, link, time_zone, local_time, local_date,
@@ -135,6 +138,7 @@ insert into bubble_private.event_occurrences (id, bubble_id, organizer_id, title
     'UTC', '10:00', current_date + 1, now() + interval '23 hours', 60, 'confirmed', now()),
   ('e0000000-0000-4000-8000-000000000003', tests.get('bubble'), tests.uid(1), 'Next month', 'online', 'https://example.test/m',
     'UTC', '10:00', current_date + 30, now() + interval '30 days', 60, 'confirmed', now() - interval '3 days');
+delete from bubble_private.notifications where kind = 'event_created';
 select tests.act_as(3);
 select public.set_rsvp('e0000000-0000-4000-8000-000000000001', 'no');
 reset role;
@@ -147,16 +151,16 @@ select is((select count(*)::int from bubble_private.notifications where event_id
   'an event planned inside its reminder window gets no reminder');
 select is((select count(*)::int from bubble_private.notifications where event_id = 'e0000000-0000-4000-8000-000000000003'), 0,
   'and one that is a month away gets none yet');
-select is(tests.kinds(2), 'reminder,message,reply', 'members see the reminder');
+select is(tests.kinds(2), 'reminder,reply', 'members see the reminder');
 select is(tests.kinds(3), '', 'someone who answered No does not');
 select tests.act_as(2);
 select public.set_rsvp('e0000000-0000-4000-8000-000000000001', 'no');
 reset role;
-select is(tests.kinds(2), 'message,reply', 'answering No withdraws a reminder');
+select is(tests.kinds(2), 'reply', 'answering No withdraws a reminder');
 select tests.act_as(2);
 select public.set_rsvp('e0000000-0000-4000-8000-000000000001', 'yes');
 reset role;
-select is(tests.kinds(2), 'reminder,message,reply', 'and changing your mind brings it back');
+select is(tests.kinds(2), 'reminder,reply', 'and changing your mind brings it back');
 update bubble_private.event_occurrences set starts_at = now() - interval '1 minute' where id = 'e0000000-0000-4000-8000-000000000001';
 select is(tests.kinds(1), 'reply', 'a reminder disappears once the event has started');
 update bubble_private.event_occurrences set starts_at = now() + interval '23 hours' where id = 'e0000000-0000-4000-8000-000000000001';
@@ -234,7 +238,7 @@ select is((select count(*)::int from bubble_private.push_jobs where status = 'pe
 select tests.act_as(1);
 select public.remove_member(tests.get('bubble'), tests.uid(2));
 reset role;
-select is(tests.kinds(2), 'message', 'a removed member keeps only their private messages');
+select is(tests.kinds(2), '', 'a removed member sees nothing about the bubble');
 select is(public.claim_push_jobs(10), '[]'::jsonb, 'and no pending alert about the bubble is delivered');
 select is(tests.count_for(2), 0, 'with nothing unread');
 
@@ -266,6 +270,93 @@ select throws_ilike($$select * from bubble_private.notifications$$, 'permission 
 select throws_ilike($$select * from bubble_private.device_tokens$$, 'permission denied%', 'nor are device tokens');
 select throws_ilike($$select public.claim_push_jobs(1)$$, 'permission denied%', 'members cannot run the push worker');
 reset role;
+-- Reactions, newcomers and new gatherings ----------------------------------------------------------------
+insert into bubble_private.bubbles (id, name, created_by) values ('b0000000-0000-4000-8000-000000000002', 'Hikers', tests.uid(1));
+insert into tests.kv values ('hikers', 'b0000000-0000-4000-8000-000000000002');
+delete from bubble_private.notifications;
+delete from bubble_private.push_jobs;
+insert into bubble_private.device_tokens (token, user_id, platform) values ('ExponentPushToken[alice-phone]', tests.uid(1), 'ios');
+insert into bubble_private.members (bubble_id, user_id, role) values (tests.get('hikers'), tests.uid(1), 'admin');
+insert into bubble_private.members (bubble_id, user_id) values (tests.get('hikers'), tests.uid(2));
+select is(tests.kinds(1), 'member_joined', 'an existing member hears that someone joined');
+select is(tests.kinds(2), '', 'the person who joined is not told');
+delete from bubble_private.notifications;
+
+select tests.act_as(1);
+insert into tests.kv select 'hpost', (public.create_post(tests.get('hikers'), 'update', 'Trail report', tests.req(40)))->>'id';
+select tests.act_as(2);
+select public.set_reaction(tests.get('hpost'), null, 'like', true);
+select public.set_reaction(tests.get('hpost'), null, 'love', true);
+reset role;
+select is(tests.kinds(1), 'reaction', 'the author hears about a reaction, once per person');
+select is(tests.kinds(2), '', 'and the reactor does not');
+select is(public.claim_push_jobs(10)::text ~ 'Someone reacted to you.', true, 'its push text is generic');
+select tests.act_as(2);
+select public.set_reaction(tests.get('hpost'), null, 'like', false);
+select public.set_reaction(tests.get('hpost'), null, 'love', false);
+reset role;
+select is(tests.kinds(1), '', 'taking the reactions back withdraws it');
+select tests.act_as(1);
+select public.set_reaction(tests.get('hpost'), null, 'like', true);
+reset role;
+select is(tests.kinds(1), '', 'reacting to your own post notifies nobody');
+select tests.act_as(2);
+insert into tests.kv select 'hreply', (public.add_reply(tests.get('hpost'), null, 'Nice', tests.req(41)))->>'id';
+select tests.act_as(1);
+select public.set_reaction(null, tests.get('hreply'), 'like', true);
+reset role;
+select is(tests.kinds(2), 'reaction', 'a reaction to a reply notifies the reply''s author');
+select is(tests.kinds(1), 'reply', 'and no one else');
+
+insert into bubble_private.members (bubble_id, user_id) values (tests.get('hikers'), tests.uid(3));
+select is(tests.kinds(1), 'member_joined,reply', 'every existing member hears about a newcomer');
+select is(tests.kinds(3), '', 'but the newcomer does not');
+select is(tests.kinds(2), 'member_joined,reaction', 'including the other members');
+select is(public.claim_push_jobs(20)::text ~ 'Someone new joined your bubble.', true, 'its push text is generic');
+update bubble_private.members set status = 'left', left_at = now() where bubble_id = tests.get('hikers') and user_id = tests.uid(3);
+select is(tests.kinds(2), 'reaction', 'it disappears once they leave');
+delete from bubble_private.notifications where kind = 'member_joined';
+update bubble_private.members set status = 'active', left_at = null where bubble_id = tests.get('hikers') and user_id = tests.uid(3);
+select is(tests.kinds(2), 'member_joined,reaction', 'and coming back is news again');
+
+delete from bubble_private.notifications;
+select tests.act_as(2);
+insert into tests.kv select 'hevent', (public.create_event(tests.get('hikers'), 'Summit', 'in_person', 'UTC', '08:00',
+  array[current_date + 5], tests.req(42), '', 'Trailhead', null, 120))->>'id';
+reset role;
+select is(tests.kinds(1), 'event_created', 'the bubble hears about a new gathering');
+select is(tests.kinds(3), 'event_created', 'every other member does');
+select is(tests.kinds(2), '', 'the organizer does not');
+select is(public.claim_push_jobs(20)::text ~ 'A new get-together was planned.', true, 'its push text is generic');
+select tests.act_as(2);
+select public.cancel_event(tests.get('hevent'), (public.get_event(tests.get('hevent'))->>'version')::int);
+reset role;
+select is(tests.kinds(1), '', 'a cancelled gathering disappears');
+
+delete from bubble_private.notifications;
+select tests.act_as(2);
+select public.create_event(tests.get('hikers'), 'Weekly walk', 'in_person', 'UTC', '07:00',
+  array[current_date + 3], tests.req(43), '', 'Park', null, 60, 'weekly', 4);
+reset role;
+select is((select count(*)::int from bubble_private.notifications where kind = 'event_created' and user_id = tests.uid(1)), 1,
+  'a repeating gathering is announced once');
+
+delete from bubble_private.notifications;
+insert into bubble_private.members (bubble_id, user_id) values (tests.get('hikers'), tests.uid(4));
+select tests.act_as(1);
+select public.set_block(tests.uid(4), true);
+reset role;
+delete from bubble_private.notifications;
+select tests.act_as(4);
+select public.set_reaction(tests.get('hpost'), null, 'wow', true);
+reset role;
+select is(tests.kinds(1), '', 'someone you blocked cannot reach you through a reaction');
+select tests.act_as(4);
+select public.create_event(tests.get('hikers'), 'Blocked plan', 'in_person', 'UTC', '07:00',
+  array[current_date + 4], tests.req(44), '', 'Park', null, 60);
+reset role;
+select is(tests.kinds(1), '', 'or through a gathering');
+
 select tests.act_as(4);
 select is(public.notification_count(), 0, 'a person with nothing has a zero count');
 reset role;

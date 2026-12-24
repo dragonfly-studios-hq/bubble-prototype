@@ -447,7 +447,7 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created']);
 export const notification = z.object({
   id,
   kind: notificationKind,

@@ -660,14 +660,44 @@ describe('notifications against the real migration', () => {
     await cara.sendDm({ recipientId: uid(2), body: 'one', requestId: asked(4) });
     await cara.sendDm({ recipientId: uid(2), body: 'two', requestId: asked(5) });
     const list = await bob.listNotifications();
-    expect(list.items.filter((n) => n.kind === 'message')).toHaveLength(1);
-    expect(list.unread).toBe(1);
+    expect(list.items.filter((n) => n.kind === 'message')).toHaveLength(0);
+    expect(list.unread).toBe(0);
     const convo = await bob.getDm(uid(3));
     await bob.markRead(convo.thread.id!, convo.messages[0]!.seq);
     expect(await bob.notificationCount()).toBe(0);
   });
 
+  it('tells people about reactions, newcomers and new gatherings', async () => {
+    const post = await bob.createPost({ bubbleId: club, kind: 'update', body: 'Bobs news', requestId: asked(10) });
+    await cara.setReaction({ postId: post.id }, 'love', true);
+    await cara.setReaction({ postId: post.id }, 'like', true);
+    const reacted = (await bob.listNotifications()).items.filter((n) => n.kind === 'reaction');
+    expect(reacted).toHaveLength(1);
+    expect(reacted[0]).toMatchObject({ postId: post.id, actor: { userId: uid(3) }, bubble: { id: club } });
+    await cara.setReaction({ postId: post.id }, 'love', false);
+    await cara.setReaction({ postId: post.id }, 'like', false);
+    expect((await bob.listNotifications()).items.filter((n) => n.kind === 'reaction')).toHaveLength(0);
+    await bob.setReaction({ postId: post.id }, 'like', true);
+    expect((await bob.listNotifications()).items.filter((n) => n.kind === 'reaction')).toHaveLength(0);
+
+    const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const picnic = await bob.createEvent({
+      bubbleId: club, title: 'Picnic', dates: [date], requestId: asked(11), timeZone: 'UTC', time: '18:30',
+      locationKind: 'in_person', place: 'The park',
+    });
+    const planned = (await cara.listNotifications()).items.filter((n) => n.kind === 'event_created');
+    expect(planned).toHaveLength(1);
+    expect(planned[0]).toMatchObject({ event: { id: picnic.id, title: 'Picnic' }, actor: { userId: uid(2) } });
+    expect((await bob.listNotifications()).items.filter((n) => n.kind === 'event_created')).toHaveLength(0);
+
+    const joined = (await cara.listNotifications()).items.filter((n) => n.kind === 'member_joined');
+    expect(joined).toHaveLength(1);
+    expect(joined[0]).toMatchObject({ actor: { userId: uid(2) }, bubble: { id: club } });
+  });
+
   it('pages with a cursor', async () => {
+    const post = await bob.createPost({ bubbleId: club, kind: 'update', body: 'Paging', requestId: asked(12) });
+    await cara.addReply({ postId: post.id, body: 'Another', requestId: asked(13) });
     const page = await bob.listNotifications({ limit: 1 });
     expect(page.items).toHaveLength(1);
     expect(page.nextCursor).not.toBeNull();

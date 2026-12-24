@@ -78,10 +78,27 @@ describe('what a notification says and where it leads', () => {
     expect(describeNotification(note({ kind: 'reminder', detail: '24h', event, actor: null })).title).toBe('Picnic is tomorrow');
   });
 
+  it('describes reactions, newcomers and new gatherings', () => {
+    expect(describeNotification(note({ kind: 'reaction' }))).toMatchObject({
+      title: 'Cara reacted to your reply',
+      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+    });
+    expect(describeNotification(note({ kind: 'reaction', replyId: null })).title).toBe('Cara reacted to your post');
+    expect(describeNotification(note({ kind: 'member_joined', postId: null, replyId: null }))).toMatchObject({
+      title: 'Cara joined Book club',
+      href: { pathname: '/bubble/[id]', params: { id: 'b1' } },
+    });
+    const event = { id: 'e1', title: 'Picnic', startsAt: '2030-06-01T18:00:00Z', timeZone: 'UTC' };
+    const planned = describeNotification(note({ kind: 'event_created', postId: null, replyId: null, event }));
+    expect(planned).toMatchObject({ title: 'Cara planned Picnic', href: { pathname: '/event/[eventId]', params: { eventId: 'e1' } } });
+    expect(planned.detail).toContain('Book club');
+  });
+
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
+    expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');
     expect(pushDestination({ kind: 'surprise' })).toBeNull();
     expect(pushDestination(undefined)).toBeNull();
   });

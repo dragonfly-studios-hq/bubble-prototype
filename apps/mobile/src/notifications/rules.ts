@@ -33,6 +33,24 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: bubbleName(n),
         href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
       };
+    case 'reaction':
+      return {
+        title: `${who(n)} reacted to your ${n.replyId ? 'reply' : 'post'}`,
+        detail: bubbleName(n),
+        href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
+      };
+    case 'member_joined':
+      return {
+        title: `${who(n)} joined ${bubbleName(n)}`,
+        detail: null,
+        href: n.bubble ? { pathname: '/bubble/[id]', params: { id: n.bubble.id } } : '/',
+      };
+    case 'event_created':
+      return {
+        title: `${who(n)} planned ${n.event?.title ?? 'a get-together'}`,
+        detail: [bubbleName(n), n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)].filter(Boolean).join(' · '),
+        href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
+      };
     case 'reminder': {
       const soon = n.detail === '1h';
       const title = n.event?.title ?? 'A get-together';
@@ -57,6 +75,9 @@ export function pushDestination(data: unknown): Href | null {
     case 'invitation':
       return '/';
     case 'reply':
+    case 'reaction':
+    case 'member_joined':
+    case 'event_created':
     case 'reminder':
       return '/notifications';
     default:
