@@ -13,12 +13,14 @@ type Props = {
   busy: boolean;
   /** Side padding; 16 lines up with a block heading, 0 inside a card that has its own. */
   inset?: number;
+  /** No vertical padding, for a row that sits inside something with its own spacing. */
+  flush?: boolean;
   onOpen(): void;
   onRespond(response: RsvpResponse): void;
 };
 
 /** One upcoming plan: what, where, when, and where the member stands, with a one-tap way to change their mind. */
-export function PlanRow({ event, bubbleName, busy, inset = 16, onOpen, onRespond }: Props) {
+export function PlanRow({ event, bubbleName, busy, inset = 16, flush, onOpen, onRespond }: Props) {
   const [choosing, setChoosing] = useState(false);
   const shown = inViewerZone(event);
   const where = describeWhere(shown);
@@ -31,7 +33,7 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, onOpen, onRespond
   }
 
   return (
-    <View style={[styles.row, { paddingHorizontal: inset }]}>
+    <View style={[styles.row, { paddingHorizontal: inset }, flush && styles.flush]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[event.title, bubbleName, describeWhen(shown), where].filter(Boolean).join(', ')}
@@ -80,6 +82,7 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, onOpen, onRespond
 
 const styles = StyleSheet.create({
   row: { gap: 10, paddingVertical: 12 },
+  flush: { paddingVertical: 0 },
   text: { gap: 2 },
   pressed: { opacity: 0.6 },
   title: { color: colors.ink, fontSize: 18, fontWeight: '700' },

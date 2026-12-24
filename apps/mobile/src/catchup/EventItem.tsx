@@ -30,7 +30,7 @@ export function EventItem({ item, working, onRespond }: Props) {
           <Text style={styles.needs}>Needs a date. Tap to vote</Text>
         </Pressable>
       ) : (
-        <PlanRow event={event} bubbleName={item.bubble.name} busy={working} inset={0} onOpen={open} onRespond={(response) => onRespond(event, response)} />
+        <PlanRow event={event} bubbleName={item.bubble.name} busy={working} inset={0} flush onOpen={open} onRespond={(response) => onRespond(event, response)} />
       )}
     </FeedCard>
   );
