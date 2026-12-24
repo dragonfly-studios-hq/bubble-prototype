@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 export default function TabsLayout() {
   const unread = useUnreadMessages();
   return (
-    <NativeTabs tintColor={colors.brand}>
+    <NativeTabs tintColor={colors.ink}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />

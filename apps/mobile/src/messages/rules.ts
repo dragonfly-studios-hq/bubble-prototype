@@ -7,6 +7,9 @@ export const badgeText = (count: number) => (count > 99 ? '99+' : String(count))
 
 export const unreadLabel = (count: number) => (count === 1 ? '1 unread message' : `${count} unread messages`);
 
+/** The first letter of a name, for an avatar. Profile photos come later. */
+export const initialOf = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '?';
+
 const clip = (text: string, max = PREVIEW) => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
