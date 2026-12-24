@@ -200,11 +200,11 @@ describe('conversation screen', () => {
   it('sends text once per draft and shows it straight away', async () => {
     mockApi.getDm.mockResolvedValue(convo());
     const sent: SentDm = { thread: thread({ lastSeq: 3, readSeq: 3 }), message: message(4, 'On my way', { senderId: 'u-me', seq: 3 }) };
-    mockApi.sendDm.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.')).mockResolvedValueOnce(sent);
+    mockApi.sendDm.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.')).mockResolvedValueOnce(sent);
     render(<Conversation />);
     fireEvent.changeText(await screen.findByLabelText('Message Cara'), '  On my way ');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText('Could not reach Bubble.')).toBeTruthy();
+    expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText('On my way')).toBeTruthy();
     const [first, retry] = mockApi.sendDm.mock.calls.map(([input]) => input);
@@ -303,7 +303,7 @@ describe('conversation screen', () => {
     expect(await screen.findByText('This conversation isn’t available')).toBeTruthy();
     unmount();
 
-    mockApi.getDm.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.')).mockResolvedValueOnce(convo());
+    mockApi.getDm.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.')).mockResolvedValueOnce(convo());
     render(<Conversation />);
     fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Dinner?')).toBeTruthy();

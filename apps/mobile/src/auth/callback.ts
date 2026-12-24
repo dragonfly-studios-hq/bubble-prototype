@@ -19,7 +19,7 @@ export function completeSignIn(client: Exchanger, params: CallbackParams): Promi
         error
           ? { ok: false, message: 'This sign-in link has expired or was opened on a different device. Request a new one.' }
           : { ok: true },
-      (): CallbackResult => ({ ok: false, message: 'Could not reach Bubble. Check your connection and try again.' }),
+      (): CallbackResult => ({ ok: false, message: 'Could not reach bubbled. Check your connection and try again.' }),
     );
     inFlight.set(code, pending);
   }

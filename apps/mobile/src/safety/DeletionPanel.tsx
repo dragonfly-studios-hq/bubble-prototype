@@ -53,7 +53,7 @@ export function DeletionPanel() {
       title="Delete account"
       hint={
         deletion
-          ? `Your account is scheduled to be deleted on ${deletionDate(deletion.deleteAfter)}. Until then you can use Bubbles as usual, or cancel.`
+          ? `Your account is scheduled to be deleted on ${deletionDate(deletion.deleteAfter)}. Until then you can use bubbled as usual, or cancel.`
           : 'Permanently deletes your profile and everything you’ve shared. There’s a 7 day wait first.'
       }>
       {state.status === 'error' ? <Text style={styles.error}>Couldn’t check your account. Try again later.</Text> : null}

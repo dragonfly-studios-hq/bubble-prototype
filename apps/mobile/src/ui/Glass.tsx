@@ -5,13 +5,13 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius } from '@/theme';
 
-type GlassProps = { children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean };
+type GlassProps = { children?: ReactNode; style?: StyleProp<ViewStyle>; interactive?: boolean; tint?: string };
 
 /** A Liquid Glass surface on iOS 26 and later; a soft white card with a hairline edge elsewhere. */
-export function Glass({ children, style, interactive }: GlassProps) {
+export function Glass({ children, style, interactive, tint }: GlassProps) {
   if (!isLiquidGlassAvailable()) return <View style={[styles.fallback, style]}>{children}</View>;
   return (
-    <GlassView glassEffectStyle="regular" isInteractive={interactive} style={[styles.glass, style]}>
+    <GlassView glassEffectStyle="regular" isInteractive={interactive} tintColor={tint} style={[styles.glass, style]}>
       {children}
     </GlassView>
   );

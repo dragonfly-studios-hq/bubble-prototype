@@ -33,7 +33,7 @@ describe('SignIn', () => {
     mockRequestSignInLink.mockRejectedValue(new TypeError('Failed to fetch'));
     render(<SignIn />);
     submit('ada@example.test');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not reach Bubble/));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not reach bubbled/));
     expect(screen.getByLabelText('Email address')).toBeTruthy();
   });
 });

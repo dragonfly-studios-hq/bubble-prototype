@@ -76,7 +76,7 @@ export default function NewPost() {
       changed(files.add)(picked.files);
       setPickProblem(picked.problems[0] ?? null);
     } catch {
-      setPickProblem('We couldn’t open your photos. Check that Bubble can access them in Settings.');
+      setPickProblem('We couldn’t open your photos. Check that bubbled can access them in Settings.');
     }
   }
 

@@ -109,10 +109,10 @@ describe('composer with files', () => {
 
   it('lets a failed upload be retried without reserving a second slot, then posts', async () => {
     mockApi.createPost.mockResolvedValue({} as Post);
-    mockMedia.uploadFile.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
+    mockMedia.uploadFile.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     await addPhoto();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Could not reach Bubble.')).toBeTruthy();
+    expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
 
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
