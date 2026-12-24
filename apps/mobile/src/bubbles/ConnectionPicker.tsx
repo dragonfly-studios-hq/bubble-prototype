@@ -6,16 +6,13 @@ import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 
-const FIRST = 5;
-
 type Load = { status: 'loading' } | { status: 'error'; problem: string } | { status: 'ready'; people: Contact[] };
 
-/** Your connections, searchable, with a tick to choose who to invite. Blocked people are left out. */
-export function ConnectionPicker({ selected, onToggle, locked }: { selected: ReadonlySet<string>; onToggle(person: Contact): void; locked?: boolean }) {
+/** Search your connections and tap to invite. Nobody is listed until you type, and the people you've chosen stay pinned on top. Blocked people are left out. */
+export function ConnectionPicker({ selected, onToggle, locked }: { selected: ReadonlyMap<string, Contact>; onToggle(person: Contact): void; locked?: boolean }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
-  const [all, setAll] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -30,8 +27,13 @@ export function ConnectionPicker({ selected, onToggle, locked }: { selected: Rea
 
   const people = load.status === 'ready' ? load.people : [];
   const needle = query.trim().toLowerCase();
-  const matches = needle ? people.filter((p) => p.displayName.toLowerCase().includes(needle)) : people;
-  const shown = needle || all ? matches : matches.slice(0, FIRST);
+  const matches = needle ? people.filter((p) => !selected.has(p.userId) && p.displayName.toLowerCase().includes(needle)) : [];
+  const alreadyChosen = needle ? people.some((p) => selected.has(p.userId) && p.displayName.toLowerCase().includes(needle)) : false;
+
+  function pick(person: Contact) {
+    onToggle(person);
+    setQuery('');
+  }
 
   return (
     <View style={styles.wrap}>
@@ -39,7 +41,6 @@ export function ConnectionPicker({ selected, onToggle, locked }: { selected: Rea
         <Text accessibilityRole="header" style={styles.title}>
           Invite people
         </Text>
-        {selected.size > 0 ? <Text style={styles.count}>{selected.size} selected</Text> : null}
       </View>
       {load.status === 'loading' ? (
         <ActivityIndicator color={colors.brand} style={styles.pad} />
@@ -59,6 +60,22 @@ export function ConnectionPicker({ selected, onToggle, locked }: { selected: Rea
         <Text style={styles.quiet}>Your connections show up here once you share a bubble with someone. Use an invite link to bring in someone new.</Text>
       ) : (
         <>
+          {selected.size > 0 ? (
+            <View style={styles.chips}>
+              {[...selected.values()].map((person) => (
+                <Pressable
+                  key={person.userId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${person.displayName}`}
+                  disabled={locked}
+                  onPress={() => onToggle(person)}
+                  style={({ pressed }) => [styles.chip, pressed && styles.dim]}>
+                  <Text style={styles.chipText}>{person.displayName}</Text>
+                  <Icon name="xmark" size={12} color="#fff" />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View style={styles.search}>
             <Icon name="magnifyingglass" size={18} />
             <TextInput
@@ -73,35 +90,26 @@ export function ConnectionPicker({ selected, onToggle, locked }: { selected: Rea
               value={query}
             />
           </View>
-          {shown.map((person) => {
-            const on = selected.has(person.userId);
-            return (
-              <Pressable
-                key={person.userId}
-                accessibilityRole="checkbox"
-                accessibilityLabel={`Invite ${person.displayName}`}
-                accessibilityState={{ checked: on, disabled: !!locked }}
-                disabled={locked}
-                onPress={() => onToggle(person)}
-                style={({ pressed }) => [styles.row, pressed && styles.dim]}>
-                <View style={styles.who}>
-                  <Text style={styles.name}>{person.displayName}</Text>
-                  {person.bubbles.length ? (
-                    <Text numberOfLines={1} style={styles.sub}>
-                      {person.bubbles.join(' · ')}
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={[styles.box, on && styles.boxOn]}>{on ? <Icon name="checkmark" size={14} color="#fff" /> : null}</View>
-              </Pressable>
-            );
-          })}
-          {needle && matches.length === 0 ? <Text style={styles.quiet}>No one called “{query.trim()}” in your connections.</Text> : null}
-          {!needle && !all && matches.length > FIRST ? (
-            <Pressable accessibilityRole="button" onPress={() => setAll(true)}>
-              <Text style={styles.link}>Show all {matches.length} people</Text>
+          {matches.map((person) => (
+            <Pressable
+              key={person.userId}
+              accessibilityRole="button"
+              accessibilityLabel={`Invite ${person.displayName}`}
+              disabled={locked}
+              onPress={() => pick(person)}
+              style={({ pressed }) => [styles.row, pressed && styles.dim]}>
+              <View style={styles.who}>
+                <Text style={styles.name}>{person.displayName}</Text>
+                {person.bubbles.length ? (
+                  <Text numberOfLines={1} style={styles.sub}>
+                    {person.bubbles.join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+              <Icon name="plus" size={18} color={colors.brand} />
             </Pressable>
-          ) : null}
+          ))}
+          {needle && matches.length === 0 && !alreadyChosen ? <Text style={styles.quiet}>No one called “{query.trim()}” in your connections.</Text> : null}
         </>
       )}
     </View>
@@ -112,7 +120,9 @@ const styles = StyleSheet.create({
   wrap: { gap: 10 },
   head: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   title: { color: colors.ink, fontSize: 20, fontWeight: '800' },
-  count: { color: colors.brand, fontSize: 14, fontWeight: '700' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { alignItems: 'center', backgroundColor: colors.ink, borderRadius: 18, flexDirection: 'row', gap: 8, minHeight: 36, paddingHorizontal: 14 },
+  chipText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   pad: { paddingVertical: 12 },
   quiet: { color: colors.quiet, fontSize: 15, lineHeight: 21 },
   link: { color: colors.brand, fontSize: 15, fontWeight: '700', paddingVertical: 6 },
@@ -123,6 +133,4 @@ const styles = StyleSheet.create({
   who: { flex: 1, gap: 2 },
   name: { color: colors.ink, fontSize: 17, fontWeight: '600' },
   sub: { color: colors.quiet, fontSize: 13 },
-  box: { alignItems: 'center', borderColor: colors.edge, borderRadius: 12, borderWidth: 2, height: 26, justifyContent: 'center', width: 26 },
-  boxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
 });

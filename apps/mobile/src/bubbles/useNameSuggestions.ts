@@ -22,5 +22,5 @@ export function useNameSuggestions(description: string) {
     };
   }, [description, round]);
 
-  return { ideas, shuffle: () => setRound((n) => n + 1) };
+  return { ideas: description.trim() ? ideas : [], shuffle: () => setRound((n) => n + 1) };
 }

@@ -25,6 +25,16 @@ beforeEach(() => {
 
 const pressCreate = () => fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
+const nameYourBubble = async (text: string) => {
+  type('Description', 'Hiking friends who love a Saturday trail');
+  fireEvent.press(await screen.findByRole('button', { name: 'Write my own name' }, { timeout: 2000 }));
+  type('Bubble name', text);
+};
+const invitePerson = async (search: string, label: string) => {
+  await screen.findByLabelText('Search your connections');
+  type('Search your connections', search);
+  fireEvent.press(await screen.findByLabelText(label));
+};
 
 describe('name ideas', () => {
   it('gives three themed names, a fresh set on shuffle, and nothing for a tiny description', () => {
@@ -45,7 +55,7 @@ describe('CreateBubble', () => {
     mockApi.createBubble.mockRejectedValueOnce(new BubbleError('network', 'Could not reach Bubble.'));
     mockApi.createBubble.mockResolvedValueOnce({ bubbleId: 'b-9' });
     render(<CreateBubble />);
-    type('Bubble name', 'Brunch');
+    await nameYourBubble('Brunch');
     pressCreate();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
     pressCreate();
@@ -72,26 +82,46 @@ describe('CreateBubble', () => {
     expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail' }));
   });
 
-  it('lets you write your own name instead', async () => {
+  it('shows no name ideas until there is a description', () => {
+    render(<CreateBubble />);
+    expect(screen.queryByRole('button', { name: 'Write my own name' })).toBeNull();
+    expect(screen.queryByLabelText('Bubble name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show other names' })).toBeNull();
+  });
+
+  it('turns Write my own into the name field, with no ideas beside it', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
     render(<CreateBubble />);
-    type('Description', 'Hiking friends who love a Saturday trail');
-    fireEvent.press(await screen.findByRole('button', { name: 'Write my own name' }, { timeout: 2000 }));
-    type('Bubble name', 'Sole Mates');
+    await nameYourBubble('Sole Mates');
+    expect(screen.queryByRole('button', { name: 'Write my own name' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Name it / })).toBeNull();
     pressCreate();
     await waitFor(() => expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Sole Mates' })));
   });
 
-  it('searches connections, leaves out blocked people, and invites the ones you tick', async () => {
+  it('brings the ideas back, and drops a typed name, when you go back to them', async () => {
+    render(<CreateBubble />);
+    await nameYourBubble('Sole Mates');
+    fireEvent.press(screen.getByRole('button', { name: 'Back to name ideas' }));
+    expect(await screen.findByRole('button', { name: 'Name it Summit Seekers' })).toBeTruthy();
+    pressCreate();
+    expect(screen.getByRole('alert')).toHaveTextContent(/bubble name/);
+  });
+
+  it('lists no connections until you search, leaves out blocked people, and pins who you add', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
     mockApi.inviteConnection.mockResolvedValue({ invitationId: 'i-1', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
-    expect(await screen.findByLabelText('Invite Mary')).toBeTruthy();
+    await screen.findByLabelText('Search your connections');
+    expect(screen.queryByLabelText('Invite Mary')).toBeNull();
+    type('Search your connections', 'b');
     expect(screen.queryByLabelText('Invite Blake')).toBeNull();
     type('Search your connections', 'car');
     expect(screen.queryByLabelText('Invite Mary')).toBeNull();
     fireEvent.press(screen.getByLabelText('Invite Cara'));
-    type('Bubble name', 'Brunch');
+    expect(screen.getByLabelText('Remove Cara')).toBeTruthy();
+    expect(screen.queryByLabelText('Invite Cara')).toBeNull();
+    await nameYourBubble('Brunch');
     pressCreate();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/bubble/[id]', params: { id: 'b-1' } }));
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(1);
@@ -99,12 +129,19 @@ describe('CreateBubble', () => {
     expect(mockApi.createInviteLink).not.toHaveBeenCalled();
   });
 
+  it('removes a pinned person with a tap', async () => {
+    render(<CreateBubble />);
+    await invitePerson('mar', 'Invite Mary');
+    fireEvent.press(screen.getByLabelText('Remove Mary'));
+    expect(screen.queryByLabelText('Remove Mary')).toBeNull();
+  });
+
   it('makes an invite link when asked and hands it over before opening the bubble', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
     mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token: 'tok', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
     fireEvent(screen.getByLabelText('Invite link'), 'valueChange', true);
-    type('Bubble name', 'Brunch');
+    await nameYourBubble('Brunch');
     pressCreate();
     expect(await screen.findByText('Your bubble is ready')).toBeTruthy();
     expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
@@ -119,9 +156,9 @@ describe('CreateBubble', () => {
     mockApi.inviteConnection.mockResolvedValueOnce({ invitationId: 'i-2', expiresAt: '2030-01-01T00:00:00Z' });
     mockApi.inviteConnection.mockResolvedValueOnce({ invitationId: 'i-1', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
-    fireEvent.press(await screen.findByLabelText('Invite Mary'));
-    fireEvent.press(screen.getByLabelText('Invite Cara'));
-    type('Bubble name', 'Brunch');
+    await invitePerson('mar', 'Invite Mary');
+    await invitePerson('car', 'Invite Cara');
+    await nameYourBubble('Brunch');
     pressCreate();
     expect(await screen.findByText(/Couldn’t invite Mary: Could not reach/)).toBeTruthy();
     expect(screen.getByText(/Invited 1 person/)).toBeTruthy();

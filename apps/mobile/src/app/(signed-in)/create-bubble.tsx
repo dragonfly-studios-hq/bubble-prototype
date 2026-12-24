@@ -66,7 +66,8 @@ export default function CreateBubble() {
   const [requestId] = useState(() => randomUUID());
   const { ideas, shuffle } = useNameSuggestions(description);
 
-  const showInput = writing || ideas.length === 0 || (name !== '' && !ideas.includes(name));
+  // Only a name that is on offer, or one you typed yourself, counts; ideas that have gone from the screen don't.
+  const chosenName = ideas.length === 0 ? '' : writing ? name : ideas.includes(name) ? name : '';
 
   function toggle(person: Contact) {
     setChosen((current) => {
@@ -77,7 +78,7 @@ export default function CreateBubble() {
   }
 
   async function submit() {
-    const parsed = schemas.createBubbleInput.safeParse({ name, description, requestId });
+    const parsed = schemas.createBubbleInput.safeParse({ name: chosenName, description, requestId });
     if (!parsed.success) {
       setFieldProblem(parsed.error.issues[0]?.message ?? 'Check the details and try again.');
       return;
@@ -133,7 +134,7 @@ export default function CreateBubble() {
           ) : null}
           {failed.length > 0 || linkProblem ? <Button label="Try again" variant="quiet" busy={retry.busy} onPress={again} /> : null}
           {token ? (
-            <IssuedCard bubbleName={name.trim()} issued={{ email: null, token }} onDone={() => open(bubbleId)} />
+            <IssuedCard bubbleName={chosenName.trim()} issued={{ email: null, token }} onDone={() => open(bubbleId)} />
           ) : (
             <Button label="Open bubble" onPress={() => open(bubbleId)} />
           )}
@@ -164,7 +165,33 @@ export default function CreateBubble() {
             <Text style={styles.counter}>
               {description.length}/{DESCRIPTION_MAX}
             </Text>
-            {ideas.length > 0 ? (
+            {ideas.length > 0 && writing ? (
+              <View style={styles.names}>
+                <View style={styles.namesHead}>
+                  <Text style={styles.hello}>Name it</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Back to name ideas"
+                    hitSlop={8}
+                    onPress={() => {
+                      setWriting(false);
+                      setName('');
+                    }}>
+                    <Text style={styles.shuffle}>See ideas</Text>
+                  </Pressable>
+                </View>
+                <TextInput
+                  accessibilityLabel="Bubble name"
+                  autoFocus
+                  maxLength={60}
+                  onChangeText={setName}
+                  placeholder="Type your bubble’s name"
+                  placeholderTextColor={colors.quiet}
+                  style={styles.nameInput}
+                  value={name}
+                />
+              </View>
+            ) : ideas.length > 0 ? (
               <View style={styles.names}>
                 <View style={styles.namesHead}>
                   <Text style={styles.hello}>Pick a name</Text>
@@ -173,17 +200,14 @@ export default function CreateBubble() {
                   </Pressable>
                 </View>
                 {ideas.map((idea) => {
-                  const on = name === idea && !writing;
+                  const on = chosenName === idea;
                   return (
                     <Pressable
                       key={idea}
                       accessibilityRole="button"
                       accessibilityLabel={`Name it ${idea}`}
                       accessibilityState={{ selected: on }}
-                      onPress={() => {
-                        setName(idea);
-                        setWriting(false);
-                      }}
+                      onPress={() => setName(idea)}
                       style={({ pressed }) => [styles.idea, on && styles.ideaOn, pressed && styles.dim]}>
                       <Text style={styles.ideaText}>{idea}</Text>
                       {on ? <Icon name="checkmark.circle.fill" size={22} color={colors.brand} /> : null}
@@ -193,35 +217,22 @@ export default function CreateBubble() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Write my own name"
-                  accessibilityState={{ selected: writing }}
-                  onPress={() => setWriting(true)}
-                  style={({ pressed }) => [styles.idea, writing && styles.ideaOn, pressed && styles.dim]}>
+                  onPress={() => {
+                    setWriting(true);
+                    setName('');
+                  }}
+                  style={({ pressed }) => [styles.idea, pressed && styles.dim]}>
                   <Text style={styles.ideaText}>Write my own</Text>
                   <Icon name="pencil" size={18} color={colors.brand} />
                 </Pressable>
               </View>
             ) : null}
-            {showInput ? (
-              <TextInput
-                accessibilityLabel="Bubble name"
-                autoFocus={writing}
-                maxLength={60}
-                onChangeText={setName}
-                placeholder="Saturday Brunch"
-                placeholderTextColor={colors.quiet}
-                style={styles.nameInput}
-                value={name}
-              />
-            ) : null}
           </LinearGradient>
 
-          <ConnectionPicker locked={action.busy} onToggle={toggle} selected={new Set(chosen.keys())} />
+          <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
 
           <View style={styles.linkRow}>
-            <View style={styles.linkText}>
-              <Text style={styles.linkTitle}>Invite link</Text>
-              <Text style={styles.linkSub}>Get a link to share in any app. It works once and expires in 7 days.</Text>
-            </View>
+            <Text style={styles.linkTitle}>Invite link</Text>
             <Switch accessibilityLabel="Invite link" onValueChange={setWantLink} trackColor={{ true: colors.brand }} value={wantLink} />
           </View>
 
@@ -277,10 +288,8 @@ const styles = StyleSheet.create({
   ideaText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   dim: { opacity: 0.7 },
   nameInput: { backgroundColor: '#fff', borderRadius: 16, color: colors.ink, fontSize: 18, fontWeight: '600', minHeight: 52, paddingHorizontal: 16 },
-  linkRow: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, padding: 16 },
-  linkText: { flex: 1, gap: 2 },
-  linkTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  linkSub: { color: colors.quiet, fontSize: 14, lineHeight: 19 },
+  linkRow: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },
   note: { color: colors.quiet, fontSize: 13, textAlign: 'center' },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24 },
