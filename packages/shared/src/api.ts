@@ -55,6 +55,12 @@ export function createApi(client: RpcClient) {
       await call('decline_invite', { p_invitation: invitationId, p_reason: note === '' ? null : note }, done);
     },
     createInviteLink: async (bubbleId: string) => call('create_invite_link', { p_bubble: bubbleId }, s.issuedInvitation),
+    /** Your connections a host can add to this bubble. */
+    listInviteCandidates: async (bubbleId: string) =>
+      call('list_invite_candidates', { p_bubble: parseInput(z.guid(), bubbleId) }, s.inviteCandidateList),
+    /** Invites a connection. It appears in their Invitations; there is no link to share. */
+    inviteConnection: async (bubbleId: string, userId: string) =>
+      call('invite_connection', { p_bubble: parseInput(z.guid(), bubbleId), p_user: parseInput(z.guid(), userId) }, s.connectionInvitation),
     /** Opening a link claims it, so it appears in your invitations. */
     claimInviteLink: async (token: string) => call('claim_invite_link', { p_token: token }, s.invitationRef),
     /** Pasting a link joins straight away. */

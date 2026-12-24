@@ -122,7 +122,14 @@ export const acceptInviteInput = z.union([
 const timestamp = z.string();
 
 export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
-export const sentInvitation = z.object({ id, email: z.string().nullable(), kind: z.enum(['email', 'link']), expiresAt: timestamp });
+/** A pending invitation as the hosts see it. `person` is a connection a host added; `name` says who. */
+export const sentInvitation = z.object({
+  id,
+  email: z.string().nullable(),
+  name: z.string().nullable(),
+  kind: z.enum(['email', 'link', 'person']),
+  expiresAt: timestamp,
+});
 /** How long a reason for declining an invitation can be. */
 export const declineReasonMax = 144;
 export const declineReason = z.string().trim().max(declineReasonMax);
@@ -362,6 +369,10 @@ export const contactList = z.array(contact);
 /** Someone you could introduce to the person you are talking to. */
 export const introductionCandidate = z.object({ userId: id, displayName: z.string() });
 export const introductionCandidateList = z.array(introductionCandidate);
+/** A connection of yours a host can add to a bubble. */
+export const inviteCandidate = z.object({ userId: id, displayName: z.string() });
+export const inviteCandidateList = z.array(inviteCandidate);
+export const connectionInvitation = z.object({ invitationId: id, expiresAt: timestamp });
 export const introductionResult = z.object({ id: id.nullable(), status: z.literal('pending') });
 /** An introduction waiting for your answer: `introducedBy` suggests you meet `person`. */
 export const introduction = z.object({
@@ -499,6 +510,7 @@ export type DmListCursor = z.infer<typeof dmListCursor>;
 export type SentDm = z.infer<typeof sentDm>;
 export type Contact = z.infer<typeof contact>;
 export type IntroductionCandidate = z.infer<typeof introductionCandidate>;
+export type InviteCandidate = z.infer<typeof inviteCandidate>;
 export type Introduction = z.infer<typeof introduction>;
 export type Notification = z.infer<typeof notification>;
 export type NotificationKind = z.infer<typeof notificationKind>;

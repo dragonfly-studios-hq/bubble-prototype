@@ -2,17 +2,23 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { Alert } from 'react-native';
 import { BubbleError, type Bubble } from '@bubble/shared';
 
+import AddPeople from '@/app/(signed-in)/add-people/[bubbleId]';
 import CreateBubble from '@/app/(signed-in)/create-bubble';
-import { InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations } from '@/bubbles/InvitePanels';
+import { AddConnectionsButton, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
 import { canDemote, canPromote, inviteLink, leaveAction, orderMembers } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn(), createInviteLink: jest.fn(), revokeInvite: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn(), createInviteLink: jest.fn(), revokeInvite: jest.fn(), listInviteCandidates: jest.fn(), inviteConnection: jest.fn() } }));
 const mockApi = jest.mocked(api);
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useLocalSearchParams: () => ({ bubbleId: 'b-1', name: 'Book club' }),
+  Stack: { Screen: () => null },
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '11111111-1111-4111-8111-111111111111' }));
 const mockRefresh = jest.fn();
 jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ refresh: mockRefresh }) }));
@@ -125,7 +131,10 @@ describe('invite links for hosts', () => {
   const token = 'cd'.repeat(32);
   const withLinks = (): Bubble => ({
     ...bubble('admin', [member(me, 'Me', 'admin')]),
-    invitations: [{ id: 'i-1', email: null, kind: 'link', expiresAt: '2030-01-01T00:00:00Z' }],
+    invitations: [
+      { id: 'i-1', email: null, name: null, kind: 'link', expiresAt: '2030-01-01T00:00:00Z' },
+      { id: 'i-2', email: null, name: 'Hal', kind: 'person', expiresAt: '2030-01-01T00:00:00Z' },
+    ],
     inviteReplies: [
       { id: 'r-1', name: 'Dan', reason: 'Too busy', at: '2030-01-01T00:00:00Z' },
       { id: 'r-2', name: null, reason: null, at: '2030-01-01T00:00:00Z' },
@@ -147,7 +156,8 @@ describe('invite links for hosts', () => {
     const act = jest.fn(async (work: () => Promise<void>) => (await work(), true));
     render(<PendingInvitations bubble={withLinks()} busy={false} act={act} />);
     expect(screen.getByText('Invite link')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Revoke' }));
+    expect(screen.getByText('Invited Hal')).toBeTruthy();
+    fireEvent.press(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
     await waitFor(() => expect(mockApi.revokeInvite).toHaveBeenCalledWith('i-1'));
   });
 
@@ -163,5 +173,45 @@ describe('invite links for hosts', () => {
     render(<IssuedCard bubbleName="Book club" issued={{ email: null, token }} onDone={jest.fn()} />);
     expect(screen.getByText('Invite link ready')).toBeTruthy();
     expect(screen.getByText(/works once and expires in 7 days/)).toBeTruthy();
+  });
+});
+
+describe('adding connections to a bubble', () => {
+  const confirmInvite = () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    fireEvent.press(screen.getByRole('button', { name: 'Invite Hal' }));
+    const buttons = alertSpy.mock.calls[0]?.[2] ?? [];
+    alertSpy.mockRestore();
+    buttons.find((b) => b.text === 'Invite')?.onPress?.();
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('opens the picker for the bubble from the host’s panel', () => {
+    render(<AddConnectionsButton bubble={bubble('admin', [member(me, 'Me', 'admin')])} busy={false} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add from your connections' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/add-people/[bubbleId]', params: { bubbleId: 'b-1', name: 'Book club' } });
+  });
+
+  it('invites a connection after confirming and takes them off the list', async () => {
+    mockApi.listInviteCandidates.mockResolvedValue([{ userId: 'u-hal', displayName: 'Hal' }]);
+    mockApi.inviteConnection.mockResolvedValue({ invitationId: 'i-9', expiresAt: '2030-01-01T00:00:00Z' });
+    render(<AddPeople />);
+    await screen.findByRole('button', { name: 'Invite Hal' });
+    confirmInvite();
+    await waitFor(() => expect(mockApi.inviteConnection).toHaveBeenCalledWith('b-1', 'u-hal'));
+    expect(await screen.findByText('Invited Hal.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Invite Hal' })).toBeNull();
+    expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it('reloads the list when someone was already invited meanwhile', async () => {
+    mockApi.listInviteCandidates.mockResolvedValueOnce([{ userId: 'u-hal', displayName: 'Hal' }]).mockResolvedValueOnce([]);
+    mockApi.inviteConnection.mockRejectedValue(new BubbleError('already_invited', 'That person already has a pending invitation.'));
+    render(<AddPeople />);
+    await screen.findByRole('button', { name: 'Invite Hal' });
+    confirmInvite();
+    expect(await screen.findByText(/None of your connections are left/)).toBeTruthy();
+    expect(mockApi.listInviteCandidates).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,4 +1,5 @@
 import { schemas, type Bubble } from '@bubble/shared';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 
@@ -21,34 +22,15 @@ const emailProps = {
   textContentType: 'emailAddress',
 } as const;
 
-export function InviteForm({ bubble, busy, act, onIssued }: { bubble: Bubble; busy: boolean; act: Act; onIssued(issued: Issued): void }) {
-  const [address, setAddress] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function submit() {
-    const parsed = schemas.email.safeParse(address);
-    if (!parsed.success) {
-      setProblem(parsed.error.issues[0]?.message ?? 'Enter a valid email address.');
-      return;
-    }
-    setProblem(null);
-    const ok = await act(async () => {
-      const issued = await api.createInvite(bubble.id, parsed.data);
-      onIssued({ email: parsed.data, token: issued.token });
-    });
-    if (ok) setAddress('');
-  }
-
+/** Opens the picker of the host's own connections. */
+export function AddConnectionsButton({ bubble, busy }: { bubble: Bubble; busy: boolean }) {
+  const router = useRouter();
   return (
-    <View style={styles.stack}>
-      <Field label="Invite by email" value={address} onChangeText={setAddress} onSubmitEditing={submit} {...emailProps} />
-      {problem ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      ) : null}
-      <Button label="Create invitation" busy={busy} onPress={submit} />
-    </View>
+    <Button
+      label="Add from your connections"
+      disabled={busy}
+      onPress={() => router.push({ pathname: '/add-people/[bubbleId]', params: { bubbleId: bubble.id, name: bubble.name } })}
+    />
   );
 }
 
@@ -111,7 +93,7 @@ export function PendingInvitations({ bubble, busy, act }: { bubble: Bubble; busy
       {bubble.invitations.map((invitation) => (
         <View key={invitation.id} style={styles.row}>
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{invitation.email ?? 'Invite link'}</Text>
+            <Text style={styles.rowTitle}>{invitation.kind === 'person' ? `Invited ${invitation.name ?? 'someone'}` : (invitation.email ?? 'Invite link')}</Text>
             <Text style={styles.copy}>Expires {new Date(invitation.expiresAt).toLocaleDateString()}</Text>
           </View>
           <Button

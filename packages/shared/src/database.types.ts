@@ -131,6 +131,9 @@ export type Database = {
 "introduce":
 { Args: { "p_other": string,"p_user": string }; Returns: Json
                            },
+"invite_connection":
+{ Args: { "p_bubble": string,"p_user": string }; Returns: Json
+                           },
 "join_with_link":
 { Args: { "p_token": string }; Returns: Json
                            },
@@ -154,6 +157,9 @@ export type Database = {
                            },
 "list_introductions":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"list_invite_candidates":
+{ Args: { "p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json

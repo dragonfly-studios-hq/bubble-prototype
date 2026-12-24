@@ -844,6 +844,47 @@ describe('connections and introductions against the real migration', () => {
   });
 });
 
+describe('adding connections to a bubble against the real migration', () => {
+  // Fresh people again: Gus hosts, Hal shares a bubble with Gus, Ivy is a stranger.
+  const gus = createApi(clientFor(8));
+  const hal = createApi(clientFor(9));
+  const stamp = (n: number) => `a1000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
+  let bubbles: [typeof gus, string][];
+  let target: string;
+
+  beforeAll(async () => {
+    await db.query(`insert into auth.users values ($1,'gus@example.test',now()),($2,'hal@example.test',now())`, [uid(8), uid(9)]);
+    await gus.saveProfile('Gus');
+    await hal.saveProfile('Hal');
+    const club = (await gus.createBubble({ name: 'Gus club', requestId: stamp(1) })).bubbleId;
+    const walks = (await hal.createBubble({ name: 'Hal walks', requestId: stamp(2) })).bubbleId;
+    await gus.joinWithLink((await hal.createInviteLink(walks)).token);
+    target = club;
+    bubbles = [[gus, club], [hal, walks]];
+  });
+  afterAll(async () => {
+    for (const [owner, id] of bubbles) await owner.closeBubble(id);
+  });
+
+  it('invites a connection into the bubble, with no link to share', async () => {
+    expect((await gus.listInviteCandidates(target)).map((c) => c.displayName)).toEqual(['Hal']);
+    const sent = await gus.inviteConnection(target, uid(9));
+    expect(sent).not.toHaveProperty('token');
+    expect((await gus.listInviteCandidates(target))).toEqual([]);
+    expect((await gus.getAccount()).bubbles.find((b) => b.id === target)?.invitations).toMatchObject([{ kind: 'person', name: 'Hal', email: null }]);
+    expect((await hal.getAccount()).invitations).toMatchObject([{ id: sent.invitationId, bubbleName: 'Gus club', invitedBy: 'Gus' }]);
+    expect(await code(gus.inviteConnection(target, uid(9)))).toBe('already_invited');
+    expect(await code(hal.inviteConnection(target, uid(8)))).toBe('forbidden');
+    await hal.acceptInvite({ invitationId: sent.invitationId });
+    expect(await code(gus.inviteConnection(target, uid(9)))).toBe('already_member');
+  });
+
+  it('refuses strangers and bad ids', async () => {
+    expect(await code(gus.inviteConnection(target, uid(1)))).toBe('not_found');
+    expect(await code(createApi({ rpc: vi.fn() }).inviteConnection('nope', uid(9)))).toBe('invalid_input');
+  });
+});
+
 describe('error mapping and ids', () => {
   it('maps transport and auth failures', () => {
     expect(toBubbleError(new TypeError('Failed to fetch')).code).toBe('network');
