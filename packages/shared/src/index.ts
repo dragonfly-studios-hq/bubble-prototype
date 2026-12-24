@@ -10,6 +10,7 @@ export type {
   ActivityType,
   Attachment,
   Bubble,
+  BubbleActivity,
   CatchUpCursor,
   CatchUpItem,
   CatchUpPage,

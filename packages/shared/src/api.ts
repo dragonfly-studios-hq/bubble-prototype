@@ -282,6 +282,12 @@ export function createApi(client: RpcClient) {
     markCatchUpSeen: async () => {
       await call('mark_catch_up_seen', {}, done);
     },
+    /** For each of your bubbles: what is new since you last opened it, and its latest activity. */
+    listBubbleActivity: async () => call('list_bubble_activity', {}, z.array(s.bubbleActivity)),
+    /** Marks one bubble seen as of now; opening a bubble does this. */
+    markBubbleSeen: async (bubbleId: string) => {
+      await call('mark_bubble_seen', { p_bubble: bubbleId }, done);
+    },
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { Bubble } from '@bubble/shared';
+import type { Bubble, BubbleActivity } from '@bubble/shared';
 
 import BubblesTab from '@/app/(signed-in)/(tabs)/bubbles';
-import { splitBubbles } from '@/bubbles/rules';
+import { activityLine, sectionBubbles, shortAge } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ api: { getHome: jest.fn(), setPin: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ api: { getHome: jest.fn(), setPin: jest.fn(), listBubbleActivity: jest.fn() } }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -29,27 +29,79 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: mo
 const mockApi = jest.mocked(api);
 const homeWith = (pins: { id: string; name: string }[]) => ({ actions: [], actionCount: 0, unreadMessages: 0, pins, recent: [], events: [] });
 
-describe('splitBubbles', () => {
-  it('puts pinned bubbles first in pin order and leaves the rest as listed', () => {
-    const { pinned, others } = splitBubbles(list, [B3, B1]);
-    expect(pinned.map((b) => b.name)).toEqual(['Chess', 'Book club']);
-    expect(others.map((b) => b.name)).toEqual(['Hiking']);
+const entry = (bubbleId: string, unread: number, last: BubbleActivity['last']): BubbleActivity => ({ bubbleId, unread, last });
+const said = (at: string, text: string, who = 'Mary', mine = false): NonNullable<BubbleActivity['last']> => ({
+  at, kind: 'post', postKind: 'update', text, mine, actor: { userId: B1, displayName: who },
+});
+const byId = (...entries: BubbleActivity[]) => new Map(entries.map((e) => [e.bubbleId, e]));
+
+describe('sectionBubbles', () => {
+  it('keeps pinned bubbles in pin order, even with news, and shows each bubble once', () => {
+    const activity = byId(entry(B3, 4, said('2026-01-02T10:00:00Z', 'Hi')), entry(B1, 1, said('2026-01-03T10:00:00Z', 'Yo')));
+    const { pinned, unread, rest } = sectionBubbles(list, [B3], activity);
+    expect(pinned.map((b) => b.name)).toEqual(['Chess']);
+    expect(unread.map((b) => b.name)).toEqual(['Book club']);
+    expect(rest.map((b) => b.name)).toEqual(['Hiking']);
+  });
+
+  it('orders by latest activity, then name, with quiet bubbles last', () => {
+    const activity = byId(entry(B2, 0, said('2026-01-05T10:00:00Z', 'Newest')), entry(B3, 0, said('2026-01-04T10:00:00Z', 'Older')));
+    expect(sectionBubbles(list, [], activity).rest.map((b) => b.name)).toEqual(['Hiking', 'Chess', 'Book club']);
+    expect(sectionBubbles(list, [], new Map()).rest.map((b) => b.name)).toEqual(['Book club', 'Chess', 'Hiking']);
   });
 
   it('ignores pins for bubbles you are no longer in', () => {
-    expect(splitBubbles(list, ['00000000-0000-4000-8000-00000000b999']).pinned).toEqual([]);
+    expect(sectionBubbles(list, ['00000000-0000-4000-8000-00000000b999'], new Map()).pinned).toEqual([]);
+  });
+});
+
+describe('activityLine and shortAge', () => {
+  it('says who did what', () => {
+    expect(activityLine(null)).toBe('Nothing yet');
+    expect(activityLine(said('2026-01-01T00:00:00Z', 'Next book picked'))).toBe('Mary: Next book picked');
+    expect(activityLine(said('2026-01-01T00:00:00Z', 'On my way', 'Ada', true))).toBe('You: On my way');
+    expect(activityLine({ ...said('2026-01-01T00:00:00Z', 'Yoga'), kind: 'event', postKind: null })).toBe('Mary planned Yoga');
+    expect(activityLine({ ...said('2026-01-01T00:00:00Z', 'Pho Bar'), postKind: 'activity' })).toBe('Mary shared Pho Bar');
+  });
+
+  it('keeps ages short', () => {
+    const now = Date.parse('2026-01-10T12:00:00Z');
+    const ago = (ms: number) => shortAge(new Date(now - ms).toISOString(), now);
+    expect([ago(20_000), ago(5 * 60_000), ago(3 * 3_600_000), ago(2 * 86_400_000)]).toEqual(['now', '5m', '3h', '2d']);
   });
 });
 
 describe('Bubbles tab', () => {
+  beforeEach(() => {
+    mockApi.listBubbleActivity.mockResolvedValue([]);
+    mockPush.mockClear();
+  });
+
   it('shows pinned bubbles first and opens a bubble', async () => {
     mockApi.getHome.mockResolvedValue(homeWith([{ id: B2, name: 'Hiking' }]));
     render(<BubblesTab />);
     expect(await screen.findByText('Pinned')).toBeTruthy();
     expect(screen.getByText('All bubbles')).toBeTruthy();
-    expect(screen.getByText('2 members · Host')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Hiking' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
+  });
+
+  it('shows what is new and the latest activity in an Unread section', async () => {
+    mockApi.getHome.mockResolvedValue(homeWith([]));
+    mockApi.listBubbleActivity.mockResolvedValue([entry(B3, 3, said(new Date().toISOString(), 'Next book picked'))]);
+    render(<BubblesTab />);
+    expect(await screen.findByText('Unread')).toBeTruthy();
+    expect(screen.getByText('3 new')).toBeTruthy();
+    expect(screen.getByText('Mary: Next book picked')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Chess, 3 new' })).toBeTruthy();
+    expect(screen.getAllByText('Nothing yet')).toHaveLength(2);
+  });
+
+  it('starts a new bubble from the plus', async () => {
+    mockApi.getHome.mockResolvedValue(homeWith([]));
+    render(<BubblesTab />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Create a bubble' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
   it('pins a bubble with one tap', async () => {

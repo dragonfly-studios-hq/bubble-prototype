@@ -1,4 +1,4 @@
-import type { Bubble, BubbleMember } from '@bubble/shared';
+import type { Bubble, BubbleActivity, BubbleMember } from '@bubble/shared';
 
 // Mirrors the server limit so the UI can explain it. The server stays the authority.
 export const MAX_ADMINS = 3;
@@ -31,10 +31,43 @@ export function orderMembers(members: BubbleMember[]): BubbleMember[] {
 // Custom-scheme link for now; a universal link replaces it once the web domain exists.
 export const inviteLink = (token: string) => `bubble://invite/${token}`;
 
-// Pinned bubbles keep the order they were pinned in; the rest stay in the order the account lists them.
-export function splitBubbles(bubbles: Bubble[], pinnedIds: string[]): { pinned: Bubble[]; others: Bubble[] } {
+export type BubbleSections = { pinned: Bubble[]; unread: Bubble[]; rest: Bubble[] };
+
+/**
+ * A bubble appears in exactly one section: Pinned (in the order they were pinned, even with news), then Unread, then the
+ * rest. Unread and the rest are newest activity first; bubbles with no activity follow, by name.
+ */
+export function sectionBubbles(bubbles: Bubble[], pinnedIds: string[], activity: Map<string, BubbleActivity>): BubbleSections {
   const byId = new Map(bubbles.map((bubble) => [bubble.id, bubble]));
   const pinned = pinnedIds.flatMap((id) => byId.get(id) ?? []);
   const taken = new Set(pinned.map((bubble) => bubble.id));
-  return { pinned, others: bubbles.filter((bubble) => !taken.has(bubble.id)) };
+  const when = (bubble: Bubble) => Date.parse(activity.get(bubble.id)?.last?.at ?? '') || 0;
+  const ordered = bubbles
+    .filter((bubble) => !taken.has(bubble.id))
+    .sort((a, b) => when(b) - when(a) || a.name.localeCompare(b.name));
+  return {
+    pinned,
+    unread: ordered.filter((bubble) => (activity.get(bubble.id)?.unread ?? 0) > 0),
+    rest: ordered.filter((bubble) => (activity.get(bubble.id)?.unread ?? 0) === 0),
+  };
+}
+
+/** "Mary: Next book picked", "You: On my way" or "Mary planned Yoga"; says so when nothing has happened yet. */
+export function activityLine(last: BubbleActivity['last']): string {
+  if (!last) return 'Nothing yet';
+  const who = last.mine ? 'You' : last.actor.displayName;
+  if (last.kind === 'event') return `${who} planned ${last.text}`;
+  return last.postKind === 'activity' ? `${who} shared ${last.text}` : `${who}: ${last.text}`;
+}
+
+/** A compact age for a list row: "now", "5m", "3h", "2d", then a date. */
+export function shortAge(iso: string, now = Date.now()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return '';
+  const minutes = Math.floor(Math.max(0, now - then) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
+  return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
