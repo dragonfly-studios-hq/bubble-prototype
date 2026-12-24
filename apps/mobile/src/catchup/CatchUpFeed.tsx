@@ -10,11 +10,20 @@ import type { useCatchUp } from './useCatchUp';
 export const FEED_PAGE = 20;
 
 /**
- * Home's feed: a card for each thing that happened across your bubbles and conversations, newest first, on the
- * page itself rather than in the sheet above. It loads more as the page is scrolled and ends by saying so.
+ * Home's feed: one continuous stream of everything that happened across your bubbles and conversations, newest first,
+ * edge to edge and divided by hairlines rather than boxed into cards. It loads more as the page is scrolled and ends by
+ * saying so.
  */
 export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp> }) {
   const { items, status, working, problem, loadingMore, hasMore } = catchUp;
+  const renderItem = (item: (typeof items)[number]) => {
+    const key = `${item.kind}-${item.id}`;
+    if (item.kind === 'post') {
+      return <PostItem key={key} item={item} working={item.copies.some((c) => c.post.id === working)} onReact={(postId, k, on) => void catchUp.react({ postId }, k, on)} onReplied={catchUp.countReply} />;
+    }
+    if (item.kind === 'event') return <EventItem key={key} item={item} working={working === item.event.id} onRespond={(event, response) => void catchUp.respond(event, response)} />;
+    return <DmItem key={key} item={item} working={working === item.message.id} onReact={(messageId, k, on) => void catchUp.react({ messageId }, k, on)} />;
+  };
   return (
     <View style={styles.feed}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -30,14 +39,7 @@ export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp
         </View>
       ) : null}
       {status === 'ready' && items.length === 0 ? <Text style={styles.empty}>Posts, plans and messages will show up here.</Text> : null}
-      {items.map((item) => {
-        const key = `${item.kind}-${item.id}`;
-        if (item.kind === 'post') {
-          return <PostItem key={key} item={item} working={item.copies.some((c) => c.post.id === working)} onReact={(postId, k, on) => void catchUp.react({ postId }, k, on)} onReplied={catchUp.countReply} />;
-        }
-        if (item.kind === 'event') return <EventItem key={key} item={item} working={working === item.event.id} onRespond={(event, response) => void catchUp.respond(event, response)} />;
-        return <DmItem key={key} item={item} working={working === item.message.id} onReact={(messageId, k, on) => void catchUp.react({ messageId }, k, on)} />;
-      })}
+      {items.length > 0 ? <View style={styles.stream}>{items.map(renderItem)}</View> : null}
       {loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : null}
       {items.length > 0 && !hasMore ? <Text style={styles.end}>You’re all caught up</Text> : null}
       {problem && items.length > 0 ? (
@@ -50,8 +52,9 @@ export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp
 }
 
 const styles = StyleSheet.create({
-  feed: { gap: 12, paddingTop: 28 },
-  title: { color: colors.ink, fontSize: 20, fontWeight: '800', paddingHorizontal: 16 },
+  feed: { paddingTop: 28 },
+  title: { color: colors.ink, fontSize: 20, fontWeight: '800', paddingBottom: 12, paddingHorizontal: 16 },
+  stream: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth },
   pad: { paddingHorizontal: 16 },
   spinner: { paddingVertical: 16 },
   empty: { color: colors.quiet, fontSize: 16, paddingHorizontal: 16 },

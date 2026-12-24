@@ -3,20 +3,25 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatWhen } from '@/feed/rules';
+import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
+import { Avatar } from '@/ui/Avatar';
 import { bylineLabel, bylineText } from './rules';
 
-/** One card in the feed: who it is from and where it went, when, then whatever the card carries. */
+/** One post in the feed, edge to edge and divided from the next by a hairline: who it is from, where it went and when, then whatever it carries. */
 export function FeedCard({ item, children }: { item: CatchUpItem; children: ReactNode }) {
   const { who, where } = bylineText(item);
   return (
-    <View style={styles.card}>
+    <View style={styles.post}>
       <View style={styles.head}>
-        <Text accessibilityLabel={bylineLabel(item)} numberOfLines={2} style={styles.byline}>
-          <Text style={styles.who}>{who}</Text>
-          {where ? <Text style={styles.where}>{`  →  ${where}`}</Text> : null}
-        </Text>
-        <Text style={styles.when}>{formatWhen(item.at)}</Text>
+        <Avatar initial={initialOf(item.author.displayName)} size={40} />
+        <View style={styles.who}>
+          <Text accessibilityLabel={bylineLabel(item)} numberOfLines={2} style={styles.byline}>
+            <Text style={styles.name}>{who}</Text>
+            {where ? <Text style={styles.where}>{`  →  ${where}`}</Text> : null}
+          </Text>
+          <Text style={styles.when}>{formatWhen(item.at)}</Text>
+        </View>
       </View>
       {children}
     </View>
@@ -24,10 +29,11 @@ export function FeedCard({ item, children }: { item: CatchUpItem; children: Reac
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 22, borderWidth: 1, gap: 12, marginHorizontal: 16, padding: 16 },
-  head: { alignItems: 'baseline', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
+  post: { backgroundColor: '#fff', borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, gap: 12, paddingBottom: 16, paddingHorizontal: 16, paddingTop: 16 },
+  head: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  who: { flex: 1, gap: 1 },
   byline: { flexShrink: 1 },
-  who: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  name: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   where: { color: colors.quiet, fontSize: 15, fontWeight: '600' },
   when: { color: colors.quiet, fontSize: 13 },
 });
