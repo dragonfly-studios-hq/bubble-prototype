@@ -6,18 +6,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
-import { EventCard } from '@/events/EventCard';
 import { ActionRow } from '@/home/ActionRow';
 import { InvitesWidget } from '@/home/InvitesWidget';
 import { JoinWidget } from '@/home/JoinWidget';
 import { PinnedBubbles } from '@/home/PinnedBubbles';
-import { actionsHidden, describeAction, inViewerZone, threadHref, threadKey } from '@/home/rules';
+import { actionsHidden, describeAction, threadHref, threadKey } from '@/home/rules';
 import { ThreadRow } from '@/home/ThreadRow';
 import { useHome } from '@/home/useHome';
 import { IntroductionsWidget } from '@/introductions/IntroductionsWidget';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
+import { PlansWidget, WIDGET_SIZE } from '@/plans/PlansWidget';
+import { useUpcomingPlans } from '@/plans/usePlans';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { UnreadBadge } from '@/messages/UnreadBadge';
@@ -36,6 +37,8 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
+  const plans = useUpcomingPlans(WIDGET_SIZE);
+  const { refresh: refreshPlans } = plans;
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -44,8 +47,11 @@ export default function Home() {
   // Reload when the screen comes back into view and whenever the account changes (an invitation was answered).
   useFocusEffect(
     useCallback(() => {
-      if (account) void refresh();
-    }, [refresh, account]),
+      if (account) {
+        void refresh();
+        void refreshPlans();
+      }
+    }, [refresh, refreshPlans, account]),
   );
 
   if (!account) return null;
@@ -67,7 +73,7 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans()]);
     } finally {
       setRefreshing(false);
     }
@@ -124,6 +130,8 @@ export default function Home() {
           )}
         </Section>
 
+        <PlansWidget plans={plans} />
+
         {prompts.length > 0 ? (
           <Section title="Needs you">
             {prompts.map((action) => {
@@ -151,18 +159,6 @@ export default function Home() {
           <Section title="Recent conversations">
             {home.recent.map((thread) => (
               <ThreadRow key={threadKey(thread)} thread={thread} onPress={() => router.push(threadHref(thread))} />
-            ))}
-          </Section>
-        ) : null}
-
-        {home && home.events.length > 0 ? (
-          <Section title="Coming up">
-            {home.events.map((event) => (
-              <EventCard
-                key={event.id}
-                event={inViewerZone(event)}
-                onPress={() => router.push({ pathname: '/event/[eventId]', params: { eventId: event.id } })}
-              />
             ))}
           </Section>
         ) : null}

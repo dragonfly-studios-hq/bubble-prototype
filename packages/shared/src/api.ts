@@ -256,6 +256,17 @@ export function createApi(client: RpcClient) {
         },
         s.eventPage,
       ),
+    /** Confirmed gatherings that aren't over, across all your bubbles, soonest first. `total` is the count in all. */
+    listUpcomingPlans: async (options: { after?: s.EventCursor | null; limit?: number } = {}) =>
+      call(
+        'list_upcoming_plans',
+        {
+          p_after_at: options.after?.at ?? null,
+          p_after_id: options.after?.id ?? null,
+          p_limit: parseInput(s.feedLimit.default(20), options.limit),
+        },
+        s.planPage,
+      ),
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */
