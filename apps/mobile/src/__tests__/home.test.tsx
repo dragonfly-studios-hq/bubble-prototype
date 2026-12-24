@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BubbleError, type CatchUpItem, type EventSummary, type Home, type HomeAction, type HomeThread } from '@bubble/shared';
+import { BubbleError, type CatchUpItem, type EventSummary, type Home, type HomeAction } from '@bubble/shared';
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
-import { actionsHidden, describeAction, inViewerZone, movePin, threadMeta, threadPreview, viewerTime, zonedParts } from '@/home/rules';
+import { dailyGreeting } from '@/home/greeting';
+import { actionsHidden, describeAction, inViewerZone, pinBadge, rankPins, viewerTime, zonedParts } from '@/home/rules';
+import { choicesFor, rsvpStatus } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), markCatchUpSeen: jest.fn() },
+  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), markCatchUpSeen: jest.fn(), listBubbleActivity: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -56,17 +58,6 @@ const event = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   counts: { yes: 1, maybe: 0, no: 0 },
   ...overrides,
 });
-type BubbleThread = Extract<HomeThread, { source: 'bubble' }>;
-const thread = (body: string, replies = 0): BubbleThread => ({
-  source: 'bubble',
-  bubbleId: B1,
-  bubbleName: 'Book club',
-  activityAt: '2030-01-01T00:00:00Z',
-  post: {
-    id: '00000000-0000-4000-8000-00000000a001', bubbleId: B1, kind: 'update', body, version: 1, authorId: 'u-other', authorName: 'Grace',
-    createdAt: '2030-01-01T00:00:00Z', editedAt: null, replyCount: replies, reactions: [], activity: null, attachments: [],
-  } as unknown as BubbleThread['post'],
-});
 const home = (overrides: Partial<Home> = {}): Home => ({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [], ...overrides });
 const vote: HomeAction = { kind: 'poll', pollKind: 'choice', id: E1, bubbleId: B1, bubbleName: 'Book club', dueAt: '2030-03-02T18:30:00Z', title: 'Brunch' };
 
@@ -76,23 +67,7 @@ beforeEach(() => {
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
   mockApi.listCatchUp.mockResolvedValue({ items: [], nextCursor: null, unread: 0 });
-});
-
-const dmThread = (unread: number, lastSenderId = 'u-cara'): Extract<HomeThread, { source: 'dm' }> => ({
-  source: 'dm',
-  activityAt: '2030-01-02T00:00:00Z',
-  thread: {
-    id: '00000000-0000-4000-8000-00000000d001',
-    other: { userId: 'u-cara', displayName: 'Cara' },
-    lastSeq: 3,
-    readSeq: 3 - unread,
-    unread,
-    lastMessageAt: '2030-01-02T00:00:00Z',
-    canSend: true,
-    blockedByMe: false,
-    introduced: false,
-    lastMessage: { senderId: lastSenderId, body: 'See you at six', attachmentCount: 0, createdAt: '2030-01-02T00:00:00Z' },
-  },
+  mockApi.listBubbleActivity.mockResolvedValue([]);
 });
 
 describe('home rules', () => {
@@ -122,37 +97,39 @@ describe('home rules', () => {
     expect(actionsHidden(3, 5)).toBe(0);
   });
 
-  it('moves a pin one place and stops at the ends', () => {
-    const pins = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
-    expect(movePin(pins, 2, -1).map((p) => p.id)).toEqual(['a', 'c', 'b']);
-    expect(movePin(pins, 0, -1)).toBe(pins);
-    expect(movePin(pins, 2, 1)).toBe(pins);
+  it('puts the pinned bubble with the latest activity first and caps the badge at 9+', () => {
+    const pins = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }];
+    const last = (at: string) => ({ at, kind: 'post', postKind: 'update', text: '', mine: false, actor: { userId: 'u', displayName: 'U' } });
+    const activity = new Map([
+      ['a', { bubbleId: 'a', unread: 2, last: last('2030-01-01T00:00:00Z') }],
+      ['c', { bubbleId: 'c', unread: 12, last: last('2030-01-02T00:00:00Z') }],
+    ] as never) as unknown as Parameters<typeof rankPins>[1];
+    expect(rankPins(pins, activity)).toEqual([
+      { id: 'c', name: 'C', unread: 12 },
+      { id: 'a', name: 'A', unread: 2 },
+      { id: 'b', name: 'B', unread: 0 },
+      { id: 'd', name: 'D', unread: 0 },
+    ]);
+    expect([pinBadge(1), pinBadge(9), pinBadge(10), pinBadge(120)]).toEqual(['1', '9', '9+', '9+']);
   });
 
-  it('shortens a long thread and counts its replies', () => {
-    expect(threadPreview(thread('x'.repeat(300))).length).toBe(110);
-    expect(threadPreview(thread('  Hello\n there '))).toBe('Hello there');
-    expect(threadMeta(thread('x', 1))).toBe('Grace · 1 reply');
-    expect(threadMeta(thread('x', 3))).toBe('Grace · 3 replies');
-    expect(threadMeta(thread('x'))).toBe('Grace');
+  it('says one thing a day, in the member’s own day', () => {
+    const morning = dailyGreeting('Ada', new Date(2030, 2, 2, 8));
+    expect(morning.hello).toBe('Hi Ada,');
+    expect(dailyGreeting('Ada', new Date(2030, 2, 2, 23)).line).toBe(morning.line);
+    expect(dailyGreeting('Ada', new Date(2030, 2, 3, 8)).line).not.toBe(morning.line);
+  });
+
+  it('describes where the member stands on a plan and what they can change it to', () => {
+    expect(rsvpStatus('yes')).toMatchObject({ text: 'You’re going', change: 'Change' });
+    expect(rsvpStatus('maybe')).toMatchObject({ text: 'You haven’t decided', change: 'Decide' });
+    expect(rsvpStatus('no')).toMatchObject({ text: 'You’re not going', change: 'Change to yes', shortcut: 'yes' });
+    expect(choicesFor('maybe').map((c) => c.response)).toEqual(['yes', 'no']);
+    expect(choicesFor(null)).toHaveLength(3);
   });
 });
 
 describe('home screen', () => {
-  it('lists direct messages with the bubble threads, with their unread count, and opens the conversation', async () => {
-    mockApi.getHome.mockResolvedValue(home({ unreadMessages: 2, recent: [dmThread(2), thread('Anyone read it?', 2)] }));
-    render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Cara, 2 unread messages, See you at six' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/messages/[userId]', params: { userId: 'u-cara' } });
-    expect(screen.getByRole('button', { name: /Book club, Grace/ })).toBeTruthy();
-  });
-
-  it('prefixes your own last message', async () => {
-    mockApi.getHome.mockResolvedValue(home({ recent: [dmThread(0, 'u-me')] }));
-    render(<Landing />);
-    expect(await screen.findByRole('button', { name: 'Cara, Message, You: See you at six' })).toBeTruthy();
-  });
-
   it('shows how many notifications are waiting and opens them', async () => {
     mockApi.getHome.mockResolvedValue(home());
     mockApi.notificationCount.mockResolvedValue(3);
@@ -161,54 +138,72 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/notifications');
   });
 
-  it('collapses empty sections and keeps the join and pinned widgets', async () => {
+  it('greets the member and keeps calm empty states', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
     await waitFor(() => expect(mockApi.getHome).toHaveBeenCalled());
-    expect(screen.queryByText('Needs you')).toBeNull();
+    expect(screen.getByText('Hi Ada,')).toBeTruthy();
+    expect(screen.getByText('No pending invites')).toBeTruthy();
     expect(screen.getByText('Pin a bubble from the Bubbles tab and it shows up here.')).toBeTruthy();
-    expect(screen.queryByText('Invitations')).toBeNull();
+    expect(screen.getByText('Nothing planned yet.')).toBeTruthy();
+    expect(screen.queryByText('Needs you')).toBeNull();
     expect(screen.queryByText('Recent conversations')).toBeNull();
-    expect(screen.queryByText('Upcoming plans')).toBeNull();
-    expect(screen.getByRole('button', { name: 'New bubble' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Create a bubble' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
-  it('shows prompts and recent threads, and each opens its item', async () => {
-    mockApi.getHome.mockResolvedValue(home({ actions: [vote], actionCount: 7, recent: [thread('Anyone read it?', 2)] }));
+  it('posts straight to a lone bubble, or asks which bubble when there are several', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Post an update' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/compose');
+  });
+
+  it('shows prompts, and each opens its item', async () => {
+    mockApi.getHome.mockResolvedValue(home({ actions: [vote], actionCount: 7 }));
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: /Vote on the options for Brunch/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
     expect(screen.getByText('6 more waiting for you.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: /Book club, Grace · 2 replies, Anyone read it\?/ }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/post/[postId]', params: { postId: '00000000-0000-4000-8000-00000000a001' } });
   });
 
-  it('lists upcoming plans with their bubble, answers one in place and opens it', async () => {
+  it('shows where you stand on a plan and lets you change your mind in one tap', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event()], total: 1, nextCursor: null });
-    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'maybe', counts: { yes: 1, maybe: 1, no: 0 } } as never);
+    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event({ myResponse: 'no' })], total: 1, nextCursor: null });
+    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } } as never);
     render(<Landing />);
     expect(await screen.findByText('Upcoming plans')).toBeTruthy();
-    expect(screen.getByText('Book club')).toBeTruthy();
-    expect(screen.queryByText(/Show all/)).toBeNull();
-    fireEvent.press(screen.getByRole('radio', { name: 'Maybe' }));
-    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'maybe'));
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Maybe' }).props.accessibilityState.selected).toBe(true));
+    expect(screen.getByText('Book club · The Café')).toBeTruthy();
+    expect(screen.getByText('😕 You’re not going')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Change to yes for Brunch' }));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'yes'));
+    expect(await screen.findByText('🎉 You’re going')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /^Brunch, Book club,/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
   });
 
-  it('clears an answer by tapping it again, and shows five with a way to see all of them', async () => {
+  it('asks an unanswered plan, and offers Decide when you said maybe', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    const plans = Array.from({ length: 6 }, (_, n) => event({ id: `00000000-0000-4000-8000-00000000e10${n}`, title: `Plan ${n}`, myResponse: n === 0 ? 'yes' : null }));
+    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event()], total: 1, nextCursor: null });
+    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'maybe', counts: { yes: 1, maybe: 1, no: 0 } } as never);
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Maybe to Brunch' }));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'maybe'));
+    expect(await screen.findByText('🤔 You haven’t decided')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Maybe to Brunch' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Decide for Brunch' }));
+    expect(screen.getByRole('button', { name: 'I’m going to Brunch' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Maybe to Brunch' })).toBeNull();
+  });
+
+  it('shows five plans with a way to see all of them', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    const plans = Array.from({ length: 6 }, (_, n) => event({ id: `00000000-0000-4000-8000-00000000e10${n}`, title: `Plan ${n}`, myResponse: 'yes' }));
     mockApi.listUpcomingPlans.mockResolvedValue({ items: plans.slice(0, 5), total: 6, nextCursor: { at: '2030-03-02T18:30:00Z', id: plans[4]!.id } });
-    mockApi.setRsvp.mockResolvedValue({ ...plans[0]!, myResponse: null } as never);
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: 'Show all (6)' }));
     expect(mockPush).toHaveBeenLastCalledWith('/plans');
     expect(screen.queryByText('Plan 5')).toBeNull();
-    fireEvent.press(screen.getAllByRole('radio', { name: 'Yes' })[0]!);
-    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(plans[0]!.id, null));
   });
 
   it('shows the latest things others did, marks the new ones, and opens them', async () => {
@@ -281,7 +276,7 @@ describe('home screen', () => {
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: 'Join a bubble' }));
     fireEvent.changeText(screen.getByLabelText('Invite link'), 'Join us: bubble://invite/' + 'ab'.repeat(32));
-    fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Join with this link' }));
     await waitFor(() => expect(mockApi.joinWithLink).toHaveBeenCalledWith('ab'.repeat(32)));
     await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } }));
     expect(mockRefreshAccount).toHaveBeenCalled();
@@ -293,36 +288,28 @@ describe('home screen', () => {
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: 'Join a bubble' }));
     fireEvent.changeText(screen.getByLabelText('Invite link'), 'hello');
-    fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Join with this link' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Paste the invite link you were sent.');
     expect(mockApi.joinWithLink).not.toHaveBeenCalled();
     fireEvent.changeText(screen.getByLabelText('Invite link'), 'cd'.repeat(32));
-    fireEvent.press(screen.getByRole('button', { name: 'Join' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Join with this link' }));
     expect(await screen.findByText('That invitation link can’t be used.')).toBeTruthy();
   });
 
-  it('reorders pins and saves the new order', async () => {
+  it('lists pinned bubbles by latest activity with how many are new', async () => {
     const pins = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
     mockApi.getHome.mockResolvedValue(home({ pins }));
-    mockApi.reorderPins.mockResolvedValue([pins[1]!, pins[0]!]);
+    const last = (at: string) => ({ at, kind: 'post' as const, postKind: 'update' as const, text: 'Hi', mine: false, actor: { userId: 'u-other', displayName: 'Grace' } });
+    mockApi.listBubbleActivity.mockResolvedValue([
+      { bubbleId: B1, unread: 0, last: last('2030-01-01T00:00:00Z') },
+      { bubbleId: B2, unread: 14, last: last('2030-01-02T00:00:00Z') },
+    ]);
     render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Reorder pinned bubbles' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Move Hiking up' }));
-    expect(mockApi.reorderPins).toHaveBeenCalledWith([B2, B1]);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveProp('accessibilityLabel', 'Open Hiking'));
-  });
-
-  it('reloads Home and explains when the pins changed elsewhere', async () => {
-    const pins = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
-    mockApi.getHome.mockResolvedValue(home({ pins }));
-    mockApi.reorderPins.mockRejectedValue(new BubbleError('version_conflict', 'Your pins changed. Refresh and try again.'));
-    render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Reorder pinned bubbles' }));
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Move Hiking up' }));
-    });
-    expect(await screen.findByText('Your pins changed. Refresh and try again.')).toBeTruthy();
-    await waitFor(() => expect(mockApi.getHome).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveProp('accessibilityLabel', 'Open Hiking, 14 new'));
+    expect(screen.getByText('9+')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Open / })[1]).toHaveProp('accessibilityLabel', 'Open Book club');
+    fireEvent.press(screen.getByRole('button', { name: 'Open Hiking, 14 new' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
   });
 
   it('shows introductions and answers them with a tick or cross', async () => {

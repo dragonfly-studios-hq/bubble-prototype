@@ -1,10 +1,11 @@
 import type { EventSummary, RsvpResponse } from '@bubble/shared';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { RSVP_OPTIONS, describeWhen, describeWhere } from '@/events/rules';
-import { Chips } from '@/feed/Chips';
+import { describeWhen, describeWhere } from '@/events/rules';
 import { inViewerZone } from '@/home/rules';
 import { colors } from '@/theme';
+import { choicesFor, rsvpStatus } from './rules';
 
 type Props = {
   event: EventSummary;
@@ -14,10 +15,19 @@ type Props = {
   onRespond(response: RsvpResponse): void;
 };
 
-/** One upcoming plan: what, which bubble, when and where, with Yes / Maybe / No right on it. Tapping the text opens the plan. */
+/** One upcoming plan: what, where, when, and where the member stands, with a one-tap way to change their mind. */
 export function PlanRow({ event, bubbleName, busy, onOpen, onRespond }: Props) {
+  const [choosing, setChoosing] = useState(false);
   const shown = inViewerZone(event);
   const where = describeWhere(shown);
+  const status = rsvpStatus(event.myResponse);
+  const asking = event.myResponse === null || choosing;
+
+  function answer(response: RsvpResponse) {
+    setChoosing(false);
+    onRespond(response);
+  }
+
   return (
     <View style={styles.row}>
       <Pressable
@@ -26,21 +36,57 @@ export function PlanRow({ event, bubbleName, busy, onOpen, onRespond }: Props) {
         onPress={onOpen}
         style={({ pressed }) => [styles.text, pressed && styles.pressed]}>
         <Text style={styles.title}>{event.title}</Text>
-        {bubbleName ? <Text style={styles.bubble}>{bubbleName}</Text> : null}
         <Text style={styles.when}>{describeWhen(shown)}</Text>
-        {where ? <Text style={styles.line}>{where}</Text> : null}
+        <Text style={styles.line}>{[bubbleName, where].filter(Boolean).join(' · ')}</Text>
       </Pressable>
-      <Chips label={`Your answer to ${event.title}`} options={RSVP_OPTIONS} value={event.myResponse} disabled={busy} onChange={onRespond} />
+      <View style={styles.answer}>
+        <Text style={styles.status}>
+          {status.emoji} {status.text}
+        </Text>
+        {!asking && status.change ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${status.change} for ${event.title}`}
+            disabled={busy}
+            hitSlop={8}
+            onPress={() => (status.shortcut ? answer(status.shortcut) : setChoosing(true))}
+            style={({ pressed }) => (pressed || busy) && styles.pressed}>
+            <Text style={styles.change}>{status.change}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {asking ? (
+        <View accessibilityLabel={`Your answer to ${event.title}`} style={styles.choices}>
+          {choicesFor(event.myResponse).map((choice) => (
+            <Pressable
+              key={choice.response}
+              accessibilityRole="button"
+              accessibilityLabel={`${choice.label} to ${event.title}`}
+              disabled={busy}
+              onPress={() => answer(choice.response)}
+              style={({ pressed }) => [styles.choice, (pressed || busy) && styles.pressed]}>
+              <Text style={styles.choiceLabel}>
+                {choice.emoji} {choice.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 12, padding: 16 },
+  row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   text: { gap: 2 },
-  pressed: { opacity: 0.7 },
+  pressed: { opacity: 0.6 },
   title: { color: colors.ink, fontSize: 18, fontWeight: '700' },
-  bubble: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
-  when: { color: colors.brand, fontSize: 15, fontWeight: '600', marginTop: 4 },
+  when: { color: colors.brand, fontSize: 15, fontWeight: '600' },
   line: { color: colors.quiet, fontSize: 15 },
+  answer: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  status: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  change: { color: colors.brand, fontSize: 15, fontWeight: '700' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { backgroundColor: colors.wash, borderRadius: 18, justifyContent: 'center', minHeight: 40, paddingHorizontal: 14 },
+  choiceLabel: { color: colors.ink, fontSize: 15, fontWeight: '600' },
 });

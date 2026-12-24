@@ -21,7 +21,7 @@ export function ActionRow({ line, onPress }: { line: ActionLine; onPress(): void
 }
 
 const styles = StyleSheet.create({
-  row: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 16 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   pressed: { opacity: 0.7 },
   dot: { backgroundColor: colors.brand, borderRadius: 5, height: 10, width: 10 },
   text: { flex: 1, gap: 2 },

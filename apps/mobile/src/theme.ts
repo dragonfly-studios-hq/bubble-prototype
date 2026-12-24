@@ -6,6 +6,9 @@ export const colors = {
   edge: '#e5dfeb',
   quiet: '#82768a',
   danger: '#b3261e',
+  // The lavender intro card on Home: the one surface that inverts the page, light text on colour.
+  hero: '#7a5cc8',
+  heroDeep: '#6642ae',
 } as const;
 
 export const radius = { card: 22, control: 14 } as const;
