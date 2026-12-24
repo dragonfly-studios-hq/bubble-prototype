@@ -11,12 +11,14 @@ type Props = {
   event: EventSummary;
   bubbleName: string;
   busy: boolean;
+  /** Side padding; 16 lines up with a block heading, 0 inside a card that has its own. */
+  inset?: number;
   onOpen(): void;
   onRespond(response: RsvpResponse): void;
 };
 
 /** One upcoming plan: what, where, when, and where the member stands, with a one-tap way to change their mind. */
-export function PlanRow({ event, bubbleName, busy, onOpen, onRespond }: Props) {
+export function PlanRow({ event, bubbleName, busy, inset = 16, onOpen, onRespond }: Props) {
   const [choosing, setChoosing] = useState(false);
   const shown = inViewerZone(event);
   const where = describeWhere(shown);
@@ -29,7 +31,7 @@ export function PlanRow({ event, bubbleName, busy, onOpen, onRespond }: Props) {
   }
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { paddingHorizontal: inset }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[event.title, bubbleName, describeWhen(shown), where].filter(Boolean).join(', ')}
@@ -77,7 +79,7 @@ export function PlanRow({ event, bubbleName, busy, onOpen, onRespond }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
+  row: { gap: 10, paddingVertical: 12 },
   text: { gap: 2 },
   pressed: { opacity: 0.6 },
   title: { color: colors.ink, fontSize: 18, fontWeight: '700' },

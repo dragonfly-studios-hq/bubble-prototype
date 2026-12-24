@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme';
 import { Divider } from '@/ui/Divider';
 
-/** The white surface under the intro card. Its sections run on into each other, split only by a hairline. */
+/** The white surface under the intro card. Its sections run on into each other, split only by a hairline; the feed sits apart below it. */
 export function Sheet({ children }: { children: ReactNode }) {
   const blocks = Children.toArray(children);
   return (
@@ -41,11 +41,9 @@ export function Block({ title, hint, children }: { title: string; hint?: string;
 const styles = StyleSheet.create({
   sheet: {
     backgroundColor: 'rgba(255,255,255,0.94)',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    flexGrow: 1,
+    borderRadius: 32,
     marginTop: 32,
-    paddingBottom: 120,
+    paddingBottom: 8,
     paddingTop: 8,
   },
   rule: { paddingHorizontal: 16 },

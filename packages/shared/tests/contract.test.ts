@@ -944,27 +944,34 @@ describe('catch up against the real migration', () => {
   });
   afterAll(async () => { await gus.closeBubble(bubbleId); });
 
-  it('shows what others posted and planned, tracks what is unread and marks it seen', async () => {
+  it('shows what you and others posted and planned, newest first, a page at a time', async () => {
     const post = await gus.createPost({ bubbleId, kind: 'update', body: 'Hello', requestId: stamp(2) });
     const dinner = await gus.createEvent({
       bubbleId, title: 'Dinner', dates: [new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)], timeZone: 'UTC',
       time: '19:00', locationKind: 'in_person', place: 'Home', requestId: stamp(3),
     });
     const page = await hal.listCatchUp();
-    expect(page.unread).toBe(2);
     expect(page.nextCursor).toBeNull();
     expect(page.items).toMatchObject([
-      { kind: 'event', id: dinner.id, title: 'Dinner', unread: true, bubble: { id: bubbleId, name: 'Catch club' }, actor: { displayName: 'Gus' } },
-      { kind: 'post', id: post.id, postKind: 'update', title: null, unread: true },
+      { kind: 'event', id: dinner.id, mine: false, bubble: { id: bubbleId, name: 'Catch club' }, author: { displayName: 'Gus' }, event: { title: 'Dinner' } },
+      { kind: 'post', id: post.id, mine: false, author: { displayName: 'Gus' }, copies: [{ bubble: { id: bubbleId }, post: { id: post.id, body: 'Hello' } }] },
     ]);
-    expect((await gus.listCatchUp()).items).toEqual([]);
+    expect((await gus.listCatchUp()).items).toMatchObject([{ id: dinner.id, mine: true }, { id: post.id, mine: true }]);
 
     const first = await hal.listCatchUp({ limit: 1 });
     expect(first.items.map((i) => i.id)).toEqual([dinner.id]);
     expect((await hal.listCatchUp({ limit: 1, before: first.nextCursor })).items.map((i) => i.id)).toEqual([post.id]);
+  });
 
-    await hal.markCatchUpSeen();
-    expect(await hal.listCatchUp()).toMatchObject({ unread: 0, items: [{ unread: false }, { unread: false }] });
+  it('shows the latest private message from each person, and lets you react to it', async () => {
+    await gus.sendDm({ recipientId: uid(9), body: 'Psst', requestId: stamp(4) });
+    const dm = (await hal.listCatchUp()).items[0];
+    expect(dm).toMatchObject({ kind: 'dm', mine: false, author: { displayName: 'Gus' }, message: { body: 'Psst', reactions: [] } });
+    if (dm?.kind !== 'dm') throw new Error('expected a message');
+    expect(await hal.setReaction({ messageId: dm.message.id }, 'laugh', true)).toEqual([{ reaction: 'laugh', count: 1, mine: true }]);
+    const again = (await hal.listCatchUp()).items[0];
+    expect(again).toMatchObject({ kind: 'dm', message: { reactions: [{ reaction: 'laugh', count: 1, mine: true }] } });
+    expect((await gus.listCatchUp()).items[0]?.kind).not.toBe('dm');
   });
 
   it('refuses a bad limit', async () => {

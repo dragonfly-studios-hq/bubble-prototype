@@ -274,22 +274,6 @@ export const eventPage = z.object({ items: z.array(eventSummary), nextCursor: ev
 /** Upcoming plans across all bubbles; `total` counts every one, not just this page. */
 export const planPage = eventPage.extend({ total: z.number() });
 
-const catchUpBase = {
-  id,
-  at: timestamp,
-  bubble: z.object({ id, name: z.string() }),
-  actor: z.object({ userId: id, displayName: z.string() }),
-  unread: z.boolean(),
-};
-/** Something another member posted or planned. `id` is the post or the gathering to open. */
-export const catchUpItem = z.discriminatedUnion('kind', [
-  z.object({ ...catchUpBase, kind: z.literal('post'), postKind, title: z.string().nullable(), activityType: activityType.nullable() }),
-  z.object({ ...catchUpBase, kind: z.literal('event'), title: z.string() }),
-]);
-export const catchUpCursor = z.object({ at: timestamp, id });
-/** `unread` counts every unseen item, not just this page. */
-export const catchUpPage = z.object({ items: z.array(catchUpItem), nextCursor: catchUpCursor.nullable(), unread: z.number() });
-
 /** One bubble's activity: how much is new since you last opened it, and its latest post or gathering. */
 export const bubbleActivity = z.object({
   bubbleId: id,
@@ -385,6 +369,41 @@ export const dmConversation = z.object({
   nextBefore: z.number().nullable(),
 });
 export const sentDm = z.object({ thread: dmThread, message: dmMessage });
+
+const feedBubble = z.object({ id, name: z.string() });
+const feedAuthor = z.object({ userId: id, displayName: z.string() });
+/** One post, or the same post shared into several bubbles you are in: one copy per bubble, the newest first.
+ *  `id` is the first copy's post. Reactions and replies belong to the copy they are made on. */
+export const catchUpPost = z.object({
+  kind: z.literal('post'),
+  id,
+  at: timestamp,
+  mine: z.boolean(),
+  author: feedAuthor,
+  copies: z.array(z.object({ bubble: feedBubble, post })).min(1),
+});
+export const catchUpEvent = z.object({
+  kind: z.literal('event'),
+  id,
+  at: timestamp,
+  mine: z.boolean(),
+  author: feedAuthor,
+  bubble: feedBubble,
+  note: z.string().nullable(),
+  event: eventSummary,
+});
+/** The latest message the other person sent you in a conversation. */
+export const catchUpDm = z.object({
+  kind: z.literal('dm'),
+  id,
+  at: timestamp,
+  mine: z.literal(false),
+  author: feedAuthor,
+  message: dmMessage.extend({ reactions }),
+});
+export const catchUpItem = z.discriminatedUnion('kind', [catchUpPost, catchUpEvent, catchUpDm]);
+export const catchUpCursor = z.object({ at: timestamp, id });
+export const catchUpPage = z.object({ items: z.array(catchUpItem), nextCursor: catchUpCursor.nullable() });
 export const dmListCursor = z.object({ createdAt: timestamp, id });
 export const dmList = z.object({
   items: z.array(dmThread),
@@ -533,6 +552,9 @@ export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
 export type EventPage = z.infer<typeof eventPage>;
 export type PlanPage = z.infer<typeof planPage>;
+export type CatchUpPost = z.infer<typeof catchUpPost>;
+export type CatchUpEvent = z.infer<typeof catchUpEvent>;
+export type CatchUpDm = z.infer<typeof catchUpDm>;
 export type CatchUpItem = z.infer<typeof catchUpItem>;
 export type CatchUpCursor = z.infer<typeof catchUpCursor>;
 export type CatchUpPage = z.infer<typeof catchUpPage>;

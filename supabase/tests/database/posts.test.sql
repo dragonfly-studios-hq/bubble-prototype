@@ -106,7 +106,7 @@ select tests.act_as(1);
 select is(public.set_reaction(tests.get('first'), null, 'love', true)->0->>'count', '2', 'reactions from different people add up');
 select is(public.set_reaction(tests.get('first'), null, 'love', false)->0->>'count', '1', 'a reaction can be removed');
 select is(jsonb_array_length(public.set_reaction(null, tests.get('reply'), 'laugh', true)), 1, 'replies take reactions');
-select throws_ilike($$select public.set_reaction(tests.get('first'), tests.get('reply'), 'like', true)$$, '%post or a reply%', 'a reaction needs exactly one target');
+select throws_ilike($$select public.set_reaction(tests.get('first'), tests.get('reply'), 'like', true)$$, '%post, a reply or a message%', 'a reaction needs exactly one target');
 select throws_ilike($$select public.set_reaction(tests.get('first'), null, 'angry', true)$$, '%Choose a reaction%', 'unknown reactions are rejected');
 reset role;
 select tests.act_as(3);

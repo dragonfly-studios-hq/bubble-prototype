@@ -200,8 +200,8 @@ export function createApi(client: RpcClient) {
     deleteReply: async (replyId: string) => {
       await call('delete_reply', { p_reply: replyId }, done);
     },
-    /** Exactly one of target.postId / target.replyId. Returns the target's updated reaction counts. */
-    setReaction: async (target: { postId: string } | { replyId: string }, reaction: s.ReactionKey, on: boolean) =>
+    /** Exactly one of target.postId / target.replyId / target.messageId. Returns the target's updated reaction counts. */
+    setReaction: async (target: { postId: string } | { replyId: string } | { messageId: string }, reaction: s.ReactionKey, on: boolean) =>
       call(
         'set_reaction',
         {
@@ -209,6 +209,7 @@ export function createApi(client: RpcClient) {
           p_reply: 'replyId' in target ? target.replyId : null,
           p_reaction: parseInput(s.reactionKey, reaction),
           p_on: on,
+          p_message: 'messageId' in target ? target.messageId : null,
         },
         s.reactions,
       ),
@@ -267,7 +268,8 @@ export function createApi(client: RpcClient) {
         },
         s.planPage,
       ),
-    /** What other members posted or planned in your bubbles since you joined, newest first. */
+    /** Everything new across your bubbles and conversations since you joined, newest first: posts (shared posts
+     *  once), gatherings, and the latest private message from each person. */
     listCatchUp: async (options: { before?: s.CatchUpCursor | null; limit?: number } = {}) =>
       call(
         'list_catch_up',
@@ -278,10 +280,6 @@ export function createApi(client: RpcClient) {
         },
         s.catchUpPage,
       ),
-    /** Marks everything in Catch up as seen. */
-    markCatchUpSeen: async () => {
-      await call('mark_catch_up_seen', {}, done);
-    },
     /** For each of your bubbles: what is new since you last opened it, and its latest activity. */
     listBubbleActivity: async () => call('list_bubble_activity', {}, z.array(s.bubbleActivity)),
     /** Marks one bubble seen as of now; opening a bubble does this. */
