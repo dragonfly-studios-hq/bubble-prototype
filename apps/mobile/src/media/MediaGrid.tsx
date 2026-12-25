@@ -12,7 +12,7 @@ import { useSignedUrls } from './useSignedUrls';
  * A post's photos and videos as a tidy grid. Tapping a tile opens the viewer; nothing plays on its own.
  * Videos show a play tile with their length, since the file is only downloaded when someone opens it.
  */
-export function MediaGrid({ attachments, onHold }: { attachments: Attachment[]; /** Pressing and holding a tile does what holding the message around it does. */ onHold?(): void }) {
+export function MediaGrid({ attachments, onHold }: { attachments: Attachment[]; /** Pressing and holding a tile does what holding the message around it does. */ onHold?(index: number): void }) {
   const { urls, failed, reload } = useSignedUrls(attachments.map((item) => item.path));
   const [open, setOpen] = useState<number | null>(null);
   if (attachments.length === 0) return null;
@@ -31,7 +31,7 @@ export function MediaGrid({ attachments, onHold }: { attachments: Attachment[]; 
             accessibilityRole="button"
             accessibilityLabel={label}
             delayLongPress={280}
-            onLongPress={onHold}
+            onLongPress={onHold && (() => onHold(index))}
             onPress={() => (url || video ? setOpen(index) : reload())}
             style={[styles.tile, wide ? styles.single : styles.half, columns === 'three' && index === 0 && styles.tall]}>
             {video ? (

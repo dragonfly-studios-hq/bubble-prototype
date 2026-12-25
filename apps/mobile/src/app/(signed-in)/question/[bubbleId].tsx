@@ -1,4 +1,4 @@
-import { toBubbleError, type Question } from '@bubble/shared';
+import { toBubbleError, type Question, type ReportTarget } from '@bubble/shared';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +11,8 @@ import { Answers } from '@/questions/Answers';
 import { QuestionCard } from '@/questions/QuestionCard';
 import { dayLabel } from '@/questions/rules';
 import { useQuestions } from '@/questions/useQuestions';
+import { ReportMore } from '@/safety/ReportMore';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
@@ -29,6 +31,7 @@ export default function QuestionScreen() {
   const [more, setMore] = useState(false);
   const [pastProblem, setPastProblem] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { refresh } = today;
 
   const loadPast = useCallback(
@@ -103,6 +106,7 @@ export default function QuestionScreen() {
         {bubble.members.length > 1 ? (
           <Button label="Ask your own" variant="quiet" onPress={() => router.push({ pathname: '/write-question/[bubbleId]', params: { bubbleId } })} />
         ) : null}
+        {question?.author && !mayRemove ? <Button label="Report this question" variant="quiet" onPress={() => setReporting({ words: 'question', id: question.id })} /> : null}
         {mayRemove ? <Button label="Remove this question" variant="danger" busy={action.busy} onPress={remove} /> : null}
       </View>
       {past.length > 0 ? (
@@ -110,7 +114,10 @@ export default function QuestionScreen() {
           <View style={styles.past}>
             {past.map((entry) => (
               <View key={entry.id} style={styles.entry}>
-                <Text style={styles.day}>{dayLabel(entry.day, question?.day)}</Text>
+                <View style={styles.when}>
+                  <Text style={styles.day}>{dayLabel(entry.day, question?.day)}</Text>
+                  {entry.author && entry.author.userId !== userId ? <ReportMore target={{ words: 'question', id: entry.id }} name={`${entry.author.displayName}’s question`} /> : null}
+                </View>
                 <Text style={styles.prompt}>{entry.prompt}</Text>
                 <Answers question={entry} userId={userId} />
               </View>
@@ -119,6 +126,7 @@ export default function QuestionScreen() {
           </View>
         </Block>
       ) : null}
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </ScrollView>
   );
 }
@@ -130,6 +138,7 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16 },
   past: { gap: 26, paddingHorizontal: 16, paddingTop: 8 },
   entry: { gap: 6 },
+  when: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 28 },
   day: { color: colors.quiet, fontSize: 14 },
   prompt: { color: colors.ink, fontSize: 18, fontWeight: '600', marginBottom: 4 },
 });

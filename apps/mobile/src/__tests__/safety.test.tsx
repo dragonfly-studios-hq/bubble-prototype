@@ -37,6 +37,7 @@ const report = (overrides: Partial<Report> = {}): Report => ({
   excerpt: 'Not nice',
   postId: POST,
   replyId: '00000000-0000-4000-8000-00000000d001',
+  eventId: null,
   createdAt: '2030-01-02T00:00:00Z',
   author: { userId: 'u-bob', displayName: 'Bob' },
   ...overrides,
@@ -55,8 +56,13 @@ describe('report wording', () => {
     expect(reportKind({ postId: 'p' })).toBe('post');
     expect(reportKind({ replyId: 'r' })).toBe('reply');
     expect(reportKind({ messageId: 'm' })).toBe('message');
-    expect(receivedCopy('message')).toMatch(/Bubble hosts can’t see private messages/);
+    expect(receivedCopy('message')).toMatch(/Bubble hosts can’t see what’s sent to you privately/);
     expect(receivedCopy('post')).toMatch(/hosts will review/);
+    expect(reportKind({ words: 'list', id: 'i' })).toBe('List entry');
+    expect(receivedCopy(reportKind({ words: 'thanks', id: 'e', authorId: 'u' }))).toMatch(/hosts will review/);
+    expect(receivedCopy(reportKind({ words: 'introduction', id: 'i' }))).toMatch(/bubbled team only/);
+    expect(receivedCopy(reportKind({ words: 'merge_ask', id: 'a' }))).toMatch(/bubbled team only/);
+    expect(reportHeadline(report({ kind: 'words' }))).toBe('Host’s note by Bob');
     expect(reportHeadline(report())).toBe('Reply by Bob');
     expect(reportHeadline(report({ kind: 'post', author: null }))).toBe('Post');
   });
@@ -85,7 +91,7 @@ describe('reporting', () => {
     render(<ReportSheet target={{ messageId: 'm1' }} onClose={jest.fn()} />);
     fireEvent.press(screen.getByRole('radio', { name: 'Harassment or bullying' }));
     fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
-    await screen.findByText(/Bubble hosts can’t see private messages/);
+    await screen.findByText(/Bubble hosts can’t see what’s sent to you privately/);
   });
 
   it('shows the problem and stays open when sending fails', async () => {

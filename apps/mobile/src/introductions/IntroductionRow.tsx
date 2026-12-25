@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
+import { ReportMore } from '@/safety/ReportMore';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { SmallButton } from '@/ui/SmallButton';
@@ -36,7 +37,10 @@ export function IntroductionRow({ introduction, onAnswered }: { introduction: In
     <View style={styles.row}>
       <Avatar initial={person.displayName.slice(0, 1).toUpperCase()} seed={person.userId} size={52} />
       <View style={styles.text}>
-        <Text style={styles.copy}>{introducedBy.displayName} thinks you should meet</Text>
+        <View style={styles.over}>
+          <Text style={[styles.copy, styles.fill]}>{introducedBy.displayName} thinks you should meet</Text>
+          {why ? <ReportMore target={{ words: 'introduction', id: introduction.id }} name={`${introducedBy.displayName}’s introduction`} /> : null}
+        </View>
         <Text style={styles.title}>{person.displayName}</Text>
         {why ? <Text style={styles.why}>“{why}”</Text> : null}
         <View style={styles.choices}>
@@ -57,6 +61,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   text: { flex: 1, gap: 3 },
   title: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  over: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  fill: { flex: 1 },
   copy: { color: colors.quiet, fontSize: 15 },
   why: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   choices: { flexDirection: 'row', gap: 8, paddingTop: 8 },

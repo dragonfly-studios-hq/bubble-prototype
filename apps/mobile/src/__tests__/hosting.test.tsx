@@ -14,7 +14,7 @@ import { describeNotification, pushDestination } from '@/notifications/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getEvent', 'setRsvp', 'openDoor', 'lastCall', 'arrive', 'thankHost', 'sayToGuests', 'setCohost', 'addHouseNeed', 'claimHouseNeed', 'removeHouseNeed', 'setGuestNote', 'listHosted', 'listContacts', 'listIntroductionCandidates', 'introduce', 'respondToIntroduction'].map((name) => [name, jest.fn()]),
+    ['getEvent', 'setRsvp', 'openDoor', 'lastCall', 'arrive', 'thankHost', 'report', 'sayToGuests', 'setCohost', 'addHouseNeed', 'claimHouseNeed', 'removeHouseNeed', 'setGuestNote', 'listHosted', 'listContacts', 'listIntroductionCandidates', 'introduce', 'respondToIntroduction'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -123,6 +123,37 @@ describe('being a guest', () => {
     fireEvent.press(await button('I’ve got Ice'));
     fireEvent.press(await button('Hand back Ice'));
     await waitFor(() => expect(mockApi.claimHouseNeed.mock.calls).toEqual([['n-1', true], ['n-1', false]]));
+  });
+
+  it('can report the host’s words, a request and a thank-you, but never your own', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_options, callback) => callback(0));
+    mockApi.report.mockResolvedValue({ id: 'r-1', status: 'received' });
+    const send = async (name: string, heading: string) => {
+      fireEvent.press(await button(name));
+      expect(sheet.mock.calls.at(-1)![0].options).toEqual(['Report', 'Cancel']);
+      expect(await screen.findByText(heading)).toBeTruthy();
+      fireEvent.press(screen.getByRole('radio', { name: 'Spam' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+      fireEvent.press(await button('Done'));
+      return mockApi.report.mock.calls.at(-1)![0];
+    };
+    const words = { text: 'Shoes off', by: { userId: 'ana', displayName: 'Ana' }, at: soon(0) };
+    mockApi.getEvent.mockResolvedValue(night({ house: house({ words, needs: [{ id: 'n-1', title: 'Ice', claimedBy: null }] }) }));
+    const { unmount } = render(<EventScreen />);
+    expect(await send('Options for Ana’s note', 'Report this host’s note')).toEqual({ words: 'words', id: 'e-1' });
+    expect(await send('Options', 'Report this get-together')).toEqual({ words: 'event', id: 'e-1' });
+    expect(await send('Ice, Nobody yet', 'Report this request')).toEqual({ words: 'need', id: 'n-1' });
+    unmount();
+    const picture = (id: string, ownerId: string) => ({ id, ownerId, path: `b-1/${id}`, contentType: 'image/jpeg', width: 4, height: 3, durationMs: null }) as unknown as EventDetail['attachments'][number];
+    mockApi.getEvent.mockResolvedValue(night({ phase: 'over', attachments: [picture('p-1', 'me'), picture('p-2', 'dev')], house: house({ thanks: [{ ...me, note: 'Lovely' }, { ...dev, note: 'Rude' }] }) }));
+    render(<EventScreen />);
+    expect(await send('Options for Dev’s thank-you', 'Report this thank-you note')).toEqual({ words: 'thanks', id: 'e-1', authorId: 'dev' });
+    expect(screen.queryByRole('button', { name: 'Options for Ada’s thank-you' })).toBeNull();
+    const before = sheet.mock.calls.length;
+    fireEvent(screen.getByRole('button', { name: 'Photo 1 of 2. Open' }), 'longPress');
+    expect(sheet.mock.calls).toHaveLength(before);
+    fireEvent(screen.getByRole('button', { name: 'Photo 2 of 2. Open' }), 'longPress');
+    expect(await screen.findByText('Report this picture')).toBeTruthy();
   });
 
   it('tells only the host about an allergy', async () => {

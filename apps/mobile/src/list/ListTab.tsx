@@ -1,4 +1,4 @@
-import type { Bubble, ListCategory, ListItem } from '@bubble/shared';
+import type { Bubble, ListCategory, ListItem, ReportTarget } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { Chips } from '@/feed/Chips';
 import { api } from '@/lib/supabase';
 import { Cover, Grain } from '@/looks/Cover';
 import { nameFont } from '@/looks/looks';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
@@ -24,6 +25,7 @@ export function ListTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
   const action = useAction();
   const [chosen, setChosen] = useState<ListCategory | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { refresh } = list;
 
   useFocusEffect(
@@ -72,11 +74,10 @@ export function ListTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
             },
           ]
         : []),
+      ...(item.addedBy.userId !== userId && bubble.role !== 'admin' ? [{ label: 'Report', run: () => setReporting({ words: 'list', id: item.id }) }] : []),
     ];
-    if (options.length === 0) return;
-    const last = options.at(-1)!.label === 'Take it off the List' ? options.length - 1 : undefined;
     ActionSheetIOS.showActionSheetWithOptions(
-      { title: item.title, options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: last },
+      { title: item.title, options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: options.length - 1 },
       (index) => options[index]?.run(),
     );
   }
@@ -158,6 +159,7 @@ export function ListTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
           </View>
         ) : null}
       </View>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
 }
