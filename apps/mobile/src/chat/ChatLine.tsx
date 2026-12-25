@@ -34,7 +34,7 @@ export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onRea
             accessibilityRole="button"
             accessibilityActions={[{ name: 'menu', label: 'React, answer or more' }]}
             accessibilityHint="Press and hold for more"
-            accessibilityLabel={`${mine ? 'You' : message.senderName}, ${chatTime(message.createdAt)}: ${chatSummary(message)}`}
+            accessibilityLabel={`${mine ? 'You' : message.senderName}, ${chatTime(message.createdAt)}: ${chatSummary(message)}${message.lore ? ', kept as Lore' : ''}`}
             delayLongPress={280}
             onAccessibilityAction={onMenu}
             onLongPress={onMenu}
@@ -54,7 +54,7 @@ export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onRea
             ) : null}
             {message.attachments.length > 0 ? (
               <View style={styles.media}>
-                <MediaGrid attachments={message.attachments} />
+                <MediaGrid attachments={message.attachments} onHold={onMenu} />
               </View>
             ) : null}
             {message.body ? <Text style={[styles.body, on]}>{message.body}</Text> : null}
@@ -75,6 +75,7 @@ export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onRea
               ))}
             </View>
           ) : null}
+          {message.lore ? <Text style={styles.lore}>Lore</Text> : null}
         </View>
       </View>
     </View>
@@ -102,6 +103,7 @@ const styles = StyleSheet.create({
   quoteText: { color: colors.ink, fontSize: 14, lineHeight: 18 },
   reactions: { flexDirection: 'row', gap: 4, marginTop: -5, paddingHorizontal: 8 },
   reaction: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 3, height: 26, paddingHorizontal: 7 },
+  lore: { color: colors.quiet, fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingTop: 3 },
   emoji: { fontSize: 13 },
   count: { color: colors.ink, fontSize: 12, fontWeight: '600' },
 });

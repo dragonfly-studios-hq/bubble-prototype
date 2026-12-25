@@ -1,4 +1,4 @@
-import type { Bubble, EventSummary, Question } from '@bubble/shared';
+import type { Bubble, EventSummary, Question, Sunday } from '@bubble/shared';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -35,12 +35,13 @@ export function nextQuestion(questions: Question[], bubbles: Bubble[]): Question
 }
 
 /**
- * Home shows one card. A plan that needs your answer or starts within a day comes first, then a question, then
- * whichever plan is next.
+ * Home shows one card. A plan that needs your answer or starts within a day comes first, then Sunday's
+ * results, then a question, then whichever plan is next.
  */
-export function cardFor(plan: EventSummary | undefined, question: Question | undefined, now = Date.now()): 'plan' | 'question' | 'none' {
+export function cardFor(plan: EventSummary | undefined, question: Question | undefined, sunday?: Sunday, now = Date.now()): 'plan' | 'sunday' | 'question' | 'none' {
   const soon = plan?.startsAt ? Date.parse(plan.startsAt) - now < DAY : false;
   if (plan && ((plan.myResponse === null && !plan.hosting) || soon)) return 'plan';
+  if (sunday) return 'sunday';
   if (question) return 'question';
   return plan ? 'plan' : 'none';
 }

@@ -455,6 +455,8 @@ export const chatMessage = z.object({
   /** What it answers. The fields are null when that message was deleted or isn't yours to read. */
   replyTo: z.object({ id: id.nullable(), senderName: z.string().nullable(), excerpt: z.string().nullable() }).nullable(),
   reactions,
+  /** Someone has kept it as Lore. */
+  lore: z.boolean(),
   attachments: z.array(attachment),
 });
 /** Newest first. Pass `nextBefore` back as `before` for older messages. */
@@ -463,6 +465,92 @@ export const chatPage = z.object({
   nextBefore: z.number().nullable(),
   readSeq: z.number(),
   unread: z.number(),
+});
+
+// Titles, Sunday's results and Lore
+const person = z.object({ userId: id, displayName: z.string() });
+export const titleKey = z.enum(['host', 'around', 'taste', 'talk', 'late', 'maybe']);
+/** One entry per week of a season: whether the group got together, or null while there is still time. */
+const marks = z.array(z.boolean().nullable()).length(8);
+/** Who held a title after a Sunday's results. `from` is whoever they took it from; `moved` is true for a new holder. */
+export const settledTitle = z.object({
+  key: titleKey,
+  /** Null for the usual name. */
+  name: z.string().nullable(),
+  holder: person,
+  count: z.number(),
+  from: person.nullable(),
+  moved: z.boolean(),
+});
+export const title = z.object({
+  key: titleKey,
+  name: z.string().nullable(),
+  active: z.boolean(),
+  /** The count it takes to hold it at all. */
+  needs: z.number(),
+  /** As of last Sunday. */
+  holder: person.nullable(),
+  /** You asked not to hold it. */
+  passed: z.boolean(),
+  /** Live, highest first. */
+  standings: z.array(person.extend({ count: z.number() })),
+});
+export const titlesPage = z.object({
+  season: z.object({ number: z.number(), week: z.number(), marks }),
+  /** When titles next change hands. */
+  nextAt: timestamp,
+  /** The latest results, if there is anything in them. */
+  last: z.number().nullable(),
+  titles: z.array(title),
+});
+export const titleName = z.string().trim().max(24, 'Use up to 24 characters for a title.');
+export const sunday = z.object({
+  bubbleId: id,
+  week: z.number(),
+  at: timestamp,
+  season: z.number(),
+  /** Which week of the season it closed, 1 to 8. */
+  number: z.number(),
+  gatherings: z.number(),
+  marks,
+  titles: z.array(settledTitle),
+  seen: z.boolean(),
+});
+export const sundays = z.array(sunday);
+export const season = z.object({
+  number: z.number(),
+  from: timestamp,
+  to: timestamp,
+  marks,
+  gatherings: z.number(),
+  photos: z.number(),
+  titles: z.array(settledTitle),
+});
+export const seasons = z.array(season);
+export const loreContext = z.string().trim().max(120, 'Use up to 120 characters for the story.');
+export const lore = z.object({
+  id,
+  bubbleId: id,
+  /** Empty for a photo nobody wrote anything with. */
+  text: z.string(),
+  context: z.string(),
+  saidBy: person.nullable(),
+  /** Null once whoever kept it has deleted their account. */
+  addedBy: person.nullable(),
+  /** When the message was sent; null for something written down later. */
+  saidAt: timestamp.nullable(),
+  createdAt: timestamp,
+  canRemove: z.boolean(),
+  attachments: z.array(attachment),
+});
+export const loreCursor = z.object({ createdAt: timestamp, id });
+export const lorePage = z.object({ items: z.array(lore), nextCursor: loreCursor.nullable() });
+export const writeLoreInput = z.object({
+  bubbleId: id,
+  text: z.string().trim().min(1, 'Use 1–280 characters for Lore.').max(280, 'Use 1–280 characters for Lore.'),
+  saidBy: id.nullable(),
+  context: loreContext,
+  requestId: id,
 });
 
 const feedBubble = z.object({ id, name: z.string() });
@@ -619,13 +707,13 @@ export const home = z.object({
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat',
-  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched']);
+  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore']);
 export const notification = z.object({
   id,
   kind: notificationKind,
   createdAt: timestamp,
   readAt: timestamp.nullable(),
-  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. */
+  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore`: which one. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -675,7 +763,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -777,3 +865,12 @@ export type ReportReceipt = z.infer<typeof reportReceipt>;
 export type Report = z.infer<typeof report>;
 export type ReportAction = z.infer<typeof reportAction>;
 export type AccountDeletion = z.infer<typeof accountDeletion>;
+export type TitleKey = z.infer<typeof titleKey>;
+export type Title = z.infer<typeof title>;
+export type SettledTitle = z.infer<typeof settledTitle>;
+export type TitlesPage = z.infer<typeof titlesPage>;
+export type Sunday = z.infer<typeof sunday>;
+export type Season = z.infer<typeof season>;
+export type Lore = z.infer<typeof lore>;
+export type LoreCursor = z.infer<typeof loreCursor>;
+export type WriteLoreInput = z.input<typeof writeLoreInput>;

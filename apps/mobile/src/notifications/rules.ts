@@ -80,6 +80,18 @@ export function describeNotification(n: Notification): NotificationLine {
       };
     case 'matched':
       return { title: `${who(n)} and ${n.detail ?? 'your friend'} both said yes`, detail: 'You’re the reason they met', href: '/' };
+    case 'sunday':
+      return {
+        title: 'Sunday’s results are in',
+        detail: bubbleName(n),
+        href: n.bubble ? { pathname: '/sunday/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/',
+      };
+    case 'lore':
+      return {
+        title: `${who(n)} made something you said Lore`,
+        detail: bubbleName(n),
+        href: n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id, tab: 'lore' } } : '/',
+      };
     case 'reminder': {
       const soon = n.detail === '1h';
       const title = n.event?.title ?? 'A get-together';
@@ -103,6 +115,10 @@ export function pushDestination(data: unknown): Href | null {
       return '/inbox';
     case 'chat':
       return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/bubbles';
+    case 'sunday':
+      return typeof bubbleId === 'string' ? { pathname: '/sunday/[bubbleId]', params: { bubbleId } } : '/notifications';
+    case 'lore':
+      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId, tab: 'lore' } } : '/notifications';
     case 'invitation':
     case 'introduction':
       return '/';

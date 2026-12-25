@@ -28,6 +28,8 @@ import { QuestionCard } from '@/questions/QuestionCard';
 import { cardFor, nextQuestion } from '@/questions/rules';
 import { useQuestions } from '@/questions/useQuestions';
 import { colors } from '@/theme';
+import { movesFor, sundayHeadline } from '@/titles/rules';
+import { useSundays } from '@/titles/useSundays';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -37,7 +39,7 @@ import { useLines } from '@/ui/useLines';
 const NEWS_SHOWN = 5;
 const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
 
-/** Your bubbles in a line, one card for the next plan or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** Your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -52,6 +54,8 @@ export default function Home() {
   const userId = session?.user.id ?? '';
   const daily = useQuestions();
   const { refresh: refreshQuestions } = daily;
+  const results = useSundays();
+  const { refresh: refreshSundays } = results;
   // The question answered on this visit stays up with its answers until you leave Home.
   const [answered, setAnswered] = useState<string | null>(null);
   const { activity, ready, refresh: refreshActivity } = useBubbleActivity();
@@ -70,8 +74,9 @@ export default function Home() {
         void refreshPlans();
         void refreshActivity();
         void refreshQuestions();
+        void refreshSundays();
       }
-    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, account]),
+    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, refreshSundays, account]),
   );
   useFocusEffect(useCallback(() => () => setAnswered(null), []));
 
@@ -80,7 +85,7 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions(), refreshSundays()]);
     } finally {
       setRefreshing(false);
     }
@@ -92,7 +97,9 @@ export default function Home() {
   const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
   const question = daily.questions.find((q) => q.id === answered) ?? nextQuestion(daily.questions, ordered);
   const questionBubble = question && bubbles.find((b) => b.id === question.bubbleId);
-  const card = plans.status === 'loading' || !daily.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question);
+  const sunday = ordered.flatMap((b) => results.sundays.filter((s) => s.bubbleId === b.id))[0];
+  const sundayBubble = sunday && bubbles.find((b) => b.id === sunday.bubbleId);
+  const card = plans.status === 'loading' || !daily.ready || !results.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday);
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
@@ -147,6 +154,13 @@ export default function Home() {
             <CoverCard bubble={WELCOME} title="Start with your people" lines={['A bubble is a private place for one group of friends.']}>
               <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
               <CoverButton label="I have a link" quiet onPress={add.askForLink} />
+            </CoverCard>
+          ) : card === 'sunday' && sunday && sundayBubble ? (
+            <CoverCard bubble={sundayBubble} title={sundayHeadline(sunday, userId)} lines={[`${sundayBubble.name}, Sunday’s results`]}>
+              <CoverButton
+                label={movesFor(sunday.titles, userId).length > 1 ? 'See who else moved' : 'See the week'}
+                onPress={() => router.push({ pathname: '/sunday/[bubbleId]', params: { bubbleId: sunday.bubbleId } })}
+              />
             </CoverCard>
           ) : card === 'question' && question && questionBubble ? (
             <View style={styles.plan}>

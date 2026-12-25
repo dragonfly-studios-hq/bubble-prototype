@@ -152,6 +152,12 @@ export type Database = {
 "get_profile":
 { Args: { "p_user": string }; Returns: Json
                            },
+"get_sunday":
+{ Args: { "p_bubble": string,"p_zone"?: string }; Returns: Json
+                           },
+"get_titles":
+{ Args: { "p_bubble": string,"p_zone"?: string }; Returns: Json
+                           },
 "introduce":
 { Args: { "p_other": string,"p_user": string,"p_why"?: string }; Returns: Json
                            },
@@ -160,6 +166,9 @@ export type Database = {
                            },
 "join_with_link":
 { Args: { "p_token": string }; Returns: Json
+                           },
+"keep_as_lore":
+{ Args: { "p_context"?: string,"p_message": string }; Returns: Json
                            },
 "last_call":
 { Args: { "p_event": string }; Returns: Json
@@ -197,6 +206,9 @@ export type Database = {
 "list_invite_candidates":
 { Args: { "p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
+"list_lore":
+{ Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
+                           },
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -214,6 +226,12 @@ export type Database = {
                            },
 "list_reports":
 { Args: { "p_bubble": string }; Returns: Json
+                           },
+"list_seasons":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
+"list_sundays":
+{ Args: { "p_zone"?: string }; Returns: Json
                            },
 "list_upcoming_plans":
 { Args: { "p_after_at"?: string,"p_after_id"?: string,"p_limit"?: number }; Returns: Json
@@ -242,6 +260,9 @@ export type Database = {
 "operator_reports":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"pass_title":
+{ Args: { "p_bubble": string,"p_key": string,"p_pass": boolean }; Returns: undefined
+                           },
 "pick_list_item":
 { Args: { "p_loser": string,"p_winner": string }; Returns: undefined
                            },
@@ -268,6 +289,9 @@ export type Database = {
                            },
 "remove_list_item":
 { Args: { "p_item": string }; Returns: undefined
+                           },
+"remove_lore":
+{ Args: { "p_lore": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_bubble": string,"p_user": string }; Returns: undefined
@@ -341,6 +365,9 @@ export type Database = {
 "set_rsvp":
 { Args: { "p_event": string,"p_response": string }; Returns: Json
                            },
+"set_title":
+{ Args: { "p_active": boolean,"p_bubble": string,"p_key": string,"p_name": string }; Returns: undefined
+                           },
 "set_verdict":
 { Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
                            },
@@ -358,6 +385,9 @@ export type Database = {
                            },
 "vote":
 { Args: { "p_on"?: boolean,"p_option": string }; Returns: Json
+                           },
+"write_lore":
+{ Args: { "p_bubble": string,"p_context": string,"p_request": string,"p_said_by": string,"p_text": string }; Returns: Json
                            },
 "write_question":
 { Args: { "p_bubble": string,"p_kind": string,"p_option_a"?: string,"p_option_b"?: string,"p_prompt": string,"p_request": string }; Returns: Json

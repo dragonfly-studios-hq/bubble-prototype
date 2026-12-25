@@ -108,12 +108,12 @@ describe('question rules', () => {
   it('puts one card on Home: a plan that needs you, then a question, then the next plan', () => {
     const now = Date.parse('2030-01-01T12:00:00Z');
     const plan = (startsAt: string | null, myResponse: EventSummary['myResponse']) => ({ startsAt, myResponse }) as EventSummary;
-    expect(cardFor(plan('2030-01-09T12:00:00Z', null), question(), now)).toBe('plan');
-    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), question(), now)).toBe('question');
-    expect(cardFor(plan('2030-01-02T09:00:00Z', 'yes'), question(), now)).toBe('plan');
-    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), undefined, now)).toBe('plan');
-    expect(cardFor(undefined, question(), now)).toBe('question');
-    expect(cardFor(undefined, undefined, now)).toBe('none');
+    expect(cardFor(plan('2030-01-09T12:00:00Z', null), question(), undefined, now)).toBe('plan');
+    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), question(), undefined, now)).toBe('question');
+    expect(cardFor(plan('2030-01-02T09:00:00Z', 'yes'), question(), undefined, now)).toBe('plan');
+    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), undefined, undefined, now)).toBe('plan');
+    expect(cardFor(undefined, question(), undefined, now)).toBe('question');
+    expect(cardFor(undefined, undefined, undefined, now)).toBe('none');
   });
 
   it('asks the one with the most answers waiting, and never one you have answered', () => {
@@ -175,7 +175,7 @@ describe('the List in a bubble', () => {
 
   it('adds a message from the chat', async () => {
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ nextBefore: null, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], attachments: [] }] });
+    mockApi.getChat.mockResolvedValue({ nextBefore: null, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, attachments: [] }] });
     render(<BubbleScreen />);
     fireEvent(await screen.findByRole('button', { name: /Lucali$/ }), 'longPress');
     fireEvent.press(screen.getByRole('button', { name: 'Put it on the List' }));

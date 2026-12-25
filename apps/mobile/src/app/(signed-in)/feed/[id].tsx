@@ -6,20 +6,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
 import { BubbleHeader, CoverIcon } from '@/bubbles/BubbleHeader';
-import type { BubbleTab } from '@/bubbles/rules';
+import { asTab, type BubbleTab } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { ChatTab } from '@/chat/ChatTab';
 import { PlansTab } from '@/events/PlansTab';
+import { Chips } from '@/feed/Chips';
 import { PostsTab } from '@/feed/PostsTab';
 import { api } from '@/lib/supabase';
 import { ListTab } from '@/list/ListTab';
+import { LoreTab } from '@/lore/LoreTab';
 import { themeOf } from '@/looks/looks';
 import { TodayStrip } from '@/questions/TodayStrip';
 import { useQuestions } from '@/questions/useQuestions';
 import { Backdrop } from '@/ui/Backdrop';
+import { SmallButton } from '@/ui/SmallButton';
 import { Segments } from '@/ui/Segments';
 
-/** One bubble, in its own colours: the chat first, with the List, plans and posts beside it. */
+/** One bubble, in its own colours: the chat first, with the List, plans and Lore beside it. */
 export default function BubbleScreen() {
   const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
@@ -27,7 +30,7 @@ export default function BubbleScreen() {
   const { account, refresh: refreshAccount } = useAccount();
   const { session } = useAuth();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
-  const [tab, setTab] = useState<BubbleTab>(asked === 'posts' || asked === 'plans' || asked === 'list' ? asked : 'chat');
+  const [tab, setTab] = useState<BubbleTab>(asTab(asked));
   const [focused, setFocused] = useState(false);
   const { questions, refresh: refreshQuestion } = useQuestions(id);
   const question = questions[0];
@@ -57,11 +60,12 @@ export default function BubbleScreen() {
   const entry = activity.get(id);
   // Posts and plans share one marker, so what is new is shown on whichever had the latest.
   const planned = entry?.last?.kind === 'event';
+  const newPosts = !planned ? (entry?.unread ?? 0) : 0;
   const tabs = [
     { key: 'chat', label: 'Chat', count: tab === 'chat' ? 0 : entry?.chat.unread },
     { key: 'list', label: 'List' },
     { key: 'plans', label: 'Plans', count: tab === 'chat' && planned ? entry?.unread : 0 },
-    { key: 'posts', label: 'Posts', count: tab === 'chat' && !planned ? entry?.unread : 0 },
+    { key: 'lore', label: 'Lore', count: tab === 'chat' ? newPosts : 0 },
   ] as const;
 
   return (
@@ -82,16 +86,33 @@ export default function BubbleScreen() {
         onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
       />
       <View style={styles.tabs}>
-        <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={tab} onChange={setTab} />
+        <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={tab === 'posts' ? 'lore' : tab} onChange={setTab} />
       </View>
       {question && tab === 'chat' ? <TodayStrip question={question} onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} /> : null}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: insets.bottom }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: tab === 'lore' ? 0 : insets.bottom }]}>
         <View style={styles.fill}>
           {/* The chat stays in place behind the other tabs, so a half-written message is still there on the way back. */}
           <View style={tab === 'chat' ? styles.fill : styles.away}>
             <ChatTab bubble={bubble} userId={userId} theme={theme} watching={focused && tab === 'chat'} onGone={onGone} />
           </View>
           {tab === 'list' ? <ListTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
+          {tab === 'lore' || tab === 'posts' ? (
+            <View style={styles.kept}>
+              <Chips<BubbleTab>
+                label="Lore or posts"
+                options={[
+                  { key: 'lore', label: 'Lore' },
+                  { key: 'posts', label: tab === 'lore' && newPosts > 0 ? `Posts (${newPosts} new)` : 'Posts' },
+                ]}
+                value={tab}
+                onChange={setTab}
+              />
+              {tab === 'lore' ? (
+                <SmallButton label="Write it down" name="Write down some Lore" quiet onPress={() => router.push({ pathname: '/keep/[bubbleId]', params: { bubbleId: id } })} />
+              ) : null}
+            </View>
+          ) : null}
+          {tab === 'lore' ? <LoreTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
           {tab === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
           {tab === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
         </View>
@@ -104,4 +125,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   away: { display: 'none' },
   tabs: { paddingHorizontal: 12, paddingTop: 10 },
+  kept: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 6, paddingHorizontal: 16, paddingTop: 12 },
 });

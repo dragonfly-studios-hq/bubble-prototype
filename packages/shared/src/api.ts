@@ -510,6 +510,38 @@ export function createApi(client: RpcClient) {
       call('register_device', { p_token: parseInput(s.deviceToken, token), p_platform: 'ios' }, done),
     unregisterDevice: async (token: string) =>
       call('unregister_device', { p_token: parseInput(s.deviceToken, token) }, done),
+    /** A bubble's titles, who holds them and how close everyone is. `zone` is this phone's, used only by a bubble that has none. */
+    getTitles: async (bubbleId: string, zone: string | null) =>
+      call('get_titles', { p_bubble: parseInput(z.guid(), bubbleId), p_zone: zone }, s.titlesPage),
+    /** Hosts only. An empty name goes back to the usual one. */
+    setTitle: async (bubbleId: string, key: s.TitleKey, name: string, active: boolean) =>
+      call('set_title', { p_bubble: bubbleId, p_key: key, p_name: parseInput(s.titleName, name), p_active: active }, done),
+    /** Turns a title down for yourself, or changes your mind. */
+    passTitle: async (bubbleId: string, key: s.TitleKey, pass: boolean) =>
+      call('pass_title', { p_bubble: bubbleId, p_key: key, p_pass: pass }, done),
+    /** Sunday's results you haven't opened, across your bubbles. */
+    listSundays: async (zone: string | null) => call('list_sundays', { p_zone: zone }, s.sundays),
+    /** The latest results in one bubble, which counts as opening them. Null before the first. */
+    getSunday: async (bubbleId: string, zone: string | null) =>
+      call('get_sunday', { p_bubble: parseInput(z.guid(), bubbleId), p_zone: zone }, s.sunday.nullable()),
+    /** Finished seasons, newest first. */
+    listSeasons: async (bubbleId: string) => call('list_seasons', { p_bubble: parseInput(z.guid(), bubbleId) }, s.seasons),
+    /** Newest first. */
+    listLore: async (bubbleId: string, options: { before?: s.LoreCursor | null; limit?: number } = {}) =>
+      call(
+        'list_lore',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before_at: options.before?.createdAt ?? null, p_before_id: options.before?.id ?? null, p_limit: options.limit ?? 20 },
+        s.lorePage,
+      ),
+    /** Keeps a chat message for good. One that is already kept comes back as it is. */
+    keepAsLore: async (messageId: string, context = '') =>
+      call('keep_as_lore', { p_message: parseInput(z.guid(), messageId), p_context: parseInput(s.loreContext, context) }, s.lore),
+    /** Writes down something that never made it into the chat. */
+    writeLore: async (input: s.WriteLoreInput) => {
+      const v = parseInput(s.writeLoreInput, input);
+      return call('write_lore', { p_bubble: v.bubbleId, p_text: v.text, p_said_by: v.saidBy, p_context: v.context, p_request: v.requestId }, s.lore);
+    },
+    removeLore: async (loreId: string) => call('remove_lore', { p_lore: parseInput(z.guid(), loreId) }, done),
     /** Reports a post, a reply, a chat message or a private message you received. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);

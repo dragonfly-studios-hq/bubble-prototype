@@ -41,7 +41,7 @@ export default function WriteQuestion() {
     });
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={styles.screen}>
+    <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={styles.screen}>
       {canAskWho ? (
         <Segments<Kind>
           label="How people answer"
@@ -80,7 +80,8 @@ export default function WriteQuestion() {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.canvas, flex: 1 },
-  body: { gap: 18, padding: 16, paddingBottom: 40 },
+  // Room to scroll the button clear of the keyboard on a small phone.
+  body: { gap: 18, padding: 16, paddingBottom: 280 },
   pair: { gap: 14 },
   error: { color: colors.danger, fontSize: 15 },
   note: { color: colors.quiet, fontSize: 14, textAlign: 'center' },

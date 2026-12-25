@@ -51,7 +51,7 @@ const bubble = (role: 'admin' | 'member'): Bubble => ({
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m-${seq}`, bubbleId: 'b-1', seq, senderId: 'u-mary', senderName: 'Mary', body: `line ${seq}`,
-  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, reactions: [], attachments: [], ...overrides,
+  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, reactions: [], lore: false, attachments: [], ...overrides,
 });
 const page = (messages: ChatMessage[], overrides: Partial<ChatPage> = {}): ChatPage => ({ messages, nextBefore: null, readSeq: 0, unread: 0, ...overrides });
 const news = (overrides: Partial<BubbleActivity>): BubbleActivity => ({ bubbleId: 'b-1', unread: 0, last: null, chat: { unread: 0, last: null }, ...overrides });

@@ -56,7 +56,7 @@ export function useChat(bubbleId: string, watching: boolean) {
     if (watching) void refresh();
   }, [refresh, watching]);
 
-  useLive(['chat'], refresh, bubbleId);
+  useLive(['chat', 'lore'], refresh, bubbleId);
 
   const loadOlder = useCallback(async () => {
     const before = state.nextBefore;

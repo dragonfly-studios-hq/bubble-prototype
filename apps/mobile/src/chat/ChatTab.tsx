@@ -155,6 +155,15 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
             ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
             : undefined
         }
+        onKeep={
+          menu && !menu.lore
+            ? () =>
+                router.push({
+                  pathname: '/keep/[bubbleId]',
+                  params: { bubbleId: bubble.id, messageId: menu.id, quote: menu.body, by: menu.senderId === userId ? 'You' : menu.senderName },
+                })
+            : undefined
+        }
         onReact={(key, on) => menu && react(menu.id, key, on)}
         onReport={() => menu && setReporting({ chatMessageId: menu.id })}
       />
