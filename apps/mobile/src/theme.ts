@@ -1,15 +1,39 @@
+import { DynamicColorIOS, type ColorValue } from 'react-native';
+
+type Pair = { light: string; dark: string };
+
+// Colours that follow light and dark by themselves, so screens keep one stylesheet. Typed as strings because every
+// style and most native props take them; the few that need a plain value go through `plain`.
+const pair = (light: string, dark: string) => DynamicColorIOS({ light, dark }) as unknown as string;
+
+/**
+ * The page is neutral on purpose: buttons are plain black or white, and colour comes from each bubble's own theme.
+ */
 export const colors = {
-  brand: '#6642ae',
-  ink: '#40274f',
-  canvas: '#f8f6fa',
-  wash: '#f1eafb',
-  edge: '#e5dfeb',
-  quiet: '#82768a',
-  danger: '#b3261e',
-  // The lavender intro card on Home: the one surface that inverts the page, light text on colour.
-  hero: '#7a5cc8',
-  heroDeep: '#6642ae',
+  /** Buttons, links and anything chosen. Text on it is `onBrand`. */
+  brand: pair('#17131b', '#ffffff'),
+  onBrand: pair('#ffffff', '#141017'),
+  ink: pair('#17131b', '#f8f5fa'),
+  quiet: pair('#635b6b', '#b5adbc'),
+  canvas: pair('#f8f6fa', '#0e0b11'),
+  card: pair('#ffffff', '#1b1720'),
+  /** A step away from the card: chosen rows, quiet buttons, empty pictures. */
+  wash: pair('#ece8f0', '#2a2431'),
+  /** Outlines and dividers. See-through greys, because borders can't follow light and dark themselves: see `useLines`. */
+  edge: 'rgba(125, 112, 138, 0.28)',
+  line: 'rgba(125, 112, 138, 0.8)',
+  danger: pair('#b3261e', '#ff9088'),
+  dangerWash: pair('#fdf0ee', '#371b1b'),
+  /** Always dark: behind pictures and videos, whatever the mode. */
+  night: '#0e0b11',
+  onNight: '#ffffff',
 } as const;
+
+/** A dynamic colour as the plain value for one mode, for native views that don't follow light and dark themselves. */
+export function plain(color: ColorValue, mode: 'light' | 'dark'): string {
+  const dynamic = (color as unknown as { dynamic?: Pair }).dynamic;
+  return dynamic ? dynamic[mode] : (color as string);
+}
 
 export const radius = { card: 22, control: 14 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;

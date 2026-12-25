@@ -15,6 +15,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="bubbles">
         <NativeTabs.Trigger.Label>Bubbles</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
+          renderingMode="template"
           src={{
             default: require('../../../../assets/tab-bubbles.png'),
             selected: require('../../../../assets/tab-bubbles-selected.png'),
@@ -27,7 +28,7 @@ export default function TabsLayout() {
         {unread > 0 ? <NativeTabs.Trigger.Badge>{unread > 99 ? '99+' : String(unread)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
       </NativeTabs.Trigger>
     </NativeTabs>

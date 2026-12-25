@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   half: { aspectRatio: 1, flexBasis: '49%', flexGrow: 1 },
   tall: { flexBasis: '100%', aspectRatio: undefined, height: 118 },
   fill: { flex: 1 },
-  video: { alignItems: 'center', backgroundColor: colors.ink, flex: 1, justifyContent: 'center', gap: 4 },
-  play: { color: '#fff', fontSize: 28 },
-  length: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  video: { alignItems: 'center', backgroundColor: colors.night, flex: 1, justifyContent: 'center', gap: 4 },
+  play: { color: colors.onNight, fontSize: 28 },
+  length: { color: colors.onNight, fontSize: 13, fontWeight: '600' },
 });

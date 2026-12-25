@@ -1049,3 +1049,65 @@ describe('error mapping and ids', () => {
     }
   });
 });
+
+describe('Group chat and looks against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  const outsider = createApi(clientFor(3));
+  let club: string;
+  let first: Awaited<ReturnType<typeof host.sendChat>>;
+
+  beforeAll(async () => {
+    await db.query("delete from bubble_private.blocks");
+    club = (await db.query<{ id: string }>("insert into bubble_private.bubbles (name, created_by) values ('Supper', $1) returning id", [uid(1)])).rows[0]!.id;
+    await db.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [club, uid(1), uid(2)]);
+  });
+
+  const chatOf = async (api: typeof host) => (await api.listBubbleActivity()).find((b) => b.bubbleId === club)!.chat;
+
+  it('sends once per request id, counts unread and clears it on reading', async () => {
+    const requestId = newRequestId();
+    expect(await chatOf(guest)).toEqual({ unread: 0, last: null });
+    first = await host.sendChat({ bubbleId: club, body: ' ok where are we eating ', requestId });
+    expect(first).toMatchObject({ body: 'ok where are we eating', seq: 1, senderName: 'Alice', replyTo: null, reactions: [], attachments: [] });
+    expect((await host.sendChat({ bubbleId: club, body: 'ok where are we eating', requestId })).id).toBe(first.id);
+    expect(await chatOf(guest)).toMatchObject({ unread: 1, last: { text: 'ok where are we eating', mine: false, attachmentCount: 0 } });
+    expect((await chatOf(host)).unread).toBe(0);
+    expect(await guest.markChatRead(club, 99)).toBe(0);
+    expect(await guest.getChat(club)).toMatchObject({ readSeq: 1, unread: 0, nextBefore: null });
+  });
+
+  it('answers, reacts, pages and deletes', async () => {
+    const answer = await guest.sendChat({ bubbleId: club, body: 'ramen', replyToId: first.id, requestId: newRequestId() });
+    expect(answer.replyTo).toEqual({ id: first.id, senderName: 'Alice', excerpt: 'ok where are we eating' });
+    expect(await host.setChatReaction(answer.id, 'love', true)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
+    const page = await host.getChat(club, { limit: 1 });
+    expect(page.messages.map((m) => m.id)).toEqual([answer.id]);
+    expect((await host.getChat(club, { before: page.nextBefore })).messages.map((m) => m.id)).toEqual([first.id]);
+    expect(await code(guest.deleteChatMessage(first.id))).toBe('forbidden');
+    await host.deleteChatMessage(first.id);
+    expect((await guest.getChat(club)).messages[0]!.replyTo).toEqual({ id: null, senderName: null, excerpt: null });
+  });
+
+  it('keeps outsiders out and sends reports to hosts', async () => {
+    expect(await code(outsider.getChat(club))).toBe('not_found');
+    expect(await code(outsider.sendChat({ bubbleId: club, body: 'hi', requestId: newRequestId() }))).toBe('not_found');
+    expect(await code(host.sendChat({ bubbleId: club, body: '  ', requestId: newRequestId() }))).toBe('invalid_input');
+    const rude = await guest.sendChat({ bubbleId: club, body: 'rude', requestId: newRequestId() });
+    expect(await host.report({ chatMessageId: rude.id }, 'other')).toMatchObject({ status: 'received' });
+    const [open] = await host.listReports(club);
+    expect(open).toMatchObject({ kind: 'chat', excerpt: 'rude', author: { displayName: 'Bob' } });
+    await host.resolveReport(open!.id, 'remove');
+    expect((await host.getChat(club)).messages.some((m) => m.id === rude.id)).toBe(false);
+  });
+
+  it('lets hosts, and only hosts, choose a look', async () => {
+    const look = async () => (await guest.getAccount()).bubbles.find((b) => b.id === club)!.look;
+    expect(await look()).toEqual({ theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null });
+    const chosen = { bubbleId: club, theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco' } as const;
+    expect(await code(guest.setBubbleLook(chosen))).toBe('forbidden');
+    await host.setBubbleLook(chosen);
+    expect(await look()).toEqual({ theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photo: null });
+    expect(await code(host.setBubbleLook({ ...chosen, cover: 'photo' }))).toBe('invalid_input');
+  });
+});

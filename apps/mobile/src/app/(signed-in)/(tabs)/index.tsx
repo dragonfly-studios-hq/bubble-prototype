@@ -1,47 +1,51 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
+import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
-import { CatchUpFeed, FEED_PAGE } from '@/catchup/CatchUpFeed';
-import { useCatchUp } from '@/catchup/useCatchUp';
 import { ActionRow } from '@/home/ActionRow';
-import { Hero } from '@/home/Hero';
+import { Block } from '@/home/Block';
+import { BubbleRow } from '@/home/BubbleRow';
 import { InvitesBlock } from '@/home/InvitesBlock';
-import { PinnedBlock } from '@/home/PinnedBlock';
-import { actionsHidden, describeAction, rankPins } from '@/home/rules';
-import { Block, Sheet } from '@/home/Sheet';
+import { NewsLine } from '@/home/NewsLine';
+import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
+import { actionsHidden, describeAction } from '@/home/rules';
+import { useAddMenu } from '@/home/useAddMenu';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
+import { PLAIN_LOOK } from '@/looks/looks';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
-import { PlansBlock, WIDGET_SIZE } from '@/plans/PlansBlock';
 import { useUpcomingPlans } from '@/plans/usePlans';
 import { colors } from '@/theme';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
-import { Backdrop } from '@/ui/Glass';
-import { Wordmark } from '@/ui/Wordmark';
 import { Icon } from '@/ui/Icon';
+import { Wordmark } from '@/ui/Wordmark';
+import { useLines } from '@/ui/useLines';
 
-const LOAD_AHEAD = 800;
+const NEWS_SHOWN = 5;
+const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
 
+/** Your bubbles in a line, the next plan, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
+  const lines = useLines();
   const router = useRouter();
   const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
   const { status, home, problem: homeProblem, refresh } = useHome();
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
-  const plans = useUpcomingPlans(WIDGET_SIZE);
+  const plans = useUpcomingPlans(1);
   const { refresh: refreshPlans } = plans;
-  const catchUp = useCatchUp(FEED_PAGE);
-  const { refresh: refreshCatchUp, loadMore: loadMoreCatchUp } = catchUp;
-  const { activity, refresh: refreshActivity } = useBubbleActivity();
-  const pins = useMemo(() => rankPins(home?.pins ?? [], activity), [home, activity]);
+  const { activity, ready, refresh: refreshActivity } = useBubbleActivity();
+  const bubbles = account?.bubbles ?? [];
+  const add = useAddMenu(bubbles, refreshAccount);
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -53,10 +57,9 @@ export default function Home() {
       if (account) {
         void refresh();
         void refreshPlans();
-        void refreshCatchUp();
         void refreshActivity();
       }
-    }, [refresh, refreshPlans, refreshCatchUp, refreshActivity, account]),
+    }, [refresh, refreshPlans, refreshActivity, account]),
   );
 
   if (!account) return null;
@@ -64,22 +67,20 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshCatchUp(), refreshActivity()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity()]);
     } finally {
       setRefreshing(false);
     }
   }
 
-  // The feed keeps loading as the end of the page nears.
-  function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
-    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - LOAD_AHEAD) void loadMoreCatchUp();
-  }
-
+  const ordered = rowOrder(bubbles, home?.pins.map((pin) => pin.id) ?? [], activity);
+  const news = sinceYouLeft(bubbles, activity);
+  const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
+  const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
-  const shownProblem = problem ?? (status === 'error' ? homeProblem : null);
+  const shownProblem = problem ?? plans.problem ?? (status === 'error' ? homeProblem : null);
 
   return (
     <Backdrop>
@@ -87,20 +88,22 @@ export default function Home() {
         <ScrollView
           contentContainerStyle={styles.body}
           contentInsetAdjustmentBehavior="automatic"
-          onScroll={onScroll}
-          scrollEventThrottle={100}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}>
           <View style={styles.header}>
             <Wordmark />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
-              hitSlop={10}
-              onPress={() => router.push('/notifications')}
-              style={({ pressed }) => [styles.bell, pressed && styles.pressed]}>
-              <Icon name="bell" size={26} color={colors.ink} />
-              {alerts.count > 0 ? <View accessible={false} style={styles.dot} /> : null}
-            </Pressable>
+            <View style={styles.tools}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
+                onPress={() => router.push('/notifications')}
+                style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+                <Icon name="bell" size={23} color={colors.ink} />
+                {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={add.open} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+                <Icon name="plus" size={23} color={colors.ink} />
+              </Pressable>
+            </View>
           </View>
 
           {hasUnusableLink(account, linkToken) ? (
@@ -113,33 +116,77 @@ export default function Home() {
             </View>
           ) : null}
 
-          <Hero name={account.displayName ?? ''} />
+          {bubbles.length > 0 ? (
+            <BubbleRow
+              activity={activity}
+              bubbles={ordered}
+              onCreate={() => router.push('/create-bubble')}
+              onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })}
+            />
+          ) : null}
 
-          <Sheet>
-            <InvitesBlock invitations={account.invitations} introductions={intros.introductions} onAnswered={intros.refresh} />
+          <InvitesBlock invitations={account.invitations} introductions={intros.introductions} onAnswered={intros.refresh} />
 
-            <PinnedBlock pins={pins} onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })} />
+          {bubbles.length === 0 ? (
+            <CoverCard bubble={WELCOME} title="Start with your people" lines={['A bubble is a private place for one group of friends.']}>
+              <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
+              <CoverButton label="I have a link" quiet onPress={add.askForLink} />
+            </CoverCard>
+          ) : next && nextBubble ? (
+            <View style={styles.plan}>
+              <NextPlan
+                bubble={nextBubble}
+                busy={plans.answering === next.id}
+                event={next}
+                onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: next.id } })}
+                onRespond={(response) => void plans.respond(next, response)}
+              />
+              {plans.total > 1 ? (
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/plans')} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                  <Text style={styles.link}>All {plans.total} plans</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : plans.status === 'ready' ? (
+            <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
+              <CoverButton label="Make a plan" onPress={add.plan} />
+            </CoverCard>
+          ) : null}
 
-            <PlansBlock plans={plans} />
+          {prompts.length > 0 ? (
+            <Block title="Needs you">
+              {prompts.map((action) => {
+                const line = describeAction(action);
+                return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
+              })}
+              {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
+            </Block>
+          ) : null}
 
-            {prompts.length > 0 ? (
-              <Block title="Needs you">
-                {prompts.map((action) => {
-                  const line = describeAction(action);
-                  return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
-                })}
-                {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
-              </Block>
-            ) : null}
+          {bubbles.length > 0 && ready ? (
+            <Block
+              title="Since you left"
+              action={
+                <Pressable accessibilityRole="button" accessibilityLabel="See everything" hitSlop={10} onPress={() => router.push('/catch-up')}>
+                  <Text style={styles.link}>See everything</Text>
+                </Pressable>
+              }>
+              {news.length === 0 ? <Text style={styles.copy}>You’re all caught up.</Text> : null}
+              {news.slice(0, NEWS_SHOWN).map((item) => (
+                <NewsLine
+                  key={item.bubble.id}
+                  news={item}
+                  onPress={() => router.push({ pathname: '/feed/[id]', params: { id: item.bubble.id, tab: item.latest.tab } })}
+                />
+              ))}
+            </Block>
+          ) : null}
 
-            {shownProblem ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {shownProblem}
-              </Text>
-            ) : null}
-          </Sheet>
-
-          <CatchUpFeed catchUp={catchUp} />
+          {shownProblem ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {shownProblem}
+            </Text>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </Backdrop>
@@ -148,13 +195,17 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { flexGrow: 1, paddingBottom: 120 },
-  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52, paddingBottom: 16, paddingHorizontal: 20, paddingTop: 4 },
-  bell: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-  dot: { backgroundColor: colors.brand, borderColor: '#fff', borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 8, top: 8, width: 12 },
+  body: { flexGrow: 1, gap: 24, paddingBottom: 120 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: -8, minHeight: 52, paddingLeft: 16, paddingRight: 8 },
+  tools: { flexDirection: 'row' },
+  tool: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
+  dot: { backgroundColor: colors.brand, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 },
   pressed: { opacity: 0.6 },
-  copy: { color: colors.quiet, fontSize: 16, paddingHorizontal: 16 },
-  notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, marginBottom: 12, marginHorizontal: 16, padding: 16 },
-  noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },
-  error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16, paddingTop: 12 },
+  plan: { gap: 10 },
+  more: { alignSelf: 'flex-end', paddingHorizontal: 16 },
+  link: { color: colors.quiet, fontSize: 15, fontWeight: '600' },
+  copy: { color: colors.quiet, fontSize: 16, paddingHorizontal: 16, paddingVertical: 4 },
+  notice: { backgroundColor: colors.dangerWash, borderRadius: 16, gap: 4, marginHorizontal: 16, padding: 16 },
+  noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+  error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16 },
 });

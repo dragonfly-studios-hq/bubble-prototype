@@ -54,8 +54,8 @@ export function PushCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, padding: 16 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, padding: 16 },
   title: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   copy: { color: colors.quiet, fontSize: 15, lineHeight: 21 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

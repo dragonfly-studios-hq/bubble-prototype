@@ -1,4 +1,4 @@
-import type { BubbleActivity, EventSummary, HomeAction, PinnedBubble } from '@bubble/shared';
+import type { EventSummary, HomeAction } from '@bubble/shared';
 import type { Href } from 'expo-router';
 
 import { deviceTimeZone, formatClock, formatDay } from '@/events/rules';
@@ -60,15 +60,3 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
 }
 
 export const actionsHidden = (count: number, shown: number) => Math.max(0, count - shown);
-
-/** '9+' past nine, so a pin's badge stays a small circle. */
-export const pinBadge = (count: number) => (count > 9 ? '9+' : String(count));
-
-/** Pinned bubbles with their unread count, the one with the latest activity first. Quiet ones keep the order they were pinned in. */
-export function rankPins(pins: PinnedBubble[], activity: Map<string, BubbleActivity>): { id: string; name: string; unread: number }[] {
-  const latest = (id: string) => activity.get(id)?.last?.at ?? '';
-  return pins
-    .map((pin, order) => ({ ...pin, unread: activity.get(pin.id)?.unread ?? 0, order }))
-    .sort((a, b) => latest(b.id).localeCompare(latest(a.id)) || a.order - b.order)
-    .map(({ order: _order, ...pin }) => pin);
-}

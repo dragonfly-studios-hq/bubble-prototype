@@ -5,15 +5,16 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { activityLine, sectionBubbles, shortAge } from '@/bubbles/rules';
+import { latestOf, newsCount, sectionBubbles, shortAge } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { useHome } from '@/home/useHome';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
+import { SoapBubble } from '@/looks/SoapBubble';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Divider } from '@/ui/Divider';
-import { Backdrop } from '@/ui/Glass';
+import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { ScreenTitle } from '@/ui/ScreenTitle';
 
@@ -62,7 +63,8 @@ export default function Bubbles() {
 
   const row = (bubble: (typeof account.bubbles)[number], isPinned: boolean) => {
     const entry = activity.get(bubble.id);
-    const unread = entry?.unread ?? 0;
+    const unread = newsCount(entry);
+    const latest = latestOf(entry);
     return (
       <View key={bubble.id} style={styles.row}>
         <Pressable
@@ -70,22 +72,22 @@ export default function Bubbles() {
           accessibilityLabel={unread > 0 ? `${bubble.name}, ${unread} new` : bubble.name}
           onPress={() => router.push({ pathname: '/feed/[id]', params: { id: bubble.id } })}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+          <SoapBubble bubble={bubble} size={50} />
+          <View style={styles.words}>
           <View style={styles.line}>
             <Text numberOfLines={1} style={[styles.name, unread > 0 && styles.nameUnread]}>
               {bubble.name}
             </Text>
-            {entry?.last ? <Text style={styles.age}>{shortAge(entry.last.at)}</Text> : null}
+            {latest ? <Text style={styles.age}>{shortAge(latest.at)}</Text> : null}
           </View>
           <View style={styles.line}>
             <Text numberOfLines={1} style={styles.activity}>
-              {activityLine(entry?.last ?? null)}
+              {latest?.line ?? 'Nothing yet'}
             </Text>
             {unread > 0 ? (
-              <View style={styles.news}>
-                <View style={styles.dot} />
-                <Text style={styles.newsText}>{unread} new</Text>
-              </View>
+              <Text style={styles.newsText}>{unread} new</Text>
             ) : null}
+          </View>
           </View>
         </Pressable>
         {home ? (
@@ -97,7 +99,7 @@ export default function Bubbles() {
             hitSlop={8}
             onPress={() => void togglePin(bubble.id, !isPinned)}
             style={[styles.pin, busy && styles.pressed]}>
-            <Icon name={isPinned ? 'pin.fill' : 'pin'} size={18} color={isPinned ? colors.ink : '#c4bacb'} />
+            <Icon name={isPinned ? 'pin.fill' : 'pin'} size={18} color={isPinned ? colors.ink : colors.quiet} />
           </Pressable>
         ) : null}
       </View>
@@ -168,15 +170,14 @@ const styles = StyleSheet.create({
   group: { gap: 6 },
   heading: { color: colors.quiet, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
   row: { alignItems: 'center', flexDirection: 'row' },
-  main: { flex: 1, gap: 4, paddingVertical: 16 },
+  main: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 14, paddingVertical: 12 },
+  words: { flex: 1, gap: 4 },
   pressed: { opacity: 0.7 },
   line: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   name: { color: colors.ink, flexShrink: 1, fontSize: 18, fontWeight: '500' },
   nameUnread: { fontWeight: '700' },
   age: { color: colors.quiet, fontSize: 13 },
   activity: { color: colors.quiet, flex: 1, fontSize: 15 },
-  news: { alignItems: 'center', flexDirection: 'row', gap: 5 },
-  dot: { backgroundColor: colors.brand, borderRadius: 4, height: 8, width: 8 },
   newsText: { color: colors.brand, fontSize: 13, fontWeight: '600' },
   pin: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40 },
   error: { color: colors.danger, fontSize: 15 },

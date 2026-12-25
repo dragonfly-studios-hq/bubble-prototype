@@ -65,6 +65,12 @@ export default function BubbleInfo() {
 
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
+        {isAdmin ? (
+          <Section title="Look" hint="Theme, cover and name style. Everyone in the bubble sees what you choose.">
+            <Button label="Make it yours" variant="quiet" onPress={() => router.push({ pathname: '/customise/[id]', params: { id: bubble.id } })} />
+          </Section>
+        ) : null}
+
         <Section title="Past gatherings" hint="Pictures and notes from get-togethers your bubble has had.">
           <Button
             label="See past gatherings"
@@ -137,6 +143,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   body: { gap: 24, padding: 20, paddingBottom: 40 },
   description: { color: colors.quiet, fontSize: 17, lineHeight: 24 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
   leave: { marginTop: 8 },
 });

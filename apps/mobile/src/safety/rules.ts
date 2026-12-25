@@ -7,9 +7,10 @@ export const REASONS: { key: ReportReason; label: string }[] = [
   { key: 'other', label: 'Something else' },
 ];
 
-export type ReportKind = 'post' | 'reply' | 'message';
+export type ReportKind = 'post' | 'reply' | 'chat message' | 'message';
 
 export function reportKind(target: ReportTarget): ReportKind {
+  if ('chatMessageId' in target) return 'chat message';
   return 'postId' in target ? 'post' : 'replyId' in target ? 'reply' : 'message';
 }
 
@@ -25,7 +26,7 @@ export function reasonLabel(reason: ReportReason): string {
 }
 
 export function reportHeadline(report: Report): string {
-  const what = report.kind === 'post' ? 'Post' : 'Reply';
+  const what = report.kind === 'post' ? 'Post' : report.kind === 'chat' ? 'Chat message' : 'Reply';
   return `${what}${report.author ? ` by ${report.author.displayName}` : ''}`;
 }
 

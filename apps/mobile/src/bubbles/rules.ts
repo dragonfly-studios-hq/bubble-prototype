@@ -41,15 +41,55 @@ export function sectionBubbles(bubbles: Bubble[], pinnedIds: string[], activity:
   const byId = new Map(bubbles.map((bubble) => [bubble.id, bubble]));
   const pinned = pinnedIds.flatMap((id) => byId.get(id) ?? []);
   const taken = new Set(pinned.map((bubble) => bubble.id));
-  const when = (bubble: Bubble) => Date.parse(activity.get(bubble.id)?.last?.at ?? '') || 0;
+  const when = (bubble: Bubble) => time(activity.get(bubble.id));
   const ordered = bubbles
     .filter((bubble) => !taken.has(bubble.id))
     .sort((a, b) => when(b) - when(a) || a.name.localeCompare(b.name));
   return {
     pinned,
-    unread: ordered.filter((bubble) => (activity.get(bubble.id)?.unread ?? 0) > 0),
-    rest: ordered.filter((bubble) => (activity.get(bubble.id)?.unread ?? 0) === 0),
+    unread: ordered.filter((bubble) => newsCount(activity.get(bubble.id)) > 0),
+    rest: ordered.filter((bubble) => newsCount(activity.get(bubble.id)) === 0),
   };
+}
+
+/** Everything new in a bubble: chat, posts and plans. */
+export const newsCount = (entry: BubbleActivity | undefined) => (entry ? entry.unread + entry.chat.unread : 0);
+
+export type BubbleTab = 'chat' | 'posts' | 'plans';
+export type Latest = { at: string; line: string; tab: BubbleTab };
+
+/** The latest thing in a bubble, whether it was said in the chat, posted or planned, and where to find it. */
+export function latestOf(entry: BubbleActivity | undefined): Latest | null {
+  const chat = entry?.chat.last ?? null;
+  const other = entry?.last ?? null;
+  if (chat && (!other || Date.parse(chat.at) >= Date.parse(other.at))) {
+    const files = chat.attachmentCount === 1 ? 'sent a photo or video' : `sent ${chat.attachmentCount} files`;
+    const who = chat.mine ? 'You' : chat.actor.displayName;
+    return { at: chat.at, line: chat.text ? `${who}: ${chat.text}` : `${who} ${files}`, tab: 'chat' };
+  }
+  return other ? { at: other.at, line: activityLine(other), tab: other.kind === 'event' ? 'plans' : 'posts' } : null;
+}
+
+const time = (entry: BubbleActivity | undefined) => Date.parse(latestOf(entry)?.at ?? '') || 0;
+
+/** Bubbles for the row on Home: pinned ones first, in their pinned order, then whichever had something happen last. */
+export function rowOrder(bubbles: Bubble[], pinnedIds: string[], activity: Map<string, BubbleActivity>): Bubble[] {
+  const { pinned, unread, rest } = sectionBubbles(bubbles, pinnedIds, activity);
+  return [...pinned, ...unread, ...rest];
+}
+
+export type News = { bubble: Bubble; latest: Latest; count: number };
+
+/** What happened while you were away, one line for each bubble with something new, newest first. */
+export function sinceYouLeft(bubbles: Bubble[], activity: Map<string, BubbleActivity>): News[] {
+  return bubbles
+    .flatMap((bubble) => {
+      const entry = activity.get(bubble.id);
+      const count = newsCount(entry);
+      const latest = latestOf(entry);
+      return count > 0 && latest ? [{ bubble, latest, count }] : [];
+    })
+    .sort((a, b) => Date.parse(b.latest.at) - Date.parse(a.latest.at));
 }
 
 /** "Mary: Next book picked", "You: On my way" or "Mary planned Yoga"; says so when nothing has happened yet. */

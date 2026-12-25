@@ -19,11 +19,13 @@ import { FileFailure, useDraftFiles } from '@/media/useDraftFiles';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
+import { useLines } from '@/ui/useLines';
 
 const DONE = 'done';
 
 /** Write a post once and send it to any of your bubbles and people. */
 export default function NewPost() {
+  const lines = useLines();
   const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
   const router = useRouter();
   const { account } = useAccount();
@@ -177,7 +179,7 @@ export default function NewPost() {
                   accessibilityState={{ selected: kind === option.key, disabled: off }}
                   disabled={off}
                   onPress={() => changed(setKind)(option.key)}
-                  style={[styles.kind, kind === option.key && styles.kindOn, off && kind !== option.key && styles.dim]}>
+                  style={[styles.kind, kind === option.key && [styles.kindOn, lines.chosen], off && kind !== option.key && styles.dim]}>
                   <Text style={[styles.kindLabel, kind === option.key && styles.kindLabelOn]}>{option.label}</Text>
                 </Pressable>
               );
@@ -251,17 +253,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   body: { gap: 16, padding: 20 },
-  to: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  to: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
   toRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 44 },
   toLabel: { color: colors.quiet, fontSize: 13, fontWeight: '600' },
   toValue: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   toChange: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kind: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, flexGrow: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  kind: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 12, borderWidth: 1, flexGrow: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   dim: { opacity: 0.4 },
   verdict: { gap: 8 },
   verdictLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
-  kindOn: { backgroundColor: colors.wash, borderColor: colors.brand },
+  kindOn: { backgroundColor: colors.wash },
   kindLabel: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   kindLabelOn: { color: colors.brand },
   hint: { color: colors.quiet, fontSize: 15 },

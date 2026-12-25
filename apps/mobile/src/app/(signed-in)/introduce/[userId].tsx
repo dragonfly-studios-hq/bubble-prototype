@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   copy: { color: colors.quiet, fontSize: 18, paddingVertical: 12 },
   error: { color: colors.danger, fontSize: 15 },
-  row: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, padding: 16 },
+  row: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, padding: 16 },
   pressed: { opacity: 0.7 },
   name: { color: colors.ink, fontSize: 18, fontWeight: '600' },
 });

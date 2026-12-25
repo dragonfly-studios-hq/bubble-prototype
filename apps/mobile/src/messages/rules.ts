@@ -44,12 +44,12 @@ export function sourceQuote(source: DmSource | null): { heading: string; excerpt
 }
 
 /** Puts a newly sent message first, unless it is already there (a retry returns the original). */
-export function withNewest(messages: DmMessage[], sent: DmMessage): DmMessage[] {
+export function withNewest<T extends { id: string }>(messages: T[], sent: T): T[] {
   return messages.some((m) => m.id === sent.id) ? messages : [sent, ...messages];
 }
 
 /** Adds an older page after the messages already shown, skipping any that overlap. */
-export function withOlder(messages: DmMessage[], older: DmMessage[]): DmMessage[] {
+export function withOlder<T extends { id: string }>(messages: T[], older: T[]): T[] {
   const seen = new Set(messages.map((m) => m.id));
   return [...messages, ...older.filter((m) => !seen.has(m.id))];
 }
@@ -76,4 +76,4 @@ export function filterContacts(contacts: Contact[], query: string): Contact[] {
 export const contactDetail = (contact: Contact, separator = ' · ') => (contact.bubbles.length > 0 ? contact.bubbles.join(separator) : 'Introduced');
 
 /** The newest message number on screen; what to mark as read. Null when nothing is shown. */
-export const newestSeq = (messages: DmMessage[]) => (messages.length > 0 ? Math.max(...messages.map((m) => m.seq)) : null);
+export const newestSeq = (messages: { seq: number }[]) => (messages.length > 0 ? Math.max(...messages.map((m) => m.seq)) : null);

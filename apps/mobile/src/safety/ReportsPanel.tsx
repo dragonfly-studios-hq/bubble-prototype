@@ -48,7 +48,7 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
     );
 
   function confirmRemove(report: Report) {
-    Alert.alert(`Remove this ${report.kind}?`, 'It’s deleted for everyone, and every report about it is closed.', [
+    Alert.alert(`Remove this ${report.kind === 'chat' ? 'chat message' : report.kind}?`, 'It’s deleted for everyone, and every report about it is closed.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => void resolve(report, 'remove') },
     ]);
@@ -56,7 +56,7 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
 
   if (reports.length === 0) return null;
   return (
-    <Section title={`Reported content (${reports.length})`} hint="Members can report posts and replies. You can’t see who reported.">
+    <Section title={`Reported content (${reports.length})`} hint="Members can report posts, replies and chat messages. You can’t see who reported.">
       {reports.map((report) => (
         <View key={report.id} style={styles.card}>
           <Text style={styles.head}>{reportHeadline(report)}</Text>
@@ -88,11 +88,11 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 6, padding: 14 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 6, padding: 14 },
   head: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   meta: { color: colors.quiet, fontSize: 13 },
   excerpt: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   detail: { color: colors.quiet, fontSize: 14, fontStyle: 'italic' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

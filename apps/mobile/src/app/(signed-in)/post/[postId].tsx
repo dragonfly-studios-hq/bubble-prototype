@@ -277,5 +277,5 @@ const styles = StyleSheet.create({
   owner: { flexDirection: 'row', justifyContent: 'space-between' },
   recommendation: { gap: 8 },
   section: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 6 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

@@ -1,6 +1,5 @@
 import { schemas, toBubbleError, type Contact } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -15,6 +14,7 @@ import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { useAction } from '@/ui/useAction';
+import { useLines } from '@/ui/useLines';
 
 const DESCRIPTION_MAX = 280;
 
@@ -51,6 +51,7 @@ async function invite(bubbleId: string, people: Contact[], wantLink: boolean): P
 }
 
 export default function CreateBubble() {
+  const lines = useLines();
   const router = useRouter();
   const { refresh } = useAccount();
   const action = useAction();
@@ -148,7 +149,7 @@ export default function CreateBubble() {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-          <LinearGradient colors={[colors.hero, colors.heroDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+          <View style={styles.hero}>
             <Text accessibilityRole="header" style={styles.line}>
               What’s your bubble about?
             </Text>
@@ -158,7 +159,7 @@ export default function CreateBubble() {
               multiline
               onChangeText={setDescription}
               placeholder="Write something…"
-              placeholderTextColor="rgba(255,255,255,0.6)"
+              placeholderTextColor={colors.quiet}
               style={styles.description}
               value={description}
             />
@@ -186,13 +187,13 @@ export default function CreateBubble() {
                         setWriting(false);
                         Keyboard.dismiss();
                       }}
-                      style={({ pressed }) => [styles.idea, on && styles.ideaOn, pressed && styles.dim]}>
+                      style={({ pressed }) => [styles.idea, on && lines.chosen, pressed && styles.dim]}>
                       <Text style={styles.ideaText}>{idea}</Text>
                       {on ? <Icon name="checkmark.circle.fill" size={22} color={colors.brand} /> : null}
                     </Pressable>
                   );
                 })}
-                <View style={[styles.idea, writing && styles.ideaOn]}>
+                <View style={[styles.idea, writing && lines.chosen]}>
                   <TextInput
                     accessibilityLabel="Write my own name"
                     maxLength={60}
@@ -208,7 +209,7 @@ export default function CreateBubble() {
                       setWriting(true);
                     }}
                     placeholder="Write my own"
-                    placeholderTextColor={colors.ink}
+                    placeholderTextColor={colors.quiet}
                     style={styles.ownInput}
                     value={writing ? name : ''}
                   />
@@ -216,7 +217,7 @@ export default function CreateBubble() {
                 </View>
               </View>
             ) : null}
-          </LinearGradient>
+          </View>
 
           <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
 
@@ -244,13 +245,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   body: { gap: 22, padding: 16, paddingBottom: 24 },
-  hero: { borderRadius: 28, gap: 12, overflow: 'hidden', padding: 22 },
-  line: { color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 32 },
-  hello: { color: 'rgba(255,255,255,0.8)', fontSize: 15, fontWeight: '600' },
+  hero: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, gap: 12, overflow: 'hidden', padding: 22 },
+  line: { color: colors.ink, fontSize: 26, fontWeight: '800', lineHeight: 32 },
+  hello: { color: colors.quiet, fontSize: 15, fontWeight: '600' },
   description: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: colors.wash,
     borderRadius: 16,
-    color: '#fff',
+    color: colors.ink,
     fontSize: 17,
     minHeight: 96,
     paddingHorizontal: 14,
@@ -258,14 +259,14 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     textAlignVertical: 'top',
   },
-  counter: { color: 'rgba(255,255,255,0.7)', fontSize: 13, marginTop: -6, textAlign: 'right' },
+  counter: { color: colors.quiet, fontSize: 13, marginTop: -6, textAlign: 'right' },
   names: { gap: 8, marginTop: 4 },
   namesHead: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
-  shuffle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  shuffle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   idea: {
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderColor: '#fff',
+    backgroundColor: colors.card,
+    borderColor: colors.edge,
     borderRadius: 16,
     borderWidth: 2,
     flexDirection: 'row',
@@ -273,11 +274,10 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 16,
   },
-  ideaOn: { borderColor: colors.ink },
   ideaText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   dim: { opacity: 0.7 },
   ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
-  linkRow: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  linkRow: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },
   note: { color: colors.quiet, fontSize: 13, textAlign: 'center' },

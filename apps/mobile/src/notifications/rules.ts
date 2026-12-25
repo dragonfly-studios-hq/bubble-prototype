@@ -27,6 +27,12 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: null,
         href: n.actor ? { pathname: '/messages/[userId]', params: { userId: n.actor.userId } } : '/inbox',
       };
+    case 'chat':
+      return {
+        title: `New messages in ${bubbleName(n)}`,
+        detail: null,
+        href: n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/',
+      };
     case 'reply':
       return {
         title: `${who(n)} replied to you`,
@@ -68,10 +74,12 @@ export const unreadNotificationsLabel = (count: number) =>
 
 /** Where a tapped push alert goes. Alerts carry only a kind and an id, so they open the matching list. */
 export function pushDestination(data: unknown): Href | null {
-  const kind = data && typeof data === 'object' ? (data as { kind?: unknown }).kind : undefined;
+  const { kind, bubbleId } = (data && typeof data === 'object' ? data : {}) as { kind?: unknown; bubbleId?: unknown };
   switch (kind) {
     case 'message':
       return '/inbox';
+    case 'chat':
+      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/bubbles';
     case 'invitation':
       return '/';
     case 'reply':

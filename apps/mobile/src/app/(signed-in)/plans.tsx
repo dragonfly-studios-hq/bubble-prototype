@@ -7,7 +7,7 @@ import { PlanRow } from '@/plans/PlanRow';
 import { useUpcomingPlans } from '@/plans/usePlans';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Backdrop, Glass } from '@/ui/Glass';
+import { Backdrop, Card } from '@/ui/Backdrop';
 
 const PAGE = 20;
 
@@ -71,7 +71,7 @@ export default function Plans() {
         }
         ListFooterComponent={plans.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
         renderItem={({ item }) => (
-          <Glass>
+          <Card>
             <PlanRow
               event={item}
               bubbleName={account?.bubbles.find((b) => b.id === item.bubbleId)?.name ?? ''}
@@ -79,7 +79,7 @@ export default function Plans() {
               onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: item.id } })}
               onRespond={(response) => void plans.respond(item, response)}
             />
-          </Glass>
+          </Card>
         )}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
       />

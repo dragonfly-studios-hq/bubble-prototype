@@ -1,4 +1,6 @@
-import type { RsvpResponse } from '@bubble/shared';
+import type { EventSummary, RsvpResponse } from '@bubble/shared';
+
+import { addDays, describeWhen, formatClock, toDateString } from '@/events/rules';
 
 type Choice = { response: RsvpResponse; emoji: string; label: string };
 
@@ -24,3 +26,13 @@ export function rsvpStatus(response: RsvpResponse | null): { emoji: string; text
 
 /** The answers to offer. Choosing the current one again would clear it, so it is left out. */
 export const choicesFor = (response: RsvpResponse | null): Choice[] => ALL.filter((choice) => choice.response !== response);
+
+/** "Tonight, 7:30 PM", "Tomorrow, 11:00 AM", or the day in full. Takes a plan already in the viewer's own time. */
+export function whenSoon(event: EventSummary, now = new Date()): string {
+  const today = toDateString(now);
+  if (!event.startsAt || !event.localDate || !event.localTime) return describeWhen(event);
+  const clock = formatClock(event.localTime);
+  if (event.localDate === today) return `${event.localTime >= '17:00' ? 'Tonight' : 'Today'}, ${clock}`;
+  if (event.localDate === addDays(today, 1)) return `Tomorrow, ${clock}`;
+  return describeWhen(event);
+}

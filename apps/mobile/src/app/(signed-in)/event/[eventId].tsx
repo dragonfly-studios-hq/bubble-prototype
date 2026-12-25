@@ -318,10 +318,10 @@ const styles = StyleSheet.create({
   head: { gap: 6 },
   title: { color: colors.ink, fontSize: 26, fontWeight: '700' },
   struck: { textDecorationLine: 'line-through' },
-  cancelled: { color: '#b3261e', fontSize: 16, fontWeight: '600' },
+  cancelled: { color: colors.danger, fontSize: 16, fontWeight: '600' },
   when: { color: colors.brand, fontSize: 17, fontWeight: '600' },
   line: { color: colors.quiet, fontSize: 16 },
   link: { color: colors.brand, fontSize: 16, textDecorationLine: 'underline' },
   note: { color: colors.ink, fontSize: 17, lineHeight: 24, marginTop: 6 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

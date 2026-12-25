@@ -289,6 +289,46 @@ export function createApi(client: RpcClient) {
     markBubbleSeen: async (bubbleId: string) => {
       await call('mark_bubble_seen', { p_bubble: bubbleId }, done);
     },
+    /** Hosts choose how a bubble looks for everyone in it. */
+    setBubbleLook: async (input: s.BubbleLookInput) => {
+      const v = parseInput(s.bubbleLookInput, input);
+      return call(
+        'set_bubble_look',
+        { p_bubble: v.bubbleId, p_theme: v.theme, p_name_style: v.nameStyle, p_grain: v.grain, p_cover: v.cover, p_photo: v.photoId ?? null },
+        s.bubbleLook,
+      );
+    },
+    /** A bubble's group chat, newest first: what was said since you joined. */
+    getChat: async (bubbleId: string, options: { before?: number | null; limit?: number } = {}) =>
+      call(
+        'get_chat',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before: options.before ?? null, p_limit: parseInput(s.chatLimit.default(40), options.limit) },
+        s.chatPage,
+      ),
+    /** Text and/or ready files (see beginUpload). Retrying with the same requestId sends once. */
+    sendChat: async (input: { bubbleId: string; body: string; mediaIds?: string[]; replyToId?: string | null; requestId: string }) => {
+      const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
+      return call(
+        'send_chat',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_body: parseInput(mediaIds.length > 0 ? s.dmOptionalBody : s.dmBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_reply_to: input.replyToId ? parseInput(z.guid(), input.replyToId) : null,
+          p_media: mediaIds,
+        },
+        s.chatMessage,
+      );
+    },
+    /** Marks everything up to `seq` as read. Never moves backwards. Returns how many are still unread. */
+    markChatRead: async (bubbleId: string, seq: number) =>
+      call('mark_chat_read', { p_bubble: parseInput(z.guid(), bubbleId), p_seq: parseInput(z.number().int().min(0), seq) }, s.unreadCount),
+    /** The author or a bubble admin. */
+    deleteChatMessage: async (messageId: string) => {
+      await call('delete_chat_message', { p_message: parseInput(z.guid(), messageId) }, done);
+    },
+    setChatReaction: async (messageId: string, reaction: s.ReactionKey, on: boolean) =>
+      call('set_chat_reaction', { p_message: parseInput(z.guid(), messageId), p_reaction: parseInput(s.reactionKey, reaction), p_on: on }, s.reactions),
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */
@@ -406,9 +446,20 @@ export function createApi(client: RpcClient) {
       call('register_device', { p_token: parseInput(s.deviceToken, token), p_platform: 'ios' }, done),
     unregisterDevice: async (token: string) =>
       call('unregister_device', { p_token: parseInput(s.deviceToken, token) }, done),
-    /** Reports a post, a reply or a message you received. Reporting the same thing again changes nothing. */
+    /** Reports a post, a reply, a chat message or a private message you received. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);
+      if ('chatMessageId' in v) {
+        return call(
+          'report_chat_message',
+          {
+            p_message: v.chatMessageId,
+            p_reason: parseInput(s.reportReason, reason),
+            p_detail: parseInput(s.reportDetail.optional(), detail) || null,
+          },
+          s.reportReceipt,
+        );
+      }
       return call(
         'report_content',
         {

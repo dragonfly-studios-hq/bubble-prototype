@@ -39,7 +39,7 @@ export function EventCard({ event, onPress }: { event: EventSummary; onPress(): 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   title: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700' },

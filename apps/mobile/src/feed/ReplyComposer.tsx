@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 12 },
   context: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   contextText: { color: colors.quiet, fontSize: 15 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { ReactionBar } from './ReactionBar';
 import { activityHeadline, formatWhen, kindLabel, postSummary, VERDICTS } from './rules';
 
@@ -19,12 +20,13 @@ type Props = {
 };
 
 export function PostCard({ post, onOpen, onToggle, onReplyPrivately, onReport, busy }: Props) {
+  const lines = useLines();
   const major = post.kind === 'major_update';
   const headline = activityHeadline(post);
   const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
   const replies = `${post.replyCount} ${post.replyCount === 1 ? 'reply' : 'replies'}`;
   return (
-    <View style={[styles.card, major && styles.major]}>
+    <View style={[styles.card, major && [styles.major, lines.chosen]]}>
       <Pressable
         accessibilityRole={onOpen ? 'button' : undefined}
         accessibilityLabel={onOpen ? `Post by ${post.authorName}: ${postSummary(post)}` : undefined}
@@ -69,8 +71,8 @@ export function PostCard({ post, onOpen, onToggle, onReplyPrivately, onReport, b
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 12, padding: 16 },
-  major: { borderColor: colors.brand, borderWidth: 1.5 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 12, padding: 16 },
+  major: { borderWidth: 1.5 },
   main: { gap: 6 },
   head: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   author: { color: colors.ink, fontSize: 17, fontWeight: '700' },

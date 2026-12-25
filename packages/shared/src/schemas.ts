@@ -121,6 +121,38 @@ export const acceptInviteInput = z.union([
 
 const timestamp = z.string();
 
+export const attachment = z.object({
+  id,
+  path: z.string(),
+  contentType: mediaType,
+  byteSize: z.number(),
+  durationMs: z.number().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+});
+/** How a bubble looks to everyone in it. Hosts choose. A null theme means nobody has picked one yet, so the app gives
+ *  the bubble a steady theme of its own; a null cover is the soap film. */
+export const bubbleTheme = z.enum(['pearl', 'midnight', 'lagoon', 'cherry', 'moss', 'butter']);
+export const nameStyle = z.enum(['clean', 'poster', 'classic']);
+export const bubbleCover = z.enum(['candles', 'disco', 'dusk', 'pool', 'photo']);
+export const bubbleLook = z.object({
+  theme: bubbleTheme.nullable(),
+  nameStyle,
+  grain: z.boolean(),
+  cover: bubbleCover.nullable(),
+  /** The uploaded picture when the cover is `photo`. */
+  photo: attachment.nullable(),
+});
+export const bubbleLookInput = z.object({
+  bubbleId: id,
+  theme: bubbleTheme.nullable(),
+  nameStyle,
+  grain: z.boolean(),
+  cover: bubbleCover.nullable(),
+  /** A ready upload for a new photo cover. Leave out to keep the photo the bubble has. */
+  photoId: id.nullish(),
+});
+
 export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
 /** A pending invitation as the hosts see it. `person` is a connection a host added; `name` says who. */
 export const sentInvitation = z.object({
@@ -139,6 +171,7 @@ export const bubble = z.object({
   id,
   name: z.string(),
   description: z.string(),
+  look: bubbleLook,
   role,
   members: z.array(bubbleMember),
   // Only populated for admins.
@@ -173,15 +206,6 @@ export const referralReview = z.union([issuedInvitation, z.object({ status: z.li
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
 export const activity = z.object({ type: activityType, title: z.string(), verdict: verdict.nullable() });
-export const attachment = z.object({
-  id,
-  path: z.string(),
-  contentType: mediaType,
-  byteSize: z.number(),
-  durationMs: z.number().nullable(),
-  width: z.number().nullable(),
-  height: z.number().nullable(),
-});
 export const uploadReservation = z.object({ mediaId: id, path: z.string() });
 export const post = z.object({
   id,
@@ -278,6 +302,19 @@ export const planPage = eventPage.extend({ total: z.number() });
 export const bubbleActivity = z.object({
   bubbleId: id,
   unread: z.number(),
+  /** The group chat: how many messages are unread, and the last one you can see. */
+  chat: z.object({
+    unread: z.number(),
+    last: z
+      .object({
+        at: timestamp,
+        text: z.string(),
+        attachmentCount: z.number(),
+        mine: z.boolean(),
+        actor: z.object({ userId: id, displayName: z.string() }),
+      })
+      .nullable(),
+  }),
   last: z
     .object({
       at: timestamp,
@@ -369,6 +406,29 @@ export const dmConversation = z.object({
   nextBefore: z.number().nullable(),
 });
 export const sentDm = z.object({ thread: dmThread, message: dmMessage });
+
+// Group chat. One conversation per bubble, with the same limits as private messages.
+export const chatLimit = z.number().int().min(1).max(100);
+export const chatMessage = z.object({
+  id,
+  bubbleId: id,
+  seq: z.number(),
+  senderId: id,
+  senderName: z.string(),
+  body: z.string(),
+  createdAt: timestamp,
+  /** What it answers. The fields are null when that message was deleted or isn't yours to read. */
+  replyTo: z.object({ id: id.nullable(), senderName: z.string().nullable(), excerpt: z.string().nullable() }).nullable(),
+  reactions,
+  attachments: z.array(attachment),
+});
+/** Newest first. Pass `nextBefore` back as `before` for older messages. */
+export const chatPage = z.object({
+  messages: z.array(chatMessage),
+  nextBefore: z.number().nullable(),
+  readSeq: z.number(),
+  unread: z.number(),
+});
 
 const feedBubble = z.object({ id, name: z.string() });
 const feedAuthor = z.object({ userId: id, displayName: z.string() });
@@ -466,7 +526,7 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat']);
 export const notification = z.object({
   id,
   kind: notificationKind,
@@ -500,11 +560,12 @@ export const reportTarget = z.union([
   z.object({ postId: id }),
   z.object({ replyId: id }),
   z.object({ messageId: id }),
+  z.object({ chatMessageId: id }),
 ]);
 export const reportReceipt = z.object({ id, status: z.literal('received') });
 export const report = z.object({
   id,
-  kind: z.enum(['post', 'reply']),
+  kind: z.enum(['post', 'reply', 'chat']),
   reason: reportReason,
   detail: z.string(),
   /** What the content says now, or what it said when reported if it has gone. */
@@ -521,7 +582,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -592,6 +653,13 @@ export type Reply = z.infer<typeof reply>;
 export type FeedCursor = z.infer<typeof feedCursor>;
 export type FeedPage = z.infer<typeof feedPage>;
 export type PostThread = z.infer<typeof postThread>;
+export type BubbleTheme = z.infer<typeof bubbleTheme>;
+export type NameStyle = z.infer<typeof nameStyle>;
+export type BubbleCover = z.infer<typeof bubbleCover>;
+export type BubbleLook = z.infer<typeof bubbleLook>;
+export type BubbleLookInput = z.input<typeof bubbleLookInput>;
+export type ChatMessage = z.infer<typeof chatMessage>;
+export type ChatPage = z.infer<typeof chatPage>;
 export type Bubble = z.infer<typeof bubble>;
 export type BubbleMember = z.infer<typeof bubbleMember>;
 export type Account = z.infer<typeof account>;
