@@ -247,6 +247,7 @@ export const recommendation = z.object({
 export const recommendationPage = z.object({ items: z.array(recommendation), nextCursor: feedCursor.nullable() });
 
 export const eventSeries = z.object({ id, frequency: eventRepeat, number: z.number(), count: z.number() });
+export const eventPhase = z.enum(['planned', 'open', 'over']);
 export const rsvpCounts = z.object({ yes: z.number(), maybe: z.number(), no: z.number() });
 /** What lists show. Counts include current members only. */
 export const eventSummary = z.object({
@@ -267,6 +268,10 @@ export const eventSummary = z.object({
   series: eventSeries.nullable(),
   myResponse: rsvpResponse.nullable(),
   counts: rsvpCounts,
+  /** Where the night is: planned, open once the host opens the door, over. Null without a date, or once cancelled. */
+  phase: eventPhase.nullable(),
+  /** True when you are the host, or have been given the keys. */
+  hosting: z.boolean(),
 });
 export const pollVoter = z.object({ userId: id, name: z.string() });
 export const pollOption = z.object({
@@ -283,7 +288,35 @@ export const pollOption = z.object({
 export const poll = z.object({ id, kind: z.enum(['date', 'choice']), closed: z.boolean(), options: z.array(pollOption) });
 export const eventResponse = z.object({ userId: id, name: z.string(), response: rsvpResponse });
 export const eventAttachment = attachment.extend({ ownerId: id });
+const housePerson = z.object({ userId: id, displayName: z.string() });
+const houseNote = housePerson.extend({ note: z.string() });
+export const HOUSE_LIMITS = { words: 200, need: 60, needs: 20, guestNote: 120, thanks: 200, cohosts: 3 } as const;
+export const houseWords = text(1, HOUSE_LIMITS.words, 'Use 1–200 characters for your words.');
+export const houseNeed = text(1, HOUSE_LIMITS.need, 'Use 1–60 characters for what you need.');
+export const guestNote = z.string().trim().max(HOUSE_LIMITS.guestNote, 'Use up to 120 characters for your note.');
+export const thanksNote = z.string().trim().max(HOUSE_LIMITS.thanks, 'Use up to 200 characters for your note.');
+/** The host's side of a get-together. */
+export const house = z.object({
+  /** The earliest the door can be opened. */
+  opensFrom: timestamp,
+  openedAt: timestamp.nullable(),
+  words: z.object({ text: z.string(), by: housePerson.nullable(), at: timestamp }).nullable(),
+  cohosts: z.array(housePerson),
+  needs: z.array(z.object({ id, title: z.string(), claimedBy: housePerson.nullable() })),
+  inside: z.array(housePerson),
+  myNote: z.string().nullable(),
+  /** What guests want the host to know. Null unless you are hosting. */
+  guestNotes: z.array(houseNote).nullable(),
+  thanks: z.array(houseNote),
+});
+/** Nights you hosted that people came to, newest first. */
+export const hosted = z.object({
+  nights: z.number(),
+  thanks: z.number(),
+  items: z.array(z.object({ id, title: z.string(), bubbleId: id, localDate: z.string(), guests: z.number(), thanks: z.number() })),
+});
 export const eventDetail = eventSummary.extend({
+  house: house.nullable(),
   note: z.string(),
   link: z.string().nullable(),
   version: z.number(),
@@ -372,6 +405,8 @@ export const dmThread = z.object({
   blockedByMe: z.boolean(),
   /** True when you are connected through an introduction, which can be removed from the conversation. */
   introduced: z.boolean(),
+  /** Who introduced you and what they said, for the top of the conversation. */
+  introduction: z.object({ by: dmPerson, why: z.string(), at: timestamp }).nullable(),
   lastMessage: dmLastMessage.nullable(),
 });
 /** What a private reply was about, resolved under your current access; unavailable when it was deleted or you lost access. */
@@ -480,7 +515,14 @@ export const contact = z.object({
 });
 export const contactList = z.array(contact);
 /** Someone you could introduce to the person you are talking to. */
-export const introductionCandidate = z.object({ userId: id, displayName: z.string() });
+export const introductionCandidate = z.object({
+  userId: id,
+  displayName: z.string(),
+  /** They already share a bubble, so they may have met. */
+  together: z.boolean(),
+});
+export const INTRODUCTION_WHY_MAX = 140;
+export const introductionWhy = text(1, INTRODUCTION_WHY_MAX, 'Use 1–140 characters to say why.');
 export const introductionCandidateList = z.array(introductionCandidate);
 /** A connection of yours a host can add to a bubble. */
 export const inviteCandidate = z.object({ userId: id, displayName: z.string() });
@@ -493,6 +535,8 @@ export const introduction = z.object({
   createdAt: timestamp,
   expiresAt: timestamp,
   introducedBy: dmPerson,
+  /** The introducer's reason. Empty when they gave none. */
+  why: z.string(),
   person: dmPerson,
 });
 export const introductionList = z.array(introduction);
@@ -574,13 +618,14 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat',
+  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched']);
 export const notification = z.object({
   id,
   kind: notificationKind,
   createdAt: timestamp,
   readAt: timestamp.nullable(),
-  /** For a reminder: `24h` (the day before) or `1h`. */
+  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -659,6 +704,9 @@ export type EventLocationKind = z.infer<typeof eventLocationKind>;
 export type RsvpResponse = z.infer<typeof rsvpResponse>;
 export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
+export type EventPhase = z.infer<typeof eventPhase>;
+export type House = z.infer<typeof house>;
+export type Hosted = z.infer<typeof hosted>;
 export type EventPage = z.infer<typeof eventPage>;
 export type PlanPage = z.infer<typeof planPage>;
 export type CatchUpPost = z.infer<typeof catchUpPost>;

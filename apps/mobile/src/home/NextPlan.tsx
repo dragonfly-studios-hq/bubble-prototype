@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeWhere } from '@/events/rules';
+import { nightStatus } from '@/hosting/rules';
 import { inViewerZone } from '@/home/rules';
 import { Cover, Grain } from '@/looks/Cover';
 import { nameFont, type Dressed } from '@/looks/looks';
@@ -55,6 +56,7 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
   const where = [bubble.name, describeWhere(shown)].filter(Boolean).join(' · ');
   const answered = event.myResponse !== null;
   const status = rsvpStatus(event.myResponse);
+  const night = nightStatus(event);
 
   function more() {
     const choices = choicesFor(event.myResponse);
@@ -66,7 +68,9 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 
   return (
     <CoverCard bubble={bubble} title={event.title} lines={[when, where]} label={[event.title, when, where].join(', ')} onPress={onOpen}>
-      {answered ? (
+      {night ? (
+        <CoverButton label={night} name={`${night}. Open ${event.title}`} quiet={event.phase !== 'open'} onPress={onOpen} />
+      ) : answered ? (
         <CoverButton label={status.text} name={`${status.text}. Change your answer to ${event.title}`} quiet disabled={busy} onPress={more} />
       ) : (
         <>

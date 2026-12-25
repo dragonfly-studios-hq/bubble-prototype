@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
-import { BubbleError, type EventDetail, type EventSummary } from '@bubble/shared';
+import { ActionSheetIOS, Alert } from 'react-native';
+import { BubbleError, type EventDetail, type EventSummary, type House } from '@bubble/shared';
 
 import EditEvent from '@/app/(signed-in)/edit-event/[eventId]';
 import EventScreen from '@/app/(signed-in)/event/[eventId]';
@@ -57,9 +57,10 @@ const mockReplace = jest.fn();
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}` }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u-me' } } }) }));
+const mockMembers = [{ userId: 'u-me', displayName: 'Ada', role: 'member' }, { userId: 'u-other', displayName: 'Grace', role: 'admin' }, { userId: 'u-dev', displayName: 'Dev', role: 'member' }];
 let mockRole: 'admin' | 'member' = 'member';
 jest.mock('@/account/AccountProvider', () => ({
-  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } }] }, refresh: jest.fn() }),
+  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, members: mockMembers, look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } }] }, refresh: jest.fn() }),
 }));
 
 const mockApi = jest.mocked(api);
@@ -83,6 +84,20 @@ const summary = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   series: null,
   myResponse: null,
   counts: { yes: 1, maybe: 0, no: 0 },
+  phase: 'planned',
+  hosting: false,
+  ...overrides,
+});
+const house = (overrides: Partial<House> = {}): House => ({
+  opensFrom: '2030-03-02T15:30:00Z',
+  openedAt: null,
+  words: null,
+  cohosts: [],
+  needs: [],
+  inside: [],
+  myNote: null,
+  guestNotes: null,
+  thanks: [],
   ...overrides,
 });
 const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
@@ -95,6 +110,7 @@ const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   responses: [{ userId: 'u-other', name: 'Grace', response: 'yes' }],
   polls: [],
   attachments: [],
+  house: house(),
   ...overrides,
 });
 const option = (id: string, extra: object = {}) => ({
@@ -108,6 +124,9 @@ const option = (id: string, extra: object = {}) => ({
   voters: [],
   ...extra,
 });
+
+const pickLabel = (label: string) =>
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, done) => done(options.options.indexOf(label)));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -254,9 +273,9 @@ describe('event screen', () => {
     mockApi.getEvent.mockResolvedValue(detail());
     mockApi.setRsvp.mockResolvedValue(detail({ myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } }));
     render(<EventScreen />);
-    fireEvent.press(await screen.findByRole('radio', { name: 'Yes' }));
+    fireEvent.press(await screen.findByRole('radio', { name: 'I’m in' }));
     expect(mockApi.setRsvp).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 'yes');
-    expect(await screen.findByText('2 going')).toBeTruthy();
+    expect((await screen.findByRole('radio', { name: 'I’m in' })).props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('withdraws an answer when the same one is chosen again', async () => {
@@ -268,10 +287,10 @@ describe('event screen', () => {
   });
 
   it('does not ask for an RSVP until the date is confirmed', async () => {
-    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null }));
+    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null, phase: null, house: null }));
     render(<EventScreen />);
     expect(await screen.findByText('Date to be decided')).toBeTruthy();
-    expect(screen.queryByText('Are you coming?')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'I’m in' })).toBeNull();
   });
 
   it('votes on a date and lets only managers pick one', async () => {
@@ -308,7 +327,8 @@ describe('event screen', () => {
     mockApi.cancelEvent.mockRejectedValue(new BubbleError('version_conflict', 'This was changed by someone else. Review it and try again.'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
     render(<EventScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Cancel this get-together' }));
+    pickLabel('Cancel this get-together');
+    fireEvent.press(await screen.findByRole('button', { name: 'Manage' }));
     expect(await screen.findByText(/changed by someone else/)).toBeTruthy();
     expect(mockApi.cancelEvent).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 3, false);
     await waitFor(() => expect(mockApi.getEvent).toHaveBeenCalledTimes(2));
@@ -319,12 +339,14 @@ describe('event screen', () => {
     mockApi.getEvent.mockResolvedValue(detail({ series: { id: '00000000-0000-4000-8000-00000000a001', frequency: 'weekly', number: 1, count: 4 } }));
     const { unmount } = render(<EventScreen />);
     expect(await screen.findByText('Gathering 1 of 4, weekly')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull();
     unmount();
 
     mockRole = 'admin';
     render(<EventScreen />);
-    expect(await screen.findByRole('button', { name: 'Cancel this and later ones' })).toBeTruthy();
+    const sheet = pickLabel('Cancel');
+    fireEvent.press(await screen.findByRole('button', { name: 'Manage' }));
+    expect(sheet.mock.calls.at(-1)![0].options).toContain('Cancel this and later ones');
   });
 
   it('uploads picked pictures, adds them to the event and clears the tray', async () => {

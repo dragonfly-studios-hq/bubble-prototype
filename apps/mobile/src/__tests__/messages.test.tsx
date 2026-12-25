@@ -64,6 +64,7 @@ const thread = (overrides: Partial<DmThread> = {}): DmThread => ({
   canSend: true,
   blockedByMe: false,
   introduced: false,
+  introduction: null,
   lastMessage: { senderId: 'u-cara', body: 'See you at six', attachmentCount: 0, createdAt: '2030-01-02T00:00:00Z' },
   ...overrides,
 });

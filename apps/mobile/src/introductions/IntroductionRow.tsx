@@ -1,22 +1,26 @@
 import { toBubbleError, type Introduction } from '@bubble/shared';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { Choice } from '@/ui/Choice';
+import { Avatar } from '@/ui/Avatar';
+import { SmallButton } from '@/ui/SmallButton';
 
-/** One introduction: who, who introduced them, and a tick or cross. */
+/** One introduction: who, why, and whose idea it was. The second yes goes straight to the conversation. */
 export function IntroductionRow({ introduction, onAnswered }: { introduction: Introduction; onAnswered(): Promise<void> | void }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { person, introducedBy } = introduction;
+  const { person, introducedBy, why } = introduction;
 
   async function answer(accept: boolean) {
     setBusy(true);
     setProblem(null);
     try {
-      await api.respondToIntroduction(introduction.id, accept);
+      const result = await api.respondToIntroduction(introduction.id, accept);
+      if (result.connected) router.push({ pathname: '/messages/[userId]', params: { userId: person.userId } });
       await onAnswered();
     } catch (error) {
       const failure = toBubbleError(error);
@@ -30,31 +34,31 @@ export function IntroductionRow({ introduction, onAnswered }: { introduction: In
 
   return (
     <View style={styles.row}>
-      <View style={styles.top}>
-        <View style={styles.text}>
-          <Text style={styles.title}>{person.displayName}</Text>
-          <Text style={styles.copy}>Introduced by {introducedBy.displayName}</Text>
-        </View>
+      <Avatar initial={person.displayName.slice(0, 1).toUpperCase()} seed={person.userId} size={52} />
+      <View style={styles.text}>
+        <Text style={styles.copy}>{introducedBy.displayName} thinks you should meet</Text>
+        <Text style={styles.title}>{person.displayName}</Text>
+        {why ? <Text style={styles.why}>“{why}”</Text> : null}
         <View style={styles.choices}>
-          <Choice label={`Decline introduction to ${person.displayName}`} glyph="❌" disabled={busy} onPress={() => void answer(false)} />
-          <Choice label={`Accept introduction to ${person.displayName}`} glyph="✅" disabled={busy} onPress={() => void answer(true)} />
+          <SmallButton label="Say yes" name={`Accept introduction to ${person.displayName}`} disabled={busy} onPress={() => void answer(true)} />
+          <SmallButton label="No thanks" name={`Decline introduction to ${person.displayName}`} quiet disabled={busy} onPress={() => void answer(false)} />
         </View>
+        {problem ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {problem}
+          </Text>
+        ) : null}
       </View>
-      {problem ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  top: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  text: { flex: 1, gap: 2 },
-  title: { color: colors.ink, fontSize: 17, fontWeight: '600' },
+  row: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  text: { flex: 1, gap: 3 },
+  title: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
   copy: { color: colors.quiet, fontSize: 15 },
-  choices: { flexDirection: 'row', gap: 10 },
+  why: { color: colors.ink, fontSize: 16, lineHeight: 22 },
+  choices: { flexDirection: 'row', gap: 8, paddingTop: 8 },
   error: { color: colors.danger, fontSize: 15 },
 });

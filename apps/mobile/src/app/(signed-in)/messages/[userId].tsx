@@ -11,6 +11,7 @@ import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
 import { DmComposer, type PrivateReply } from '@/messages/DmComposer';
 import { MessageBubble } from '@/messages/MessageBubble';
+import { IntroCard } from '@/introductions/IntroCard';
 import { ReportSheet } from '@/safety/ReportSheet';
 import { sendBlockReason } from '@/messages/rules';
 import { useConversation } from '@/messages/useConversation';
@@ -156,7 +157,13 @@ export default function Conversation() {
           onEndReachedThreshold={0.4}
           onRefresh={onRefresh}
           refreshing={refreshing}
-          ListFooterComponent={convo.loadingOlder ? <ActivityIndicator color={colors.brand} /> : undefined}
+          ListFooterComponent={
+            convo.loadingOlder ? (
+              <ActivityIndicator color={colors.brand} />
+            ) : thread.introduction && convo.nextBefore === null ? (
+              <IntroCard introduction={thread.introduction} name={name} />
+            ) : undefined
+          }
           ListHeaderComponent={
             shownProblem ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -165,9 +172,9 @@ export default function Conversation() {
             ) : undefined
           }
           ListEmptyComponent={
-            <Text style={[styles.copy, styles.flip]}>
-              No messages yet. Say hello to {name}.
-            </Text>
+            thread.introduction ? undefined : (
+              <Text style={[styles.copy, styles.flip]}>No messages yet. Say hello to {name}.</Text>
+            )
           }
         />
         {reason ? (

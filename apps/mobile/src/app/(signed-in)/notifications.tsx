@@ -9,10 +9,8 @@ import { PushCard } from '@/notifications/PushCard';
 import { useNotifications } from '@/notifications/useNotifications';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { useLines } from '@/ui/useLines';
 
 export default function Notifications() {
-  const lines = useLines();
   const router = useRouter();
   const list = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
@@ -90,7 +88,7 @@ export default function Notifications() {
                   if (unread) void list.markRead([item.id]).catch(() => undefined);
                   router.push(line.href);
                 }}
-                style={({ pressed }) => [styles.row, unread && lines.chosen, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.top}>
                   <Text style={[styles.title, unread && styles.bold]}>{line.title}</Text>
                   {unread ? <View style={styles.dot} /> : null}
@@ -112,7 +110,7 @@ const styles = StyleSheet.create({
   header: { gap: 12 },
   copy: { color: colors.quiet, fontSize: 16, lineHeight: 22 },
   error: { color: colors.danger, fontSize: 15 },
-  row: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
+  row: { backgroundColor: colors.card, borderRadius: 20, gap: 4, padding: 16 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   title: { color: colors.ink, flex: 1, fontSize: 17 },

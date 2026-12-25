@@ -59,6 +59,8 @@ const event = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   series: null,
   myResponse: null,
   counts: { yes: 1, maybe: 0, no: 0 },
+  phase: 'planned',
+  hosting: false,
   ...overrides,
 });
 const home = (overrides: Partial<Home> = {}): Home => ({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [], ...overrides });
@@ -452,17 +454,18 @@ describe('home screen', () => {
 
   it('shows introductions and answers them with a tick or cross', async () => {
     const person = { userId: 'u-fay', displayName: 'Fay' };
-    const intro = { id: '00000000-0000-4000-8000-00000000f001', createdAt: '2030-01-01T00:00:00Z', expiresAt: '2030-01-08T00:00:00Z', introducedBy: { userId: 'u-dan', displayName: 'Dan' }, person };
+    const intro = { id: '00000000-0000-4000-8000-00000000f001', createdAt: '2030-01-01T00:00:00Z', expiresAt: '2030-01-08T00:00:00Z', why: 'You both sail', introducedBy: { userId: 'u-dan', displayName: 'Dan' }, person };
     mockApi.getHome.mockResolvedValue(home());
     mockApi.listIntroductions.mockResolvedValueOnce([intro]).mockResolvedValue([]);
     mockApi.respondToIntroduction.mockResolvedValue({ id: intro.id, status: 'pending', connected: false });
     render(<Landing />);
-    expect(await screen.findByText('Introduced by Dan')).toBeTruthy();
+    expect(await screen.findByText('Dan thinks you should meet')).toBeTruthy();
+    expect(screen.getByText('“You both sail”')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Accept introduction to Fay' }));
     });
     expect(mockApi.respondToIntroduction).toHaveBeenCalledWith(intro.id, true);
-    await waitFor(() => expect(screen.queryByText('Introduced by Dan')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Dan thinks you should meet')).toBeNull());
   });
 
   it('keeps invitations usable when Home cannot load', async () => {
