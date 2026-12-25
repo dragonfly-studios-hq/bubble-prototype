@@ -77,13 +77,21 @@ export default function Feed() {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <Stack.Screen
         options={{
-          title: bubble.name,
-          headerTitle: () => (
-            <Glass tint="rgba(122,92,200,0.14)" style={styles.titlePill}>
-              <Text accessibilityRole="header" numberOfLines={1} style={styles.titleText}>
-                {bubble.name}
-              </Text>
-            </Glass>
+          title: '',
+          headerTitle: '',
+          headerBackVisible: false,
+          // The name sits right beside Back, like a chat app, instead of centred.
+          headerLeft: () => (
+            <View style={styles.headerLeft}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => router.back()} style={styles.back}>
+                <Icon name="chevron.left" size={22} color={colors.ink} />
+              </Pressable>
+              <Glass tint="rgba(122,92,200,0.14)" style={styles.titlePill}>
+                <Text accessibilityRole="header" numberOfLines={1} style={styles.titleText}>
+                  {bubble.name}
+                </Text>
+              </Glass>
+            </View>
           ),
           headerRight: () => (
             <View style={styles.headerLinks}>
@@ -161,7 +169,9 @@ const styles = StyleSheet.create({
   spinner: { marginVertical: 24 },
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   error: { color: '#b3261e', fontSize: 15 },
-  titlePill: { borderColor: 'rgba(255,255,255,0.85)', borderRadius: 20, borderWidth: 1.5, maxWidth: 220 },
+  headerLeft: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  back: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 32 },
+  titlePill: { borderColor: 'rgba(255,255,255,0.85)', borderRadius: 20, borderWidth: 1.5, maxWidth: 200 },
   titleText: { color: colors.ink, fontSize: 17, fontWeight: '700', paddingHorizontal: 16, paddingVertical: 6 },
   headerLinks: { flexDirection: 'row', gap: 16 },
 });
