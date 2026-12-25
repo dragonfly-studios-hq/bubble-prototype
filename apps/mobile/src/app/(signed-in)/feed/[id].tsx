@@ -10,6 +10,8 @@ import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Glass } from '@/ui/Glass';
+import { Icon } from '@/ui/Icon';
 import { useAction } from '@/ui/useAction';
 
 // Errors that mean this bubble is no longer available to the person.
@@ -76,6 +78,13 @@ export default function Feed() {
       <Stack.Screen
         options={{
           title: bubble.name,
+          headerTitle: () => (
+            <Glass tint="rgba(122,92,200,0.14)" style={styles.titlePill}>
+              <Text accessibilityRole="header" numberOfLines={1} style={styles.titleText}>
+                {bubble.name}
+              </Text>
+            </Glass>
+          ),
           headerRight: () => (
             <View style={styles.headerLinks}>
               <Pressable
@@ -83,14 +92,14 @@ export default function Feed() {
                 accessibilityLabel="Get-togethers"
                 hitSlop={8}
                 onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id } })}>
-                <Text style={styles.headerLink}>Events</Text>
+                <Icon name="calendar" size={24} color={colors.ink} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Bubble info: members, invitations and recommendations"
                 hitSlop={8}
                 onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
-                <Text style={styles.headerLink}>Info</Text>
+                <Icon name="info.circle" size={24} color={colors.ink} />
               </Pressable>
             </View>
           ),
@@ -152,6 +161,7 @@ const styles = StyleSheet.create({
   spinner: { marginVertical: 24 },
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   error: { color: '#b3261e', fontSize: 15 },
-  headerLink: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+  titlePill: { borderColor: 'rgba(255,255,255,0.85)', borderRadius: 20, borderWidth: 1.5, maxWidth: 220 },
+  titleText: { color: colors.ink, fontSize: 17, fontWeight: '700', paddingHorizontal: 16, paddingVertical: 6 },
   headerLinks: { flexDirection: 'row', gap: 16 },
 });
