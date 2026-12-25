@@ -95,9 +95,14 @@ export function useChat(bubbleId: string, watching: boolean) {
     setState((current) => ({ ...current, messages: current.messages.map((m) => (m.id === id ? { ...m, reactions } : m)) }));
   }, []);
 
+  /** Shows a message as it is now, wherever it stands. */
+  const replace = useCallback((message: ChatMessage) => {
+    setState((current) => ({ ...current, messages: current.messages.map((m) => (m.id === message.id ? message : m)) }));
+  }, []);
+
   const removed = useCallback((id: string) => {
     setState((current) => ({ ...current, messages: current.messages.filter((m) => m.id !== id) }));
   }, []);
 
-  return { ...state, loadingOlder, refresh, loadOlder, sent, setReactions, removed };
+  return { ...state, loadingOlder, refresh, loadOlder, sent, setReactions, replace, removed };
 }

@@ -18,7 +18,7 @@ import { becauseLine, inWords, metLine, moveLine, movesFor, nextLine, raceLine, 
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
+    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -54,7 +54,7 @@ const ME = { userId: 'me', displayName: 'Ada' };
 const ANA = { userId: 'ana', displayName: 'Ana' };
 const DEV = { userId: 'dev', displayName: 'Dev' };
 const bubble = (role: 'admin' | 'member' = 'member'): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, invitations: [], inviteReplies: [], referrals: [],
+  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ ...ME, role }, { ...ANA, role: 'member' }, { ...DEV, role: 'member' }],
 });
 const title = (overrides: Partial<Title> = {}): Title => ({ key: 'host', name: null, active: true, needs: 1, holder: ANA, passed: false, standings: [{ ...ANA, count: 3 }, { ...DEV, count: 1 }], ...overrides });
@@ -66,7 +66,7 @@ const sunday = (overrides: Partial<Sunday> = {}): Sunday => ({
 });
 const season = (overrides: Partial<Season> = {}): Season => ({ number: 1, from: '2030-01-01T19:00:00Z', to: '2030-02-26T19:00:00Z', marks: [true, true, false, true, true, true, false, true], gatherings: 9, photos: 212, titles: [settled({ from: null }), settled({ key: 'late', holder: ME, from: null })], ...overrides });
 const lore = (id: string, overrides: Partial<Lore> = {}): Lore => ({ id, bubbleId: 'b-1', text: 'I’ll be there in five.', context: 'Arrived 94 minutes later', saidBy: DEV, addedBy: ANA, saidAt: '2030-03-01T12:00:00Z', createdAt: '2030-03-02T12:00:00Z', canRemove: true, attachments: [], ...overrides });
-const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, attachments: [], ...overrides });
+const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides });
 
 const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 const pickLabel = (label: string): typeof ActionSheetIOS.showActionSheetWithOptions => (options, callback) => callback(options.options.indexOf(label));
@@ -89,6 +89,7 @@ beforeEach(() => {
   mockApi.listSundays.mockResolvedValue([]);
   jest.mocked(media.signedUrls).mockResolvedValue({} as never);
   mockApi.listSeasons.mockResolvedValue([]);
+  mockApi.listPastMerges.mockResolvedValue([]);
   mockApi.listLore.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.getChat.mockResolvedValue({ messages: [message()], nextBefore: null, readSeq: 1, unread: 0 });
   mockApi.listFeed.mockResolvedValue({ items: [], nextCursor: null });

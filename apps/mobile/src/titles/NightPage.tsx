@@ -1,4 +1,3 @@
-import type { Bubble } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CoverIcon } from '@/bubbles/BubbleHeader';
 import { Cover, Grain } from '@/looks/Cover';
-import { nameFont } from '@/looks/looks';
+import { nameFont, type Dressed } from '@/looks/looks';
 import { colors } from '@/theme';
 
-type Props = { bubble: Bubble; eyebrow?: string; title: string; line?: string; children?: ReactNode; foot?: ReactNode; onClose(): void };
+type Props = { bubble: Dressed; eyebrow?: string; title: string; line?: string; children?: ReactNode; foot?: ReactNode; onClose(): void };
 
 /** A whole screen over the bubble's cover, dark in both modes, for the few moments that deserve one. */
 export function NightPage({ bubble, eyebrow, title, line, children, foot, onClose }: Props) {

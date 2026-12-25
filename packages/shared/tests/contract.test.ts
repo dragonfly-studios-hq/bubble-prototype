@@ -1224,7 +1224,7 @@ describe('titles, Sunday and Lore against the real migration', () => {
   it('starts a season with nothing in it', async () => {
     expect(await host.getTitles(club, 'Europe/London')).toMatchObject({ season: { number: 1, week: 1, marks: Array(8).fill(null) }, last: null });
     expect((await host.getTitles(club, null)).titles.map((t) => [t.key, t.holder, t.active])).toEqual(
-      ['host', 'around', 'taste', 'talk', 'late', 'maybe'].map((key) => [key, null, true]),
+      ['host', 'around', 'taste', 'talk', 'late', 'maybe', 'oracle'].map((key) => [key, null, true]),
     );
     expect(await guest.getSunday(club, null)).toBeNull();
     expect(await guest.listSundays(null)).toEqual([]);
@@ -1278,5 +1278,75 @@ describe('titles, Sunday and Lore against the real migration', () => {
     await guest.removeLore(kept.id);
     expect(await code(host.removeLore(kept.id))).toBe('not_found');
     expect(await code(outsider.listLore(club))).toBe('not_found');
+  });
+});
+
+describe('bets, Down tonight and merges against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  const friend = createApi(clientFor(3));
+  let club: string;
+  let gym: string;
+
+  beforeAll(async () => {
+    await db.query('delete from bubble_private.blocks');
+    const make = async (name: string, by: number, also: number) => {
+      const id = (await db.query<{ id: string }>('insert into bubble_private.bubbles (name, created_by) values ($1, $2) returning id', [name, uid(by)])).rows[0]!.id;
+      await db.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [id, uid(by), uid(also)]);
+      return id;
+    };
+    club = await make('Supper', 1, 2);
+    gym = await make('Gym', 3, 1);
+  });
+
+  it('settles a bet once the losing side agrees', async () => {
+    const input = { bubbleId: club, claim: 'Bob will be late', stake: 'Loser brings dessert', hours: 24 as const, requestId: newRequestId() };
+    const called = await host.callBet(input);
+    expect(called).toMatchObject({ body: 'Bob will be late', bet: { stake: 'Loser brings dessert', mine: 'yes', said: null, result: null } });
+    expect((await host.callBet(input)).id).toBe(called.id);
+    expect(await code(host.callBet({ ...input, claim: ' ', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(host.pickSide(called.id, 'no'))).toBe('invalid_input');
+    expect(await code(friend.pickSide(called.id, 'no'))).toBe('not_found');
+    expect((await guest.pickSide(called.id, 'no')).bet).toMatchObject({ mine: 'no', no: [{ displayName: 'Bob' }] });
+    expect((await host.settleBet(called.id, 'yes')).bet).toMatchObject({ said: { result: 'yes', side: 'yes', by: { displayName: 'Alice' } }, result: null });
+    expect((await guest.listNotifications()).items[0]).toMatchObject({ kind: 'bet_said', detail: called.id });
+    expect((await guest.listBets(club)).open).toHaveLength(1);
+    expect((await guest.settleBet(called.id, 'yes')).bet).toMatchObject({ said: null, result: 'yes' });
+    expect((await guest.listBets(club)).settled.map((m) => m.id)).toEqual([called.id]);
+    expect(await code(guest.settleBet(called.id, 'no'))).toBe('invalid_input');
+    expect((await host.getTitles(club, null)).titles.find((t) => t.key === 'oracle')!.standings).toMatchObject([{ displayName: 'Alice', count: 1 }]);
+  });
+
+  it('says who is down only to people who are', async () => {
+    expect(await host.setDown(club, true, 'Europe/London')).toMatchObject({ on: true, people: [] });
+    expect(await guest.getDown(club)).toMatchObject({ on: false, people: [] });
+    expect(await guest.setDown(club, true, null)).toMatchObject({ on: true, people: [{ displayName: 'Alice' }] });
+    expect((await host.listNotifications()).items[0]!.kind).toBe('down');
+    expect(await host.setDown(club, false, null)).toMatchObject({ on: false, people: [] });
+    expect(await code(friend.getDown(club))).toBe('not_found');
+  });
+
+  it('merges two bubbles for a night, then pops', async () => {
+    const night = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const ask = { bubbleId: club, userId: uid(3), night, words: 'You lift, we eat', timeZone: 'UTC', requestId: newRequestId() };
+    expect(await code(guest.askMerge({ ...ask, requestId: newRequestId() }))).toBe('forbidden');
+    const asked = await host.askMerge(ask);
+    expect((await host.listMerges()).sent).toMatchObject([{ id: asked.id, bubbleId: club, to: { displayName: 'Cara' }, declined: false }]);
+    expect((await friend.listMerges()).asks).toMatchObject([{ id: asked.id, bubble: { name: 'Supper' }, words: 'You lift, we eat', night }]);
+    const merged = (await friend.answerMerge(asked.id, gym))!;
+    expect(await code(friend.answerMerge(asked.id, null))).toBe('not_found');
+    expect((await host.getAccount()).bubbles.find((b) => b.id === merged.bubbleId)).toMatchObject({ name: 'Supper × Gym', merge: { night, from: ['Supper', 'Gym'] } });
+    expect(await code(host.createInviteLink(merged.bubbleId))).toBe('forbidden');
+    expect(await code(host.askMerge({ ...ask, requestId: newRequestId() }))).toBe('invalid_input');
+    expect((await guest.listMerges()).offers).toMatchObject([{ id: merged.bubbleId, mine: { name: 'Supper' }, theirs: { name: 'Gym' }, going: 2 }]);
+    await guest.joinMerge(merged.bubbleId, true);
+    await db.query("update bubble_private.merges set pops_at = now() - interval '1 minute' where bubble_id = $1", [merged.bubbleId]);
+    expect((await guest.listMerges()).popped).toMatchObject([{ id: merged.bubbleId, bubble: { name: 'Supper × Gym' } }]);
+    const after = await guest.getMerge(merged.bubbleId);
+    expect(after).toMatchObject({ from: ['Supper', 'Gym'], choosing: true, photos: [], people: [{ displayName: 'Alice', connected: true }, { displayName: 'Cara', from: 'Gym', picked: false }] });
+    expect(await guest.pickFromMerge(merged.bubbleId, uid(3), true)).toEqual({ connected: false });
+    expect(await friend.pickFromMerge(merged.bubbleId, uid(2), true)).toEqual({ connected: true });
+    expect(await guest.listPastMerges(club)).toMatchObject([{ id: merged.bubbleId, with: 'Gym', people: 3 }]);
+    expect((await guest.listNotifications()).items.map((n) => n.kind)).toEqual(expect.arrayContaining(['merge_popped', 'connected']));
   });
 });

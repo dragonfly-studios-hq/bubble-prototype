@@ -16,6 +16,7 @@ import { AttachmentTray } from '@/media/AttachmentTray';
 import { pickFiles } from '@/media/pick';
 import { remainingSlots } from '@/media/rules';
 import { FileFailure, useDraftFiles } from '@/media/useDraftFiles';
+import { lasting } from '@/merges/rules';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
@@ -29,7 +30,7 @@ export default function NewPost() {
   const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
   const router = useRouter();
   const { account } = useAccount();
-  const bubbles = account?.bubbles ?? [];
+  const bubbles = lasting(account?.bubbles ?? []);
   const files = useDraftFiles();
 
   const [chosen, setChosen] = useState<Destination[]>(() => {

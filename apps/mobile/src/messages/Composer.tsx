@@ -23,6 +23,8 @@ type Props = {
   scope?: string;
   /** Shown above the text: what is being answered. */
   context?: ReactNode;
+  /** Turns the plus into a menu of more than files. `choose` opens the photos, and is missing once no more fit. */
+  onPlus?(choose: (() => void) | undefined): void;
   /** Colours of the send button. */
   tint?: { background: string; text: string };
   /** Sends the draft. Throwing keeps it in place to try again. */
@@ -30,7 +32,7 @@ type Props = {
 };
 
 /** Text and up to four files. Every change to the draft gets a new request id; a retry reuses it. */
-export function Composer({ target, name, scope = '', context, tint, onSend }: Props) {
+export function Composer({ target, name, scope = '', context, tint, onPlus, onSend }: Props) {
   const action = useAction();
   const uploads = useUploads(target);
   const request = useRequestId(`${uploads.mediaIds.join(',')}|${scope}`);
@@ -71,6 +73,7 @@ export function Composer({ target, name, scope = '', context, tint, onSend }: Pr
     });
   }
 
+  const full = remainingSlots(uploads.items.length) === 0;
   const empty = body.trim() === '' && uploads.items.length === 0;
   const shown = problem ?? action.problem;
   return (
@@ -82,10 +85,10 @@ export function Composer({ target, name, scope = '', context, tint, onSend }: Pr
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add photos or videos"
-          disabled={remainingSlots(uploads.items.length) === 0}
+          accessibilityLabel={onPlus ? 'Add' : 'Add photos or videos'}
+          disabled={full && !onPlus}
           hitSlop={6}
-          onPress={choose}
+          onPress={() => (onPlus ? onPlus(full ? undefined : () => void choose()) : void choose())}
           style={styles.attach}>
           <Icon name="plus" size={21} color={colors.ink} />
         </Pressable>

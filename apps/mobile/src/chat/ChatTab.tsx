@@ -12,6 +12,7 @@ import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
+import { AddSheet, type AddItem } from './AddSheet';
 import { ChatLine } from './ChatLine';
 import { MessageMenu } from './MessageMenu';
 import { chatSummary, rowsOf } from './rules';
@@ -21,6 +22,8 @@ type Props = {
   bubble: Bubble;
   userId: string;
   theme: Theme;
+  /** What the plus offers besides photos. */
+  extras: AddItem[];
   /** On screen right now, so new messages count as read. */
   watching: boolean;
   /** The bubble turned out not to be available any more. */
@@ -30,16 +33,17 @@ type Props = {
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** The bubble's group chat. */
-export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
+export function ChatTab({ bubble, userId, theme, extras, watching, onGone }: Props) {
   const router = useRouter();
   const chat = useChat(bubble.id, watching);
   const action = useAction();
   const [menu, setMenu] = useState<ChatMessage | null>(null);
+  const [adding, setAdding] = useState<AddItem[] | null>(null);
   const [answering, setAnswering] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const rows = useMemo(() => rowsOf(chat.messages), [chat.messages]);
   const { run } = action;
-  const { refresh, setReactions, removed } = chat;
+  const { refresh, setReactions, replace, removed } = chat;
 
   const gone = chat.code !== null && GONE.has(chat.code);
   useEffect(() => {
@@ -91,7 +95,7 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
         <View style={styles.center}>
           <Text style={styles.empty}>It’s quiet in here.</Text>
           <Text style={styles.copy}>
-            {bubble.members.length > 1 ? `Say something to ${bubble.name}.` : 'Invite your people, then say something.'}
+            {bubble.merge ? 'Be the one who says hello. People join as they say yes.' : bubble.members.length > 1 ? `Say something to ${bubble.name}.` : 'Invite your people, then say something.'}
           </Text>
         </View>
       ) : (
@@ -109,11 +113,13 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => (
             <ChatLine
-              mine={item.message.senderId === userId}
+              onChange={replace}
               onMenu={() => setMenu(item.message)}
               onReact={(key, on) => react(item.message.id, key, on)}
+              onStale={() => void refresh()}
               row={item}
               theme={theme}
+              userId={userId}
             />
           )}
         />
@@ -134,7 +140,8 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
             />
           ) : null
         }
-        name={bubble.name}
+        name={bubble.merge ? 'everyone' : bubble.name}
+        onPlus={(choose) => setAdding([...(choose ? [{ icon: 'photo.on.rectangle', label: 'Photo or video', after: true, run: choose }] : []), ...extras])}
         onSend={async (draft) => {
           chat.sent(await api.sendChat({ bubbleId: bubble.id, replyToId: answering?.id ?? null, ...draft }));
           setAnswering(null);
@@ -143,6 +150,7 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
         target={bubble.id}
         tint={{ background: theme.mine, text: theme.onMine }}
       />
+      <AddSheet items={adding} onClose={() => setAdding(null)} />
       <MessageMenu
         canDelete={menu !== null && (menu.senderId === userId || bubble.role === 'admin')}
         message={menu}
@@ -151,12 +159,12 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
         onClose={() => setMenu(null)}
         onDelete={() => menu && confirmDelete(menu)}
         onList={
-          menu && fitsList(menu.body)
+          menu && !menu.bet && !bubble.merge && fitsList(menu.body)
             ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
             : undefined
         }
         onKeep={
-          menu && !menu.lore
+          menu && !menu.lore && !bubble.merge
             ? () =>
                 router.push({
                   pathname: '/keep/[bubbleId]',

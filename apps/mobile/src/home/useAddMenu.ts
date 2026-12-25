@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { ActionSheetIOS, Alert } from 'react-native';
 
 import { extractInviteToken } from '@/auth/invite';
+import { lasting } from '@/merges/rules';
 import { api } from '@/lib/supabase';
 
 /** Everything you can start, behind the one plus on Home. */
@@ -43,7 +44,8 @@ export function useAddMenu(bubbles: Bubble[], refresh: () => Promise<unknown>) {
 
   function open() {
     const actions = [
-      ...(bubbles.length > 0 ? [{ label: 'Make a plan', run: plan }, { label: 'Post an update', run: () => router.push('/new-post') }] : []),
+      ...(bubbles.length > 0 ? [{ label: 'Make a plan', run: plan }] : []),
+      ...(lasting(bubbles).length > 0 ? [{ label: 'Post an update', run: () => router.push('/new-post') }] : []),
       { label: 'Message someone', run: () => router.push('/messages/new') },
       ...(new Set(bubbles.flatMap((b) => b.members.map((m) => m.userId))).size > 2 ? [{ label: 'Introduce two people', run: () => router.push('/introduce') }] : []),
       { label: 'Create a bubble', run: () => router.push('/create-bubble') },

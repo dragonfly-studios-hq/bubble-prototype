@@ -542,6 +542,47 @@ export function createApi(client: RpcClient) {
       return call('write_lore', { p_bubble: v.bubbleId, p_text: v.text, p_said_by: v.saidBy, p_context: v.context, p_request: v.requestId }, s.lore);
     },
     removeLore: async (loreId: string) => call('remove_lore', { p_lore: parseInput(z.guid(), loreId) }, done),
+
+    /** Calls something in the chat. You are on yes, and it comes back as the message it became. */
+    callBet: async (input: s.CallBetInput) => {
+      const v = parseInput(s.callBetInput, input);
+      return call('call_bet', { p_bubble: v.bubbleId, p_claim: v.claim, p_stake: v.stake, p_hours: v.hours, p_request: v.requestId }, s.chatMessage);
+    },
+    /** Picks a side, or none with null. */
+    pickSide: async (messageId: string, side: s.BetSide | null) =>
+      call('pick_side', { p_message: parseInput(z.guid(), messageId), p_side: side }, s.chatMessage),
+    /** Says how a bet ended. It settles once the other side agrees. */
+    settleBet: async (messageId: string, result: s.BetResult) =>
+      call('settle_bet', { p_message: parseInput(z.guid(), messageId), p_result: result }, s.chatMessage),
+    listBets: async (bubbleId: string) => call('list_bets', { p_bubble: parseInput(z.guid(), bubbleId) }, s.betList),
+
+    getDown: async (bubbleId: string) => call('get_down', { p_bubble: parseInput(z.guid(), bubbleId) }, s.down),
+    /** Says you are free tonight, or takes it back. Only people who are down too can tell. */
+    setDown: async (bubbleId: string, on: boolean, zone: string | null) =>
+      call('set_down', { p_bubble: parseInput(z.guid(), bubbleId), p_on: on, p_zone: zone }, s.down),
+
+    listMerges: async () => call('list_merges', {}, s.merges),
+    /** Hosts only. Asks a friend to bring one of their bubbles. */
+    askMerge: async (input: s.AskMergeInput) => {
+      const v = parseInput(s.askMergeInput, input);
+      return call(
+        'ask_merge',
+        { p_bubble: v.bubbleId, p_user: v.userId, p_night: v.night, p_words: v.words, p_zone: v.timeZone, p_request: v.requestId },
+        s.mergeRef,
+      );
+    },
+    withdrawMerge: async (askId: string) => call('withdraw_merge', { p_ask: parseInput(z.guid(), askId) }, done),
+    /** Says yes with the bubble you're bringing, or no with null. A yes returns the merged bubble. */
+    answerMerge: async (askId: string, bubbleId: string | null) =>
+      call('answer_merge', { p_ask: parseInput(z.guid(), askId), p_bubble: bubbleId }, s.bubbleRef.nullable()),
+    joinMerge: async (mergeId: string, going: boolean) =>
+      call('join_merge', { p_merge: parseInput(z.guid(), mergeId), p_going: going }, done),
+    /** The photos and people of a merge that has popped. */
+    getMerge: async (mergeId: string) => call('get_merge', { p_merge: parseInput(z.guid(), mergeId) }, s.mergeAfter),
+    /** Stay in touch with someone, if they pick you too. */
+    pickFromMerge: async (mergeId: string, userId: string, on: boolean) =>
+      call('pick_from_merge', { p_merge: parseInput(z.guid(), mergeId), p_user: parseInput(z.guid(), userId), p_on: on }, s.mergePick),
+    listPastMerges: async (bubbleId: string) => call('list_past_merges', { p_bubble: parseInput(z.guid(), bubbleId) }, s.pastMerges),
     /** Reports a post, a reply, a chat message or a private message you received. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);

@@ -20,6 +20,8 @@ import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
 import { PLAIN_LOOK } from '@/looks/looks';
+import { afterEyebrow } from '@/merges/rules';
+import { useMerges } from '@/merges/useMerges';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { whenSoon } from '@/plans/rules';
@@ -34,6 +36,7 @@ import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Wordmark } from '@/ui/Wordmark';
+import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
 const NEWS_SHOWN = 5;
@@ -56,6 +59,9 @@ export default function Home() {
   const { refresh: refreshQuestions } = daily;
   const results = useSundays();
   const { refresh: refreshSundays } = results;
+  const together = useMerges();
+  const { refresh: refreshMerges } = together;
+  const now = useNow();
   // The question answered on this visit stays up with its answers until you leave Home.
   const [answered, setAnswered] = useState<string | null>(null);
   const { activity, ready, refresh: refreshActivity } = useBubbleActivity();
@@ -75,8 +81,9 @@ export default function Home() {
         void refreshActivity();
         void refreshQuestions();
         void refreshSundays();
+        void refreshMerges();
       }
-    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, refreshSundays, account]),
+    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, refreshSundays, refreshMerges, account]),
   );
   useFocusEffect(useCallback(() => () => setAnswered(null), []));
 
@@ -85,13 +92,13 @@ export default function Home() {
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions(), refreshSundays()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions(), refreshSundays(), refreshMerges()]);
     } finally {
       setRefreshing(false);
     }
   }
 
-  const ordered = rowOrder(bubbles, home?.pins.map((pin) => pin.id) ?? [], activity);
+  const ordered = rowOrder(bubbles, home?.pins.map((pin) => pin.id) ?? [], activity, now);
   const news = sinceYouLeft(bubbles, activity);
   const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
   const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
@@ -99,7 +106,8 @@ export default function Home() {
   const questionBubble = question && bubbles.find((b) => b.id === question.bubbleId);
   const sunday = ordered.flatMap((b) => results.sundays.filter((s) => s.bubbleId === b.id))[0];
   const sundayBubble = sunday && bubbles.find((b) => b.id === sunday.bubbleId);
-  const card = plans.status === 'loading' || !daily.ready || !results.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday);
+  const popped = together.merges.popped[0];
+  const card = plans.status === 'loading' || !daily.ready || !results.ready || !together.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday, now, popped);
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
@@ -148,12 +156,16 @@ export default function Home() {
             />
           ) : null}
 
-          <InvitesBlock invitations={account.invitations} introductions={intros.introductions} onAnswered={intros.refresh} />
+          <InvitesBlock invitations={account.invitations} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 
           {bubbles.length === 0 ? (
             <CoverCard bubble={WELCOME} title="Start with your people" lines={['A bubble is a private place for one group of friends.']}>
               <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
               <CoverButton label="I have a link" quiet onPress={add.askForLink} />
+            </CoverCard>
+          ) : card === 'popped' && popped ? (
+            <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>
+              <CoverButton label="See the photos and people" onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: popped.id } })} />
             </CoverCard>
           ) : card === 'sunday' && sunday && sundayBubble ? (
             <CoverCard bubble={sundayBubble} title={sundayHeadline(sunday, userId)} lines={[`${sundayBubble.name}, Sunday’s results`]}>

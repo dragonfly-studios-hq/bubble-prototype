@@ -1,7 +1,8 @@
-import type { ReactionKey } from '@bubble/shared';
+import type { Bet, ChatMessage, ReactionKey } from '@bubble/shared';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BetCard } from '@/bets/BetCard';
 import { REACTIONS } from '@/feed/rules';
 import type { Theme } from '@/looks/looks';
 import { MediaGrid } from '@/media/MediaGrid';
@@ -11,12 +12,22 @@ import { Avatar } from '@/ui/Avatar';
 import { useLines } from '@/ui/useLines';
 import { chatSummary, chatTime, type Row } from './rules';
 
-type Props = { row: Row; mine: boolean; theme: Theme; onMenu(): void; onReact(key: ReactionKey, on: boolean): void };
+type Props = {
+  row: Row;
+  userId: string;
+  theme: Theme;
+  onMenu(): void;
+  onReact(key: ReactionKey, on: boolean): void;
+  /** A bet changed: the message as it is now. */
+  onChange(message: ChatMessage): void;
+  onStale(): void;
+};
 
 /** One line of the group chat: yours on the right in the bubble's colour, everyone else's on the left. */
-export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onReact }: Props) {
+export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onReact, onChange, onStale }: Props) {
   const lines = useLines();
   const { message, first, last, time } = row;
+  const mine = message.senderId === userId;
   const on = mine ? { color: theme.onMine } : null;
   const shown = REACTIONS.flatMap((r) => {
     const summary = message.reactions.find((m) => m.reaction === r.key);
@@ -24,12 +35,17 @@ export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onRea
   });
   const answer = message.replyTo;
   return (
-    <View style={first && styles.first}>
+    <View style={(first || message.bet) && styles.first}>
       {time ? <Text style={styles.time}>{time}</Text> : null}
       <View style={[styles.line, mine && styles.lineMine]}>
         {mine ? null : <View style={styles.face}>{last ? <Avatar initial={initialOf(message.senderName)} seed={message.senderId} size={30} /> : null}</View>}
-        <View style={[styles.column, mine && styles.columnMine]}>
-          {first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
+        <View style={[styles.column, mine && styles.columnMine, message.bet && styles.wide]}>
+          {message.bet ? <Text style={styles.name}>{mine ? 'You' : message.senderName} called it</Text> : first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
+          {message.bet ? (
+            <View style={styles.bet}>
+              <BetCard message={message as ChatMessage & { bet: Bet }} onChange={onChange} onHold={onMenu} onStale={onStale} theme={theme} userId={userId} />
+            </View>
+          ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityActions={[{ name: 'menu', label: 'React, answer or more' }]}
@@ -59,6 +75,7 @@ export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onRea
             ) : null}
             {message.body ? <Text style={[styles.body, on]}>{message.body}</Text> : null}
           </Pressable>
+          )}
           {shown.length > 0 ? (
             <View style={styles.reactions}>
               {shown.map((r) => (
@@ -90,6 +107,8 @@ const styles = StyleSheet.create({
   face: { width: 30 },
   column: { alignItems: 'flex-start', flexShrink: 1, maxWidth: '80%' },
   columnMine: { alignItems: 'flex-end' },
+  wide: { maxWidth: '88%', width: 300 },
+  bet: { alignSelf: 'stretch' },
   name: { color: colors.quiet, fontSize: 13, fontWeight: '600', paddingBottom: 3, paddingLeft: 12 },
   bubble: { borderRadius: 20, gap: 6, paddingHorizontal: 14, paddingVertical: 9 },
   theirs: { backgroundColor: colors.card, borderColor: colors.edge, borderWidth: StyleSheet.hairlineWidth },

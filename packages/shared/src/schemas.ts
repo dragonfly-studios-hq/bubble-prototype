@@ -172,6 +172,8 @@ export const bubble = z.object({
   name: z.string(),
   description: z.string(),
   look: bubbleLook,
+  /** Set when this is two bubbles sharing one night. It pops at `popsAt`. The bubble has the first one's look; `other` is the second's. */
+  merge: z.object({ night: z.string(), popsAt: timestamp, from: z.array(z.string()).length(2), other: bubbleLook.nullable() }).nullable(),
   role,
   members: z.array(bubbleMember),
   // Only populated for admins.
@@ -442,6 +444,28 @@ export const dmConversation = z.object({
 });
 export const sentDm = z.object({ thread: dmThread, message: dmMessage });
 
+// Bets. Never any money: a claim, two sides and whatever the loser has to do.
+const bettor = z.object({ userId: id, displayName: z.string() });
+export const betSide = z.enum(['yes', 'no']);
+export const betResult = z.enum(['yes', 'no', 'off']);
+export const BET_LIMITS = { claim: 140, stake: 80 } as const;
+/** How long people have to pick a side, in hours. */
+export const betHours = z.union([z.literal(1), z.literal(24), z.literal(168)]);
+/** The claim itself is the message it belongs to. */
+export const bet = z.object({
+  stake: z.string(),
+  closesAt: timestamp,
+  mine: betSide.nullable(),
+  yes: z.array(bettor),
+  no: z.array(bettor),
+  /** What one side says happened, while the other hasn't agreed. It stands after a day. */
+  said: z.object({ result: betResult, by: bettor.nullable(), side: betSide.nullable() }).nullable(),
+  /** The two sides have disagreed, so it no longer settles by itself. */
+  disputed: z.boolean(),
+  result: betResult.nullable(),
+  settledAt: timestamp.nullable(),
+});
+
 // Group chat. One conversation per bubble, with the same limits as private messages.
 export const chatLimit = z.number().int().min(1).max(100);
 export const chatMessage = z.object({
@@ -457,6 +481,7 @@ export const chatMessage = z.object({
   reactions,
   /** Someone has kept it as Lore. */
   lore: z.boolean(),
+  bet: bet.nullable(),
   attachments: z.array(attachment),
 });
 /** Newest first. Pass `nextBefore` back as `before` for older messages. */
@@ -467,9 +492,60 @@ export const chatPage = z.object({
   unread: z.number(),
 });
 
+export const callBetInput = z.object({
+  bubbleId: id,
+  claim: text(1, BET_LIMITS.claim, 'Use 1–140 characters for what you’re calling.'),
+  stake: z.string().trim().max(BET_LIMITS.stake, 'Use up to 80 characters for what the loser does.').default(''),
+  hours: betHours,
+  requestId,
+});
+export const betList = z.object({ open: z.array(chatMessage), settled: z.array(chatMessage) });
+
+/** Free tonight, kept quiet. `people` is empty until you are down and somebody else is too. */
+export const down = z.object({ on: z.boolean(), until: timestamp, people: z.array(bettor) });
+
+// Merge: two bubbles for one night.
+export const bubbleCard = z.object({ id, name: z.string(), look: bubbleLook });
+export const MERGE_LIMITS = { words: 140, days: 30 } as const;
+export const askMergeInput = z.object({
+  bubbleId: id,
+  userId: id,
+  night: eventDate,
+  words: z.string().trim().max(MERGE_LIMITS.words, 'Use up to 140 characters to say why.').default(''),
+  timeZone: z.string().min(1, 'Choose a time zone.'),
+  requestId,
+});
+export const mergeRef = z.object({ id });
+/** A friend asking you to bring one of your bubbles. */
+export const mergeAsk = z.object({ id, by: bettor, bubble: bubbleCard, night: z.string(), words: z.string() });
+/** A merge one of your bubbles is in, waiting for you to say whether you are coming. */
+export const mergeOffer = z.object({ id, night: z.string(), mine: bubbleCard, theirs: bubbleCard, going: z.number() });
+export const merges = z.object({
+  asks: z.array(mergeAsk),
+  offers: z.array(mergeOffer),
+  /** Popped in the last week, and not opened yet. */
+  popped: z.array(z.object({ id, night: z.string(), bubble: bubbleCard })),
+  /** What the bubbles you run have asked for. */
+  sent: z.array(z.object({ id, bubbleId: id, to: bettor, night: z.string(), declined: z.boolean() })),
+});
+/** What is left once a merge has popped. */
+export const mergeAfter = z.object({
+  id,
+  night: z.string(),
+  bubble: bubbleCard,
+  from: z.array(z.string()).length(2),
+  /** You can still say who you clicked with. */
+  choosing: z.boolean(),
+  people: z.array(bettor.extend({ from: z.string(), connected: z.boolean(), picked: z.boolean() })),
+  photos: z.array(attachment),
+});
+export const mergePick = z.object({ connected: z.boolean() });
+export const pastMerge = z.object({ id, night: z.string(), poppedAt: timestamp, with: z.string(), people: z.number() });
+export const pastMerges = z.array(pastMerge);
+
 // Titles, Sunday's results and Lore
 const person = z.object({ userId: id, displayName: z.string() });
-export const titleKey = z.enum(['host', 'around', 'taste', 'talk', 'late', 'maybe']);
+export const titleKey = z.enum(['host', 'around', 'taste', 'talk', 'late', 'maybe', 'oracle']);
 /** One entry per week of a season: whether the group got together, or null while there is still time. */
 const marks = z.array(z.boolean().nullable()).length(8);
 /** Who held a title after a Sunday's results. `from` is whoever they took it from; `moved` is true for a new holder. */
@@ -707,13 +783,14 @@ export const home = z.object({
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat',
-  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore']);
+  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped']);
 export const notification = z.object({
   id,
   kind: notificationKind,
   createdAt: timestamp,
   readAt: timestamp.nullable(),
-  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore`: which one. */
+  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore` and bets: which
+   *  one. For a merge: the name of the other bubble. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -763,7 +840,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore', 'down', 'merge']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -872,5 +949,19 @@ export type TitlesPage = z.infer<typeof titlesPage>;
 export type Sunday = z.infer<typeof sunday>;
 export type Season = z.infer<typeof season>;
 export type Lore = z.infer<typeof lore>;
+export type Bet = z.infer<typeof bet>;
+export type BetHours = z.infer<typeof betHours>;
+export type BetList = z.infer<typeof betList>;
+export type BetResult = z.infer<typeof betResult>;
+export type BetSide = z.infer<typeof betSide>;
+export type BubbleCard = z.infer<typeof bubbleCard>;
+export type CallBetInput = z.input<typeof callBetInput>;
+export type AskMergeInput = z.input<typeof askMergeInput>;
+export type Down = z.infer<typeof down>;
+export type MergeAfter = z.infer<typeof mergeAfter>;
+export type MergeAsk = z.infer<typeof mergeAsk>;
+export type MergeOffer = z.infer<typeof mergeOffer>;
+export type Merges = z.infer<typeof merges>;
+export type PastMerge = z.infer<typeof pastMerge>;
 export type LoreCursor = z.infer<typeof loreCursor>;
 export type WriteLoreInput = z.input<typeof writeLoreInput>;

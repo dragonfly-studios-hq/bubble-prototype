@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
+import { PastMergeRow } from '@/merges/PastMergeRow';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
@@ -65,7 +66,7 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
       </View>
     );
   }
-  const rows = historyOf(lore.items, lore.seasons, lore.next === null);
+  const rows = historyOf(lore.items, lore.seasons, lore.next === null, lore.merges);
   if (rows.length === 0) {
     return (
       <View style={styles.center}>
@@ -95,6 +96,8 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
       renderItem={({ item }) =>
         item.kind === 'lore' ? (
           <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
+        ) : item.kind === 'merge' ? (
+          <PastMergeRow merge={item.merge} onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: item.merge.id } })} />
         ) : (
           <SeasonRow bubble={bubble} season={item.season} onPress={() => router.push({ pathname: '/season/[bubbleId]', params: { bubbleId: bubble.id, number: String(item.season.number) } })} />
         )
