@@ -35,8 +35,14 @@ export type Database = {
 "add_event_media":
 { Args: { "p_event": string,"p_media": (string)[],"p_request": string }; Returns: Json
                            },
+"add_list_item":
+{ Args: { "p_bubble": string,"p_category": string,"p_request": string,"p_title": string }; Returns: Json
+                           },
 "add_reply":
 { Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
+                           },
+"answer_question":
+{ Args: { "p_key": string,"p_question": string }; Returns: Json
                            },
 "begin_dm_upload":
 { Args: { "p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_recipient": string,"p_request": string,"p_width": number }; Returns: Json
@@ -128,6 +134,9 @@ export type Database = {
 "get_home":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"get_list":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "get_post":
 { Args: { "p_post": string }; Returns: Json
                            },
@@ -179,6 +188,12 @@ export type Database = {
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
                            },
+"list_past_questions":
+{ Args: { "p_before"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
+                           },
+"list_questions":
+{ Args: { "p_bubble"?: string,"p_zone"?: string }; Returns: Json
+                           },
 "list_recommendations":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number,"p_type"?: string }; Returns: Json
                            },
@@ -200,11 +215,17 @@ export type Database = {
 "mark_read":
 { Args: { "p_seq": number,"p_thread": string }; Returns: Json
                            },
+"next_list_pair":
+{ Args: { "p_bubble": string,"p_category": string,"p_item"?: string,"p_skip"?: (string)[] }; Returns: Json
+                           },
 "notification_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "operator_reports":
 { Args: { "p_limit"?: number }; Returns: Json
+                           },
+"pick_list_item":
+{ Args: { "p_loser": string,"p_winner": string }; Returns: undefined
                            },
 "prepare_account_deletion":
 { Args: { "p_user": string }; Returns: undefined
@@ -224,8 +245,14 @@ export type Database = {
 "remove_event_media":
 { Args: { "p_media": string }; Returns: Json
                            },
+"remove_list_item":
+{ Args: { "p_item": string }; Returns: undefined
+                           },
 "remove_member":
 { Args: { "p_bubble": string,"p_user": string }; Returns: undefined
+                           },
+"remove_question":
+{ Args: { "p_question": string }; Returns: undefined
                            },
 "reorder_pins":
 { Args: { "p_bubbles": (string)[] }; Returns: Json
@@ -298,6 +325,9 @@ export type Database = {
                            },
 "vote":
 { Args: { "p_on"?: boolean,"p_option": string }; Returns: Json
+                           },
+"write_question":
+{ Args: { "p_bubble": string,"p_kind": string,"p_option_a"?: string,"p_option_b"?: string,"p_prompt": string,"p_request": string }; Returns: Json
                            }
           }
           Enums: {

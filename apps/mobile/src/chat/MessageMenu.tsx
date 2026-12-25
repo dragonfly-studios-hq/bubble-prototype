@@ -14,12 +14,14 @@ type Props = {
   onClose(): void;
   onReact(key: ReactionKey, on: boolean): void;
   onAnswer(): void;
+  /** Puts it on the List; left out when the message couldn't be the name of something. */
+  onList?(): void;
   onDelete(): void;
   onReport(): void;
 };
 
 /** What you can do with one message, opened by pressing and holding it. */
-export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onDelete, onReport }: Props) {
+export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onList, onDelete, onReport }: Props) {
   const lines = useLines();
   const { bottom } = useSafeAreaInsets();
   const pick = (run: () => void) => () => {
@@ -50,6 +52,7 @@ export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnsw
             })}
           </View>
           <Row label="Answer" onPress={pick(onAnswer)} />
+          {onList ? <Row label="Put it on the List" onPress={pick(onList)} /> : null}
           {canDelete ? <Row label="Delete for everyone" danger onPress={pick(onDelete)} /> : null}
           {mine ? null : <Row label="Report" danger onPress={pick(onReport)} />}
         </View>

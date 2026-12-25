@@ -39,6 +39,9 @@ export type {
   FeedCursor,
   FeedPage,
   Home,
+  ListCategory,
+  ListItem,
+  ListPair,
   LiveScope,
   LiveSignal,
   AccountDeletion,
@@ -58,6 +61,7 @@ export type {
   PostKind,
   PostThread,
   Profile,
+  Question,
   ReactionKey,
   ReactionSummary,
   Recommendation,
@@ -85,5 +89,6 @@ export type {
   RsvpResponse,
   UploadReservation,
   Verdict,
+  WriteQuestionInput,
 } from './schemas';
 export type { Database, Json } from './database.types';

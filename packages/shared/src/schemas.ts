@@ -506,6 +506,54 @@ export const removeConnectionResult = z.object({ userId: id, stillConnected: z.b
 /** A message the sender chose to start from a post or a reply. Both ids are optional; a reply implies its post. */
 export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
 
+// The List: one ranking a bubble builds together, kept in five parts because a film and a taco can't be compared.
+export const listCategory = z.enum(['food', 'watch', 'music', 'places', 'other']);
+export const listTitle = z.string().trim().min(1, 'Give it a name.').max(80, 'Use up to 80 characters for the name.');
+const namedPerson = z.object({ userId: id, displayName: z.string() });
+export const listItem = z.object({
+  id,
+  category: listCategory,
+  title: z.string(),
+  /** Its place in its own ranking; null until somebody compares it with something. */
+  rank: z.number().nullable(),
+  /** How many times it has been in a pick, and how many of those it won. */
+  picks: z.number(),
+  wins: z.number(),
+  /** The recommendation it came from, if any. */
+  postId: id.nullable(),
+  createdAt: timestamp,
+  addedBy: namedPerson,
+});
+export const listItems = z.array(listItem);
+export const listPair = z.object({ a: listItem, b: listItem }).nullable();
+
+// The daily question. `answers` is null until you have answered it, or its day is over.
+export const questionPrompt = z.string().trim().min(1, 'Write a question.').max(120, 'Use up to 120 characters for the question.');
+export const questionOption = z.string().trim().min(1, 'Write both choices.').max(80, 'Use up to 80 characters for each choice.');
+export const question = z.object({
+  id,
+  bubbleId: id,
+  day: z.string(),
+  /** Whether it can still be answered. */
+  open: z.boolean(),
+  kind: z.enum(['who', 'either', 'list']),
+  prompt: z.string(),
+  /** The member who wrote it; null for one of the app's own. */
+  author: namedPerson.nullable(),
+  /** The key is a person's id when the question is about a friend, otherwise "a" or "b". */
+  options: z.array(z.object({ key: z.string(), label: z.string() })),
+  mine: z.string().nullable(),
+  answered: z.number(),
+  answers: z.array(namedPerson.extend({ key: z.string() })).nullable(),
+});
+export const questions = z.array(question);
+export const writeQuestionInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('who'), bubbleId: id, prompt: questionPrompt, requestId }),
+  z.object({ kind: z.literal('either'), bubbleId: id, prompt: questionPrompt, a: questionOption, b: questionOption, requestId }),
+]);
+/** How many questions are waiting ahead of the one just written. */
+export const writtenQuestion = z.object({ id, ahead: z.number() });
+
 /** A thread ordered by its latest activity: a bubble post thread or a direct conversation. */
 export const homeThread = z.discriminatedUnion('source', [
   z.object({
@@ -582,7 +630,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -660,6 +708,11 @@ export type BubbleLook = z.infer<typeof bubbleLook>;
 export type BubbleLookInput = z.input<typeof bubbleLookInput>;
 export type ChatMessage = z.infer<typeof chatMessage>;
 export type ChatPage = z.infer<typeof chatPage>;
+export type ListCategory = z.infer<typeof listCategory>;
+export type ListItem = z.infer<typeof listItem>;
+export type ListPair = NonNullable<z.infer<typeof listPair>>;
+export type Question = z.infer<typeof question>;
+export type WriteQuestionInput = z.input<typeof writeQuestionInput>;
 export type Bubble = z.infer<typeof bubble>;
 export type BubbleMember = z.infer<typeof bubbleMember>;
 export type Account = z.infer<typeof account>;

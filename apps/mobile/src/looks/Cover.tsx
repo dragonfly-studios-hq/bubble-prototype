@@ -9,7 +9,11 @@ const GRAIN = require('../../assets/looks/grain.png');
 
 /** Film grain over whatever is behind it. */
 export function Grain({ strength = 0.2 }: { strength?: number }) {
-  return <TiledImage accessible={false} resizeMode="repeat" source={GRAIN} style={[StyleSheet.absoluteFill, styles.tile, { opacity: strength }]} />;
+  return (
+    <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame]}>
+      <TiledImage resizeMode="repeat" source={GRAIN} style={[styles.tile, { opacity: strength }]} />
+    </View>
+  );
 }
 
 /** A bubble's cover picture, filling its parent. Without one it is the two colours of the bubble's theme. */
@@ -30,5 +34,6 @@ export function Cover({ bubble, photoUri }: { bubble: Pick<Dressed, 'id' | 'look
   );
 }
 
-// Without its own size the picture would be drawn at the size of one tile.
-const styles = StyleSheet.create({ tile: { height: '100%', width: '100%' } });
+// Without its own size the picture would be drawn at the size of one tile. The pattern stops short of the far edges, so
+// it is drawn larger than its frame and cut off.
+const styles = StyleSheet.create({ frame: { overflow: 'hidden' }, tile: { height: '130%', width: '130%' } });

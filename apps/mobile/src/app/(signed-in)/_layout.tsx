@@ -50,6 +50,10 @@ function Gate() {
         {/* A bubble's cover is dark in both modes. */}
         <Stack.Screen name="feed/[id]" options={{ statusBarStyle: 'light' }} />
         <Stack.Screen name="customise/[id]" options={{ headerShown: true, title: 'Make it yours', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="add-to-list/[bubbleId]" options={{ headerShown: true, title: 'Add to the List', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="compare/[bubbleId]" />
+        <Stack.Screen name="question/[bubbleId]" options={{ headerShown: true, title: 'Daily question', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="write-question/[bubbleId]" options={{ headerShown: true, title: 'Ask your own', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />

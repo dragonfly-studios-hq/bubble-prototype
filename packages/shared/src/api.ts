@@ -329,6 +329,66 @@ export function createApi(client: RpcClient) {
     },
     setChatReaction: async (messageId: string, reaction: s.ReactionKey, on: boolean) =>
       call('set_chat_reaction', { p_message: parseInput(z.guid(), messageId), p_reaction: parseInput(s.reactionKey, reaction), p_on: on }, s.reactions),
+    /** Everything on a bubble's List, best first in each part. */
+    getList: async (bubbleId: string) => call('get_list', { p_bubble: parseInput(z.guid(), bubbleId) }, s.listItems),
+    /** Retrying with the same requestId adds it once. */
+    addListItem: async (input: { bubbleId: string; category: s.ListCategory; title: string; requestId: string }) =>
+      call(
+        'add_list_item',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_category: parseInput(s.listCategory, input.category),
+          p_title: parseInput(s.listTitle, input.title),
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.listItem,
+      ),
+    /** Whoever added it, or a bubble admin. */
+    removeListItem: async (itemId: string) => {
+      await call('remove_list_item', { p_item: parseInput(z.guid(), itemId) }, done);
+    },
+    /** Two things you haven't chosen between yet, or null. `itemId` keeps one of them fixed; `skip` leaves things out. */
+    nextListPair: async (bubbleId: string, category: s.ListCategory, options: { itemId?: string | null; skip?: string[] } = {}) =>
+      call(
+        'next_list_pair',
+        {
+          p_bubble: parseInput(z.guid(), bubbleId),
+          p_category: parseInput(s.listCategory, category),
+          p_item: options.itemId ?? null,
+          p_skip: parseInput(z.array(z.guid()), options.skip ?? []),
+        },
+        s.listPair,
+      ),
+    /** Says which of two is better. A later pick for the same two replaces it. */
+    pickListItem: async (winnerId: string, loserId: string) => {
+      await call('pick_list_item', { p_winner: parseInput(z.guid(), winnerId), p_loser: parseInput(z.guid(), loserId) }, done);
+    },
+    /** Today's question in each of your bubbles, or in just one. The zone sets a bubble's day the first time anyone asks. */
+    listQuestions: async (zone: string | null, bubbleId?: string) =>
+      call('list_questions', { p_zone: zone, p_bubble: bubbleId ? parseInput(z.guid(), bubbleId) : null }, s.questions),
+    /** Earlier questions, newest first. Pass the last one's day for more. */
+    listPastQuestions: async (bubbleId: string, options: { before?: string; limit?: number } = {}) =>
+      call(
+        'list_past_questions',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before: options.before ?? null, p_limit: options.limit ?? 20 },
+        s.questions,
+      ),
+    /** `key` is one of the question's options. The first answer stands. */
+    answerQuestion: async (questionId: string, key: string) =>
+      call('answer_question', { p_question: parseInput(z.guid(), questionId), p_key: key }, s.question),
+    writeQuestion: async (input: s.WriteQuestionInput) => {
+      const v = parseInput(s.writeQuestionInput, input);
+      const [a, b] = v.kind === 'either' ? [v.a, v.b] : [null, null];
+      return call(
+        'write_question',
+        { p_bubble: v.bubbleId, p_kind: v.kind, p_prompt: v.prompt, p_request: v.requestId, p_option_a: a, p_option_b: b },
+        s.writtenQuestion,
+      );
+    },
+    /** Whoever wrote it, or a bubble admin. */
+    removeQuestion: async (questionId: string) => {
+      await call('remove_question', { p_question: parseInput(z.guid(), questionId) }, done);
+    },
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */

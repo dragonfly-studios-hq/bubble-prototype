@@ -1111,3 +1111,52 @@ describe('Group chat and looks against the real migration', () => {
     expect(await code(host.setBubbleLook({ ...chosen, cover: 'photo' }))).toBe('invalid_input');
   });
 });
+
+describe('The List and the daily question against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  const outsider = createApi(clientFor(3));
+  let club: string;
+
+  beforeAll(async () => {
+    await db.query('delete from bubble_private.blocks');
+    club = (await db.query<{ id: string }>("insert into bubble_private.bubbles (name, created_by) values ('Listers', $1) returning id", [uid(1)])).rows[0]!.id;
+    await db.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [club, uid(1), uid(2)]);
+  });
+
+  it('adds, compares, ranks and removes', async () => {
+    const requestId = newRequestId();
+    const mott = await host.addListItem({ bubbleId: club, category: 'food', title: ' Mott Street ', requestId });
+    expect(mott).toMatchObject({ title: 'Mott Street', rank: null, picks: 0, wins: 0, postId: null, addedBy: { displayName: 'Alice' } });
+    expect((await host.addListItem({ bubbleId: club, category: 'food', title: 'Mott Street', requestId })).id).toBe(mott.id);
+    expect(await code(guest.addListItem({ bubbleId: club, category: 'food', title: 'MOTT STREET', requestId: newRequestId() }))).toBe('already_listed');
+    expect(await guest.nextListPair(club, 'food')).toBeNull();
+    const joe = await guest.addListItem({ bubbleId: club, category: 'food', title: 'Joe', requestId: newRequestId() });
+    const pair = await guest.nextListPair(club, 'food', { itemId: joe.id });
+    expect([pair!.a.id, pair!.b.id]).toEqual([joe.id, mott.id]);
+    expect(await guest.nextListPair(club, 'food', { itemId: joe.id, skip: [mott.id] })).toBeNull();
+    await guest.pickListItem(joe.id, mott.id);
+    expect((await host.getList(club)).map((i) => [i.title, i.rank])).toEqual([['Joe', 1], ['Mott Street', 2]]);
+    expect(await code(guest.removeListItem(mott.id))).toBe('forbidden');
+    await host.removeListItem(mott.id);
+    expect((await host.getList(club)).map((i) => i.picks)).toEqual([0]);
+    expect(await code(outsider.getList(club))).toBe('not_found');
+  });
+
+  it('asks one question a day and hides the answers until you give yours', async () => {
+    expect(await code(host.writeQuestion({ kind: 'either', bubbleId: club, prompt: 'Pineapple?', a: 'Yes', b: ' ', requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await host.writeQuestion({ kind: 'either', bubbleId: club, prompt: 'Pineapple?', a: 'Yes', b: 'No', requestId: newRequestId() })).toMatchObject({ ahead: 0 });
+    const [today] = await guest.listQuestions('Europe/London', club);
+    expect(today).toMatchObject({ prompt: 'Pineapple?', open: true, mine: null, answered: 0, answers: null, author: { displayName: 'Alice' } });
+    expect((await host.listQuestions(null)).filter((q) => q.bubbleId === club).map((q) => q.id)).toEqual([today!.id]);
+    expect(await host.answerQuestion(today!.id, 'a')).toMatchObject({ mine: 'a', answers: [{ key: 'a', displayName: 'Alice' }] });
+    expect((await guest.listQuestions(null, club))[0]).toMatchObject({ answered: 1, answers: null });
+    expect(await code(guest.answerQuestion(today!.id, 'z'))).toBe('invalid_input');
+    expect((await guest.answerQuestion(today!.id, 'b')).answers).toHaveLength(2);
+    expect(await code(outsider.answerQuestion(today!.id, 'a'))).toBe('not_found');
+    expect(await host.listPastQuestions(club)).toEqual([]);
+    expect(await code(guest.removeQuestion(today!.id))).toBe('forbidden');
+    await host.removeQuestion(today!.id);
+    expect((await host.listQuestions(null, club))[0]!.prompt).not.toBe('Pineapple?');
+  });
+});

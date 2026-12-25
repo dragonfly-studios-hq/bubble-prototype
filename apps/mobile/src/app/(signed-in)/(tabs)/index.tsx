@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
+import { useAuth } from '@/auth/AuthProvider';
 import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { ActionRow } from '@/home/ActionRow';
@@ -13,7 +14,7 @@ import { BubbleRow } from '@/home/BubbleRow';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
-import { actionsHidden, describeAction } from '@/home/rules';
+import { actionsHidden, describeAction, inViewerZone } from '@/home/rules';
 import { useAddMenu } from '@/home/useAddMenu';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
@@ -21,7 +22,11 @@ import { useLive } from '@/live/LiveProvider';
 import { PLAIN_LOOK } from '@/looks/looks';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
+import { whenSoon } from '@/plans/rules';
 import { useUpcomingPlans } from '@/plans/usePlans';
+import { QuestionCard } from '@/questions/QuestionCard';
+import { cardFor, nextQuestion } from '@/questions/rules';
+import { useQuestions } from '@/questions/useQuestions';
 import { colors } from '@/theme';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
@@ -32,7 +37,7 @@ import { useLines } from '@/ui/useLines';
 const NEWS_SHOWN = 5;
 const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
 
-/** Your bubbles in a line, the next plan, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** Your bubbles in a line, one card for the next plan or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -43,6 +48,12 @@ export default function Home() {
   const intros = useIntroductions();
   const plans = useUpcomingPlans(1);
   const { refresh: refreshPlans } = plans;
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
+  const daily = useQuestions();
+  const { refresh: refreshQuestions } = daily;
+  // The question answered on this visit stays up with its answers until you leave Home.
+  const [answered, setAnswered] = useState<string | null>(null);
   const { activity, ready, refresh: refreshActivity } = useBubbleActivity();
   const bubbles = account?.bubbles ?? [];
   const add = useAddMenu(bubbles, refreshAccount);
@@ -58,16 +69,18 @@ export default function Home() {
         void refresh();
         void refreshPlans();
         void refreshActivity();
+        void refreshQuestions();
       }
-    }, [refresh, refreshPlans, refreshActivity, account]),
+    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, account]),
   );
+  useFocusEffect(useCallback(() => () => setAnswered(null), []));
 
   if (!account) return null;
 
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions()]);
     } finally {
       setRefreshing(false);
     }
@@ -77,10 +90,13 @@ export default function Home() {
   const news = sinceYouLeft(bubbles, activity);
   const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
   const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
+  const question = daily.questions.find((q) => q.id === answered) ?? nextQuestion(daily.questions, ordered);
+  const questionBubble = question && bubbles.find((b) => b.id === question.bubbleId);
+  const card = plans.status === 'loading' || !daily.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question);
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
-  const shownProblem = problem ?? plans.problem ?? (status === 'error' ? homeProblem : null);
+  const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
 
   return (
     <Backdrop>
@@ -132,7 +148,28 @@ export default function Home() {
               <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
               <CoverButton label="I have a link" quiet onPress={add.askForLink} />
             </CoverCard>
-          ) : next && nextBubble ? (
+          ) : card === 'question' && question && questionBubble ? (
+            <View style={styles.plan}>
+              <QuestionCard
+                bubble={questionBubble}
+                busy={daily.answering}
+                question={question}
+                userId={userId}
+                onAnswer={(key) => {
+                  setAnswered(question.id);
+                  void daily.answer(question, key);
+                }}
+                onOpen={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: question.bubbleId } })}
+              />
+              {next ? (
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/plans')} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                  <Text numberOfLines={1} style={styles.link}>
+                    Next: {next.title}, {whenSoon(inViewerZone(next))}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : card === 'plan' && next && nextBubble ? (
             <View style={styles.plan}>
               <NextPlan
                 bubble={nextBubble}
@@ -147,7 +184,7 @@ export default function Home() {
                 </Pressable>
               ) : null}
             </View>
-          ) : plans.status === 'ready' ? (
+          ) : card === 'none' && plans.status === 'ready' ? (
             <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
               <CoverButton label="Make a plan" onPress={add.plan} />
             </CoverCard>

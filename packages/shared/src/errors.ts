@@ -15,6 +15,7 @@ export type BubbleErrorCode =
   | 'already_member'
   | 'already_invited'
   | 'already_connected'
+  | 'already_listed'
   | 'not_member'
   | 'version_conflict'
   | 'network'
@@ -44,6 +45,7 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/already a member|already in that bubble/i, 'already_member'],
   [/already has a pending invitation/i, 'already_invited'],
   [/already connected/i, 'already_connected'],
+  [/already on the List/i, 'already_listed'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed/i, 'version_conflict'],
   [/can't send messages/i, 'cannot_message'],
