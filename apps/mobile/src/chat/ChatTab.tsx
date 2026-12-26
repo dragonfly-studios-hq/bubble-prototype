@@ -1,8 +1,10 @@
 import type { Bubble, ChatMessage, ReactionKey, ReportTarget } from '@bubble/shared';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
+import { fitsList } from '@/list/rules';
 import type { Theme } from '@/looks/looks';
 import { AnswerBar } from '@/messages/AnswerBar';
 import { Composer } from '@/messages/Composer';
@@ -29,6 +31,7 @@ const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** The bubble's group chat. */
 export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
+  const router = useRouter();
   const chat = useChat(bubble.id, watching);
   const action = useAction();
   const [menu, setMenu] = useState<ChatMessage | null>(null);
@@ -147,6 +150,11 @@ export function ChatTab({ bubble, userId, theme, watching, onGone }: Props) {
         onAnswer={() => setAnswering(menu)}
         onClose={() => setMenu(null)}
         onDelete={() => menu && confirmDelete(menu)}
+        onList={
+          menu && fitsList(menu.body)
+            ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
+            : undefined
+        }
         onReact={(key, on) => menu && react(menu.id, key, on)}
         onReport={() => menu && setReporting({ chatMessageId: menu.id })}
       />

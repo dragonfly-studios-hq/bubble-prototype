@@ -1,6 +1,6 @@
 import { ActionSheetIOS, Alert, ScrollView } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type EventSummary, type Home, type HomeAction } from '@bubble/shared';
+import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type EventSummary, type Home, type HomeAction, type Question } from '@bubble/shared';
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
@@ -9,7 +9,7 @@ import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
+  api: { listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -19,7 +19,7 @@ jest.mock('expo-router', () => {
   };
 });
 const mockPush = jest.fn();
-jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ signOut: jest.fn() }) }));
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ signOut: jest.fn(), session: { user: { id: 'u-me' } } }) }));
 const mockRefreshAccount = jest.fn();
 const mockLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null };
 const mockAccount = {
@@ -87,6 +87,7 @@ beforeEach(() => {
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
   mockApi.listCatchUp.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.listBubbleActivity.mockResolvedValue([]);
+  mockApi.listQuestions.mockResolvedValue([]);
 });
 
 describe('home rules', () => {
@@ -213,6 +214,51 @@ describe('home screen', () => {
     await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'no'));
     expect(await screen.findByText('You’re not going')).toBeTruthy();
     expect(screen.queryByText(/^All /)).toBeNull();
+  });
+
+  describe('today’s question', () => {
+    const question = (overrides: Partial<Question> = {}): Question => ({
+      id: 'q-1', bubbleId: B1, day: '2030-03-01', open: true, kind: 'either', prompt: 'Pick a seat.', author: null,
+      options: [{ key: 'a', label: 'Window' }, { key: 'b', label: 'Aisle' }], mine: null, answered: 1, answers: null, ...overrides,
+    });
+    const answered = question({ mine: 'a', answered: 2, answers: [{ key: 'b', userId: 'u-mary', displayName: 'Mary' }, { key: 'a', userId: 'u-me', displayName: 'Ada' }] });
+
+    it('takes the card when no plan needs you, and shows what everyone said once you answer', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listUpcomingPlans.mockResolvedValue({ items: [event({ myResponse: 'yes' })], total: 1, nextCursor: null });
+      mockApi.listQuestions.mockResolvedValue([question({ id: 'q-2', bubbleId: B2, prompt: 'Not this one.', answered: 0 }), question()]);
+      mockApi.answerQuestion.mockResolvedValue(answered);
+      render(<Landing />);
+      expect(await screen.findByText('Pick a seat.')).toBeTruthy();
+      expect(screen.queryByText('Not this one.')).toBeNull();
+      expect(screen.getByText('1 has answered. Answer to see.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^You’re going/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Next: Brunch/ })).toBeTruthy();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Answer Window' })));
+      expect(mockApi.answerQuestion).toHaveBeenCalledWith('q-1', 'a');
+      expect(screen.getByLabelText('Aisle: Mary')).toBeTruthy();
+      expect(screen.getByLabelText('Window: You')).toBeTruthy();
+      expect(screen.queryByText('Not this one.')).toBeNull();
+    });
+
+    it('waits behind a plan that needs an answer', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listUpcomingPlans.mockResolvedValue({ items: [event()], total: 1, nextCursor: null });
+      mockApi.listQuestions.mockResolvedValue([question()]);
+      render(<Landing />);
+      expect(await screen.findByRole('button', { name: 'I’m in for Brunch' })).toBeTruthy();
+      expect(screen.queryByText('Pick a seat.')).toBeNull();
+    });
+
+    it('says why when an answer doesn’t go through', async () => {
+      mockApi.getHome.mockResolvedValue(home());
+      mockApi.listQuestions.mockResolvedValue([question()]);
+      mockApi.answerQuestion.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
+      render(<Landing />);
+      fireEvent.press(await screen.findByRole('button', { name: 'Answer Aisle' }));
+      expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Answer Aisle' })).toBeTruthy();
+    });
   });
 
   describe('the Catch up feed', () => {

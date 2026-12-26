@@ -12,11 +12,14 @@ import { ChatTab } from '@/chat/ChatTab';
 import { PlansTab } from '@/events/PlansTab';
 import { PostsTab } from '@/feed/PostsTab';
 import { api } from '@/lib/supabase';
+import { ListTab } from '@/list/ListTab';
 import { themeOf } from '@/looks/looks';
+import { TodayStrip } from '@/questions/TodayStrip';
+import { useQuestions } from '@/questions/useQuestions';
 import { Backdrop } from '@/ui/Backdrop';
 import { Segments } from '@/ui/Segments';
 
-/** One bubble, in its own colours: the chat first, with posts and plans beside it. */
+/** One bubble, in its own colours: the chat first, with the List, plans and posts beside it. */
 export default function BubbleScreen() {
   const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
@@ -24,15 +27,18 @@ export default function BubbleScreen() {
   const { account, refresh: refreshAccount } = useAccount();
   const { session } = useAuth();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
-  const [tab, setTab] = useState<BubbleTab>(asked === 'posts' || asked === 'plans' ? asked : 'chat');
+  const [tab, setTab] = useState<BubbleTab>(asked === 'posts' || asked === 'plans' || asked === 'list' ? asked : 'chat');
   const [focused, setFocused] = useState(false);
+  const { questions, refresh: refreshQuestion } = useQuestions(id);
+  const question = questions[0];
 
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
       void refreshActivity();
+      void refreshQuestion();
       return () => setFocused(false);
-    }, [refreshActivity]),
+    }, [refreshActivity, refreshQuestion]),
   );
   // Only a marker, so failing is fine.
   const markSeen = useCallback(() => {
@@ -53,8 +59,9 @@ export default function BubbleScreen() {
   const planned = entry?.last?.kind === 'event';
   const tabs = [
     { key: 'chat', label: 'Chat', count: tab === 'chat' ? 0 : entry?.chat.unread },
-    { key: 'posts', label: 'Posts', count: tab === 'chat' && !planned ? entry?.unread : 0 },
+    { key: 'list', label: 'List' },
     { key: 'plans', label: 'Plans', count: tab === 'chat' && planned ? entry?.unread : 0 },
+    { key: 'posts', label: 'Posts', count: tab === 'chat' && !planned ? entry?.unread : 0 },
   ] as const;
 
   return (
@@ -77,12 +84,14 @@ export default function BubbleScreen() {
       <View style={styles.tabs}>
         <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={tab} onChange={setTab} />
       </View>
+      {question && tab === 'chat' ? <TodayStrip question={question} onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: insets.bottom }]}>
         <View style={styles.fill}>
           {/* The chat stays in place behind the other tabs, so a half-written message is still there on the way back. */}
           <View style={tab === 'chat' ? styles.fill : styles.away}>
             <ChatTab bubble={bubble} userId={userId} theme={theme} watching={focused && tab === 'chat'} onGone={onGone} />
           </View>
+          {tab === 'list' ? <ListTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
           {tab === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
           {tab === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
         </View>
