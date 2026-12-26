@@ -2,7 +2,7 @@ import { ScrollView } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type EventSummary, type Home, type HomeAction } from '@bubble/shared';
 
-import Landing from '@/app/(signed-in)/(tabs)/index';
+import { HomeScreen as Landing } from '@/home/HomeScreen';
 import { dailyGreeting } from '@/home/greeting';
 import { actionsHidden, describeAction, inViewerZone, pinBadge, rankPins, viewerTime, zonedParts } from '@/home/rules';
 import { choicesFor, rsvpStatus } from '@/plans/rules';

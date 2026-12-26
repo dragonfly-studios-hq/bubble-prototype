@@ -68,7 +68,7 @@ describe('what a notification says and where it leads', () => {
     });
     expect(describeNotification(note({ kind: 'invitation', postId: null }))).toMatchObject({
       title: 'Cara invited you to Book club',
-      href: '/',
+      href: '/join',
     });
     const event = { id: 'e1', title: 'Picnic', startsAt: '2030-06-01T18:00:00Z', timeZone: 'UTC' };
     expect(describeNotification(note({ kind: 'reminder', detail: '1h', event, actor: null }))).toMatchObject({
@@ -96,7 +96,7 @@ describe('what a notification says and where it leads', () => {
 
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
-    expect(pushDestination({ kind: 'invitation' })).toBe('/');
+    expect(pushDestination({ kind: 'invitation' })).toBe('/join');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');
     expect(pushDestination({ kind: 'surprise' })).toBeNull();

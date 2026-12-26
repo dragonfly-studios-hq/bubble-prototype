@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Bubble, BubbleActivity } from '@bubble/shared';
 
-import BubblesTab from '@/app/(signed-in)/(tabs)/bubbles';
+import BubblesTab from '@/app/(signed-in)/(tabs)/index';
 import { activityLine, sectionBubbles, shortAge } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ api: { getHome: jest.fn(), setPin: jest.fn(), listBubbleActivity: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({
+  api: { getHome: jest.fn(), setPin: jest.fn(), listBubbleActivity: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn() },
+}));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -23,8 +25,10 @@ const bubble = (id: string, name: string, role: 'admin' | 'member' = 'member'): 
   ({ id, name, description: '', role, members: [{}, {}], invitations: [], referrals: [] }) as unknown as Bubble;
 const list = [bubble(B1, 'Book club', 'admin'), bubble(B2, 'Hiking'), bubble(B3, 'Chess')];
 
-const mockAccount = { bubbles: list };
-jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: mockAccount, refresh: jest.fn() }) }));
+const mockAccount = { displayName: 'Ada', invitations: [] as unknown[], bubbles: list };
+jest.mock('@/account/AccountProvider', () => ({
+  useAccount: () => ({ account: mockAccount, linkToken: null, dismissLink: jest.fn(), refresh: jest.fn() }),
+}));
 
 const mockApi = jest.mocked(api);
 const homeWith = (pins: { id: string; name: string }[]) => ({ actions: [], actionCount: 0, unreadMessages: 0, pins, recent: [], events: [] });
@@ -74,6 +78,9 @@ describe('activityLine and shortAge', () => {
 describe('Bubbles tab', () => {
   beforeEach(() => {
     mockApi.listBubbleActivity.mockResolvedValue([]);
+    mockApi.notificationCount.mockResolvedValue(0);
+    mockApi.listIntroductions.mockResolvedValue([]);
+    mockAccount.invitations = [];
     mockPush.mockClear();
   });
 
@@ -104,11 +111,31 @@ describe('Bubbles tab', () => {
     expect(screen.getAllByText('Nothing yet')).toHaveLength(2);
   });
 
-  it('starts a new bubble from the plus', async () => {
+  it('greets the member and starts a bubble or joins one from the intro card', async () => {
     mockApi.getHome.mockResolvedValue(homeWith([]));
     render(<BubblesTab />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create a bubble' }));
+    expect(await screen.findByText('Hi Ada,')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
+    fireEvent.press(screen.getByRole('button', { name: 'Join a bubble' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/join');
+  });
+
+  it('shows how many invitations are waiting on the Join button', async () => {
+    mockAccount.invitations = [{ id: 'i1' }, { id: 'i2' }];
+    mockApi.getHome.mockResolvedValue(homeWith([]));
+    render(<BubblesTab />);
+    expect(await screen.findByRole('button', { name: 'Join a bubble, 2 pending' })).toBeTruthy();
+  });
+
+  it('opens Events and Notifications from the top right', async () => {
+    mockApi.getHome.mockResolvedValue(homeWith([]));
+    mockApi.notificationCount.mockResolvedValue(3);
+    render(<BubblesTab />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Events' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/plans');
+    fireEvent.press(await screen.findByRole('button', { name: /^Notifications, / }));
+    expect(mockPush).toHaveBeenLastCalledWith('/notifications');
   });
 
   it('pins a bubble with one tap', async () => {
