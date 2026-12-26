@@ -1,14 +1,27 @@
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
-import { colors } from '@/theme';
+import { colors, plain } from '@/theme';
+import { applySavedMode } from '@/ui/appearance';
 
 SplashScreen.preventAutoHideAsync();
+void applySavedMode();
 
-function Routes() {
+// The system's own headers and back buttons take their colours from here.
+const navigation = (mode: 'light' | 'dark') => {
+  const base = mode === 'dark' ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: { ...base.colors, primary: plain(colors.brand, mode), background: plain(colors.canvas, mode), card: plain(colors.canvas, mode), text: plain(colors.ink, mode), border: plain(colors.edge, mode) },
+  };
+};
+const THEMES = { light: navigation('light'), dark: navigation('dark') };
+
+function Routes({ mode }: { mode: 'light' | 'dark' }) {
   const { status } = useAuth();
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync();
@@ -16,7 +29,7 @@ function Routes() {
   if (status === 'loading') return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas }, statusBarStyle: mode === 'dark' ? 'light' : 'dark' }}>
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(signed-in)" />
       </Stack.Protected>
@@ -30,10 +43,13 @@ function Routes() {
 }
 
 export default function RootLayout() {
+  const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <Routes />
+      <ThemeProvider value={THEMES[mode]}>
+        <StatusBar style="auto" />
+        <Routes mode={mode} />
+      </ThemeProvider>
     </AuthProvider>
   );
 }

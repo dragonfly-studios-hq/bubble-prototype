@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 10 },
   reason: { gap: 6 },
   input: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: radius.control,
     borderWidth: 1,

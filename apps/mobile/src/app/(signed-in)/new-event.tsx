@@ -176,5 +176,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { gap: 20, padding: 20, paddingBottom: 40 },
   optionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

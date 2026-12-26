@@ -1,9 +1,11 @@
 import type { Bubble, BubbleMember, Role } from '@bubble/shared';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { canDemote, canPromote, orderMembers } from '@/bubbles/rules';
+import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
-import { Button } from '@/ui/Button';
+import { Avatar } from '@/ui/Avatar';
+import { Icon } from '@/ui/Icon';
 
 type Props = {
   bubble: Bubble;
@@ -25,44 +27,37 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
     ]);
   }
 
+  /** Everything you can do with one member, kept out of the list until asked for. */
+  function options(member: BubbleMember) {
+    const choices: { label: string; danger?: boolean; run(): void }[] = [];
+    if (onMessage) choices.push({ label: 'Send a message', run: () => onMessage(member) });
+    if (isAdmin && member.role === 'member' && canPromote(bubble)) choices.push({ label: 'Make host', run: () => onSetRole(member, 'admin') });
+    if (isAdmin && member.role === 'admin' && canDemote(bubble)) choices.push({ label: 'Make member', run: () => onSetRole(member, 'member') });
+    if (isAdmin) choices.push({ label: 'Remove from bubble', danger: true, run: () => confirmRemove(member) });
+    const danger = choices.findIndex((choice) => choice.danger);
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: member.displayName, options: [...choices.map((choice) => choice.label), 'Cancel'], cancelButtonIndex: choices.length, destructiveButtonIndex: danger < 0 ? undefined : danger },
+      (index) => choices[index]?.run(),
+    );
+  }
+
   return (
     <View style={styles.list}>
       {orderMembers(bubble.members).map((member) => {
         const isSelf = member.userId === userId;
-        const manageable = isAdmin && !isSelf;
         return (
           <View key={member.userId} style={styles.row}>
-            <View style={styles.who}>
-              <Text style={styles.name}>
-                {member.displayName}
-                {isSelf ? ' (you)' : ''}
-              </Text>
-              {member.role === 'admin' ? <Text style={styles.badge}>Host</Text> : null}
-            </View>
-            {onMessage && !isSelf ? (
-              <View style={styles.actions}>
-                <Button label={`Message ${member.displayName}`} variant="quiet" onPress={() => onMessage(member)} />
-              </View>
-            ) : null}
-            {manageable ? (
-              <View style={styles.actions}>
-                {member.role === 'member' ? (
-                  <Button
-                    label="Make host"
-                    variant="quiet"
-                    disabled={busy || !canPromote(bubble)}
-                    onPress={() => onSetRole(member, 'admin')}
-                  />
-                ) : (
-                  <Button
-                    label="Make member"
-                    variant="quiet"
-                    disabled={busy || !canDemote(bubble)}
-                    onPress={() => onSetRole(member, 'member')}
-                  />
-                )}
-                <Button label="Remove" variant="danger" disabled={busy} onPress={() => confirmRemove(member)} />
-              </View>
+            <Avatar initial={initialOf(member.displayName)} seed={member.userId} size={36} />
+            <Text numberOfLines={1} style={styles.name}>
+              {member.displayName}
+              {isSelf ? ' (you)' : ''}
+            </Text>
+            {member.role === 'admin' ? <Text style={styles.badge}>Host</Text> : null}
+            <View style={styles.fill} />
+            {!isSelf && (onMessage || isAdmin) ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${member.displayName}`} accessibilityState={{ disabled: busy }} disabled={busy} hitSlop={10} onPress={() => options(member)} style={styles.more}>
+                <Icon name="ellipsis" size={18} color={colors.quiet} />
+              </Pressable>
             ) : null}
           </View>
         );
@@ -72,9 +67,10 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
 }
 
 const styles = StyleSheet.create({
-  list: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  row: { borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, padding: 14 },
-  who: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  list: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  row: { alignItems: 'center', borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
+  fill: { flex: 1 },
+  more: { padding: 4 },
   name: { color: colors.ink, flexShrink: 1, fontSize: 17, fontWeight: '600' },
   badge: {
     backgroundColor: colors.wash,
@@ -86,5 +82,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  actions: { flexDirection: 'row', justifyContent: 'flex-start' },
 });

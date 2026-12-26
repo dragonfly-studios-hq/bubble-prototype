@@ -6,6 +6,7 @@ import { api } from '@/lib/supabase';
 import { contactDetail } from '@/messages/rules';
 import { colors } from '@/theme';
 import { Field } from '@/ui/Field';
+import { useLines } from '@/ui/useLines';
 import { MAX_DESTINATIONS, bubbleDestination, personDestination, selectablePeople, type Destination } from './rules';
 
 type Props = {
@@ -23,6 +24,7 @@ const PEOPLE_SHOWN = 6;
 
 /** Where the post goes: tick any of your bubbles and people. */
 export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, disabled = false }: Props) {
+  const lines = useLines();
   const [people, setPeople] = useState<People>({ status: 'loading' });
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
@@ -59,7 +61,7 @@ export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, dis
             </Text>
           ) : null}
         </View>
-        <View style={[styles.box, on && styles.boxOn]}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
+        <View style={[styles.box, on && [styles.boxOn, lines.chosen]]}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
       </Pressable>
     );
   };
@@ -101,8 +103,8 @@ const styles = StyleSheet.create({
   name: { color: colors.ink, fontSize: 17, fontWeight: '600' },
   detail: { color: colors.quiet, fontSize: 14 },
   box: { alignItems: 'center', borderColor: colors.edge, borderRadius: 11, borderWidth: 2, height: 24, justifyContent: 'center', width: 24 },
-  boxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  tick: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  boxOn: { backgroundColor: colors.brand },
+  tick: { color: colors.onBrand, fontSize: 14, fontWeight: '800' },
   more: { minHeight: 44, justifyContent: 'center' },
   moreText: { color: colors.brand, fontSize: 15, fontWeight: '600' },
 });

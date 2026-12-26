@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import { BubbleError, type Bubble, type Contact, type DmConversation, type DmMessage, type DmThread, type SentDm } from '@bubble/shared';
 
 import { MembersList } from '@/bubbles/MembersList';
@@ -356,14 +356,39 @@ describe('new message screen', () => {
 });
 
 describe('members list', () => {
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
   const member = (userId: string, displayName: string) => ({ userId, displayName, role: 'member' as const });
   const bubble = { id: 'b-1', name: 'Book club', role: 'member', members: [member('u-me', 'Ada'), member('u-cara', 'Cara')] } as unknown as Bubble;
 
   it('offers a message to everyone but yourself', () => {
     const onMessage = jest.fn();
     render(<MembersList bubble={bubble} userId="u-me" busy={false} onSetRole={jest.fn()} onRemove={jest.fn()} onMessage={onMessage} />);
-    expect(screen.queryByRole('button', { name: 'Message Ada' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Message Cara' }));
+    expect(screen.queryByRole('button', { name: 'Options for Ada' })).toBeNull();
+    sheet.mockImplementationOnce((options, callback) => {
+      expect(options.options).toEqual(['Send a message', 'Cancel']);
+      callback(0);
+    });
+    fireEvent.press(screen.getByRole('button', { name: 'Options for Cara' }));
     expect(onMessage).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }));
+  });
+
+  it('lets a host change roles, and asks before removing anyone', () => {
+    const onSetRole = jest.fn();
+    const onRemove = jest.fn();
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const mine = { ...bubble, role: 'admin', members: [{ ...member('u-me', 'Ada'), role: 'admin' }, member('u-cara', 'Cara')] } as unknown as Bubble;
+    render(<MembersList bubble={mine} userId="u-me" busy={false} onSetRole={onSetRole} onRemove={onRemove} onMessage={jest.fn()} />);
+    const pick = (label: string) => {
+      sheet.mockImplementationOnce((options, callback) => callback(options.options.indexOf(label)));
+      fireEvent.press(screen.getByRole('button', { name: 'Options for Cara' }));
+    };
+    pick('Make host');
+    expect(onSetRole).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }), 'admin');
+    pick('Remove from bubble');
+    expect(onRemove).not.toHaveBeenCalled();
+    alert.mock.lastCall![2]!.find((b) => b.text === 'Remove')!.onPress!();
+    expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }));
+    pick('Cancel');
+    expect(onSetRole).toHaveBeenCalledTimes(1);
   });
 });

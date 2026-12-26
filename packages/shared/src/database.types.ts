@@ -83,6 +83,9 @@ export type Database = {
 "decline_invite":
 { Args: { "p_invitation": string,"p_reason"?: string }; Returns: undefined
                            },
+"delete_chat_message":
+{ Args: { "p_message": string }; Returns: undefined
+                           },
 "delete_post":
 { Args: { "p_post": string }; Returns: undefined
                            },
@@ -112,6 +115,9 @@ export type Database = {
                            },
 "get_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_chat":
+{ Args: { "p_before"?: number,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
 "get_dm":
 { Args: { "p_before"?: number,"p_limit"?: number,"p_user": string }; Returns: Json
@@ -185,6 +191,9 @@ export type Database = {
 "mark_bubble_seen":
 { Args: { "p_bubble": string }; Returns: undefined
                            },
+"mark_chat_read":
+{ Args: { "p_bubble": string,"p_seq": number }; Returns: number
+                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
                            },
@@ -221,6 +230,9 @@ export type Database = {
 "reorder_pins":
 { Args: { "p_bubbles": (string)[] }; Returns: Json
                            },
+"report_chat_message":
+{ Args: { "p_detail"?: string,"p_message": string,"p_reason": string }; Returns: Json
+                           },
 "report_content":
 { Args: { "p_detail"?: string,"p_message": string,"p_post": string,"p_reason": string,"p_reply": string }; Returns: Json
                            },
@@ -242,11 +254,20 @@ export type Database = {
 "save_profile":
 { Args: { "p_name": string }; Returns: undefined
                            },
+"send_chat":
+{ Args: { "p_body": string,"p_bubble": string,"p_media"?: (string)[],"p_reply_to"?: string,"p_request": string }; Returns: Json
+                           },
 "send_dm":
 { Args: { "p_body": string,"p_media"?: (string)[],"p_recipient": string,"p_request": string,"p_source_post"?: string,"p_source_reply"?: string }; Returns: Json
                            },
 "set_block":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
+                           },
+"set_bubble_look":
+{ Args: { "p_bubble": string,"p_cover": string,"p_grain": boolean,"p_name_style": string,"p_photo"?: string,"p_theme": string }; Returns: Json
+                           },
+"set_chat_reaction":
+{ Args: { "p_message": string,"p_on": boolean,"p_reaction": string }; Returns: Json
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined

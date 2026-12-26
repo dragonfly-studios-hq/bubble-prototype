@@ -49,6 +49,13 @@ async function prepare(asset: PickedAsset): Promise<PreparedFile> {
   return { uri: saved.uri, contentType: 'image/jpeg', byteSize, durationMs: null, width: saved.width, height: saved.height };
 }
 
+/** One photo, shrunk for upload, or null when the person changes their mind. */
+export async function pickPhoto(): Promise<PreparedFile | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  const asset = result.canceled ? undefined : result.assets[0];
+  return asset ? prepare(asset) : null;
+}
+
 /**
  * Opens the system photo picker for up to `slots` photos or videos. Photos are shrunk and re-encoded as JPEG,
  * GIFs are kept as they are, and videos are exported as H.264 so they upload as MP4. Anything that can't be sent

@@ -47,7 +47,10 @@ function Gate() {
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="bubble/[id]" options={{ headerShown: true, title: 'Bubble info', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="feed/[id]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
+        {/* A bubble's cover is dark in both modes. */}
+        <Stack.Screen name="feed/[id]" options={{ statusBarStyle: 'light' }} />
+        <Stack.Screen name="customise/[id]" options={{ headerShown: true, title: 'Make it yours', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />

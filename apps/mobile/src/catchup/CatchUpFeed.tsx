@@ -10,7 +10,7 @@ import type { useCatchUp } from './useCatchUp';
 export const FEED_PAGE = 20;
 
 /**
- * Home's feed: one continuous stream of everything that happened across your bubbles and conversations, newest first,
+ * One continuous stream of everything that happened across your bubbles and conversations, newest first,
  * edge to edge and divided by hairlines rather than boxed into cards. It loads more as the page is scrolled and ends by
  * saying so.
  */
@@ -26,9 +26,6 @@ export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp
   };
   return (
     <View style={styles.feed}>
-      <Text accessibilityRole="header" style={styles.title}>
-        Catch up
-      </Text>
       {status === 'loading' && items.length === 0 ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : null}
       {status === 'error' && items.length === 0 ? (
         <View style={styles.pad}>
@@ -52,8 +49,7 @@ export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp
 }
 
 const styles = StyleSheet.create({
-  feed: { paddingTop: 28 },
-  title: { color: colors.ink, fontSize: 20, fontWeight: '800', paddingBottom: 12, paddingHorizontal: 16 },
+  feed: { paddingTop: 12 },
   stream: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth },
   pad: { paddingHorizontal: 16 },
   spinner: { paddingVertical: 16 },

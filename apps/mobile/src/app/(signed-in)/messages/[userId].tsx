@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   copy: { color: colors.quiet, fontSize: 18 },
   // An inverted list flips its children, so empty text is flipped back to read normally.
   flip: { textAlign: 'center', transform: [{ scaleY: -1 }] },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
   menu: { color: colors.brand, fontSize: 20, fontWeight: '700' },
   notice: { backgroundColor: colors.wash, gap: 4, padding: 16 },
   noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },

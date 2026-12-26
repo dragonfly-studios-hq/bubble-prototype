@@ -2,11 +2,13 @@ import type { ReactionKey, ReactionSummary } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { REACTIONS } from './rules';
 
 type Props = { reactions: ReactionSummary[]; disabled?: boolean; onToggle(key: ReactionKey, on: boolean): void };
 
 export function ReactionBar({ reactions, disabled, onToggle }: Props) {
+  const lines = useLines();
   return (
     <View style={styles.row}>
       {REACTIONS.map(({ key, emoji, label }) => {
@@ -22,7 +24,7 @@ export function ReactionBar({ reactions, disabled, onToggle }: Props) {
             disabled={disabled}
             hitSlop={4}
             onPress={() => onToggle(key, !mine)}
-            style={[styles.chip, mine && styles.mine]}>
+            style={[styles.chip, mine && [styles.mine, lines.chosen]]}>
             <Text style={styles.emoji}>{emoji}</Text>
             {count > 0 ? <Text style={[styles.count, mine && styles.mineCount]}>{count}</Text> : null}
           </Pressable>
@@ -36,7 +38,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 16,
     borderWidth: 1,
@@ -45,7 +47,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: 9,
   },
-  mine: { backgroundColor: colors.wash, borderColor: colors.brand },
+  mine: { backgroundColor: colors.wash },
   emoji: { fontSize: 15 },
   count: { color: colors.quiet, fontSize: 13, fontWeight: '600' },
   mineCount: { color: colors.brand },

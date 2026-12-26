@@ -6,7 +6,7 @@ import { InviteRow } from '@/account/InviteRow';
 import { EmptyInvites } from '@/home/InvitesBlock';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
-import { Backdrop, Glass } from '@/ui/Glass';
+import { Backdrop, Card } from '@/ui/Backdrop';
 
 // Every invitation waiting on this person, newest link first.
 export default function Invites() {
@@ -18,13 +18,13 @@ export default function Invites() {
         {invitations.length === 0 ? (
           <EmptyInvites />
         ) : (
-          <Glass>
+          <Card>
             {invitations.map((invitation, index) => (
               <View key={invitation.id} style={index > 0 && styles.divider}>
                 <InviteRow invitation={invitation} />
               </View>
             ))}
-          </Glass>
+          </Card>
         )}
       </ScrollView>
     </Backdrop>

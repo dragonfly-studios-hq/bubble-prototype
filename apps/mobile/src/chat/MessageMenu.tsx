@@ -1,0 +1,81 @@
+import type { ChatMessage, ReactionKey } from '@bubble/shared';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { REACTIONS } from '@/feed/rules';
+import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
+import { chatSummary } from './rules';
+
+type Props = {
+  message: ChatMessage | null;
+  mine: boolean;
+  canDelete: boolean;
+  onClose(): void;
+  onReact(key: ReactionKey, on: boolean): void;
+  onAnswer(): void;
+  onDelete(): void;
+  onReport(): void;
+};
+
+/** What you can do with one message, opened by pressing and holding it. */
+export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onDelete, onReport }: Props) {
+  const lines = useLines();
+  const { bottom } = useSafeAreaInsets();
+  const pick = (run: () => void) => () => {
+    onClose();
+    run();
+  };
+  return (
+    <Modal animationType="fade" onRequestClose={onClose} transparent visible={message !== null}>
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={styles.shade} />
+      {message ? (
+        <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: bottom + 8 }]}>
+          <Text numberOfLines={2} style={styles.quote}>
+            {mine ? 'You' : message.senderName}: {chatSummary(message)}
+          </Text>
+          <View style={styles.reactions}>
+            {REACTIONS.map(({ key, emoji, label }) => {
+              const on = message.reactions.some((r) => r.reaction === key && r.mine);
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={on ? `Take back ${label}` : `React with ${label}`}
+                  onPress={pick(() => onReact(key, !on))}
+                  style={({ pressed }) => [styles.reaction, on && [styles.on, lines.chosen], pressed && styles.pressed]}>
+                  <Text style={styles.emoji}>{emoji}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Row label="Answer" onPress={pick(onAnswer)} />
+          {canDelete ? <Row label="Delete for everyone" danger onPress={pick(onDelete)} /> : null}
+          {mine ? null : <Row label="Report" danger onPress={pick(onReport)} />}
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+function Row({ label, danger, onPress }: { label: string; danger?: boolean; onPress(): void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Text style={[styles.rowText, danger && styles.danger]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  shade: { backgroundColor: 'rgba(10,8,12,0.45)', flex: 1 },
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, bottom: 0, left: 0, paddingHorizontal: 20, paddingTop: 20, position: 'absolute', right: 0 },
+  quote: { color: colors.quiet, fontSize: 15, lineHeight: 20 },
+  reactions: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 10, paddingTop: 14 },
+  reaction: { alignItems: 'center', backgroundColor: colors.wash, borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
+  on: { borderWidth: 2 },
+  emoji: { fontSize: 24 },
+  row: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth, justifyContent: 'center', minHeight: 52 },
+  rowText: { color: colors.ink, fontSize: 17, fontWeight: '500' },
+  danger: { color: colors.danger },
+  pressed: { opacity: 0.6 },
+});

@@ -1,157 +1,98 @@
-import { useFocusEffect, useLocalSearchParams, useRouter, Redirect, Stack } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { PostCard } from '@/feed/PostCard';
-import { useFeed } from '@/feed/useFeed';
-import { useLive } from '@/live/LiveProvider';
+import { useAuth } from '@/auth/AuthProvider';
+import { BubbleHeader, CoverIcon } from '@/bubbles/BubbleHeader';
+import type { BubbleTab } from '@/bubbles/rules';
+import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
+import { ChatTab } from '@/chat/ChatTab';
+import { PlansTab } from '@/events/PlansTab';
+import { PostsTab } from '@/feed/PostsTab';
 import { api } from '@/lib/supabase';
-import { colors } from '@/theme';
-import { Button } from '@/ui/Button';
-import { useAction } from '@/ui/useAction';
+import { themeOf } from '@/looks/looks';
+import { Backdrop } from '@/ui/Backdrop';
+import { Segments } from '@/ui/Segments';
 
-// Errors that mean this bubble is no longer available to the person.
-const GONE = new Set(['forbidden', 'not_found', 'not_member']);
-
-export default function Feed() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+/** One bubble, in its own colours: the chat first, with posts and plans beside it. */
+export default function BubbleScreen() {
+  const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { account, refresh: refreshAccount } = useAccount();
-  const feed = useFeed(id);
-  const action = useAction();
-  const [refreshing, setRefreshing] = useState(false);
-  const { refresh } = feed;
+  const { session } = useAuth();
+  const { activity, refresh: refreshActivity } = useBubbleActivity();
+  const [tab, setTab] = useState<BubbleTab>(asked === 'posts' || asked === 'plans' ? asked : 'chat');
+  const [focused, setFocused] = useState(false);
 
-  // Opening a bubble marks it seen, and so does news arriving while it is open on screen. Only a marker: failing is fine.
-  const open = useRef(false);
-  const markSeen = useCallback(async () => {
-    try {
-      await api.markBubbleSeen(id);
-    } catch {
-      return;
-    }
-  }, [id]);
   useFocusEffect(
     useCallback(() => {
-      open.current = true;
-      void refresh();
-      void markSeen();
-      return () => {
-        open.current = false;
-      };
-    }, [refresh, markSeen]),
+      setFocused(true);
+      void refreshActivity();
+      return () => setFocused(false);
+    }, [refreshActivity]),
   );
-  useLive(['feed', 'events'], () => open.current && void markSeen(), id);
-
-  const gone = feed.code !== null && GONE.has(feed.code);
-  useEffect(() => {
-    if (gone) void refreshAccount();
-  }, [gone, refreshAccount]);
+  // Only a marker, so failing is fine.
+  const markSeen = useCallback(() => {
+    api
+      .markBubbleSeen(id)
+      .then(refreshActivity)
+      .catch(() => undefined);
+  }, [id, refreshActivity]);
+  const onGone = useCallback(() => void refreshAccount(), [refreshAccount]);
 
   const bubble = account?.bubbles.find((b) => b.id === id);
-  if (!bubble) return <Redirect href="/" />;
+  const userId = session?.user.id;
+  if (!bubble || !userId) return <Redirect href="/" />;
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }
+  const theme = themeOf(bubble.id, bubble.look);
+  const entry = activity.get(id);
+  // Posts and plans share one marker, so what is new is shown on whichever had the latest.
+  const planned = entry?.last?.kind === 'event';
+  const tabs = [
+    { key: 'chat', label: 'Chat', count: tab === 'chat' ? 0 : entry?.chat.unread },
+    { key: 'posts', label: 'Posts', count: tab === 'chat' && !planned ? entry?.unread : 0 },
+    { key: 'plans', label: 'Plans', count: tab === 'chat' && planned ? entry?.unread : 0 },
+  ] as const;
 
-  const toggle = (postId: string, key: Parameters<typeof api.setReaction>[1], on: boolean) =>
-    void action.run(
-      async () => feed.setReactions(postId, await api.setReaction({ postId }, key, on)),
-      (error) => {
-        if (error.code === 'not_found') void refresh();
-      },
-    );
-
-  const problem = action.problem ?? (feed.status === 'ready' ? feed.problem : null);
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title: bubble.name,
-          headerRight: () => (
-            <View style={styles.headerLinks}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Get-togethers"
-                hitSlop={8}
-                onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id } })}>
-                <Text style={styles.headerLink}>Events</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Bubble info: members, invitations and recommendations"
-                hitSlop={8}
-                onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
-                <Text style={styles.headerLink}>Info</Text>
-              </Pressable>
-            </View>
-          ),
-        }}
+    <Backdrop theme={theme}>
+      <BubbleHeader
+        bubble={bubble}
+        members={bubble.members}
+        top={insets.top}
+        left={<CoverIcon icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+        right={
+          <>
+            {bubble.role === 'admin' ? (
+              <CoverIcon icon="paintbrush" label="Make it yours" onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} />
+            ) : null}
+            <CoverIcon icon="ellipsis" label="Members and settings" onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })} />
+          </>
+        }
+        onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
       />
-      {feed.status === 'error' ? (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{feed.problem}</Text>
-          <Button label="Try again" onPress={() => void refresh()} />
+      <View style={styles.tabs}>
+        <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={tab} onChange={setTab} />
+      </View>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: insets.bottom }]}>
+        <View style={styles.fill}>
+          {/* The chat stays in place behind the other tabs, so a half-written message is still there on the way back. */}
+          <View style={tab === 'chat' ? styles.fill : styles.away}>
+            <ChatTab bubble={bubble} userId={userId} theme={theme} watching={focused && tab === 'chat'} onGone={onGone} />
+          </View>
+          {tab === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
+          {tab === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
         </View>
-      ) : (
-        <FlatList
-          data={feed.items}
-          keyExtractor={(post) => post.id}
-          contentContainerStyle={styles.list}
-          contentInsetAdjustmentBehavior="automatic"
-          onEndReached={() => void feed.loadMore()}
-          onEndReachedThreshold={0.6}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <Button label="Share an update" onPress={() => router.push({ pathname: '/new-post', params: { bubbleId: id } })} />
-              {problem ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {problem}
-                </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
-            feed.status === 'loading' ? (
-              <ActivityIndicator color={colors.brand} style={styles.spinner} />
-            ) : (
-              <Text style={styles.empty}>No posts yet. Be the first to share something with {bubble.name}.</Text>
-            )
-          }
-          ListFooterComponent={feed.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
-          renderItem={({ item }) => (
-            <PostCard
-              post={item}
-              busy={action.busy}
-              onOpen={() => router.push({ pathname: '/post/[postId]', params: { postId: item.id } })}
-              onToggle={(key, on) => toggle(item.id, key, on)}
-            />
-          )}
-          ItemSeparatorComponent={() => <View style={styles.gap} />}
-        />
-      )}
-    </SafeAreaView>
+      </KeyboardAvoidingView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
-  list: { padding: 20, paddingBottom: 40 },
-  header: { gap: 12, marginBottom: 16 },
-  gap: { height: 14 },
-  center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
-  spinner: { marginVertical: 24 },
-  empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  error: { color: '#b3261e', fontSize: 15 },
-  headerLink: { color: colors.brand, fontSize: 17, fontWeight: '600' },
-  headerLinks: { flexDirection: 'row', gap: 16 },
+  fill: { flex: 1 },
+  away: { display: 'none' },
+  tabs: { paddingHorizontal: 12, paddingTop: 10 },
 });

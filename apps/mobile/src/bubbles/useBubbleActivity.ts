@@ -9,7 +9,7 @@ import { api } from '@/lib/supabase';
  * the list then simply has no news until the next one succeeds.
  */
 export function useBubbleActivity() {
-  const [list, setList] = useState<BubbleActivity[]>([]);
+  const [list, setList] = useState<BubbleActivity[] | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -19,8 +19,8 @@ export function useBubbleActivity() {
     }
   }, []);
 
-  useLive(['feed', 'events', 'members'], refresh);
+  useLive(['feed', 'events', 'members', 'chat'], refresh);
 
-  const activity = useMemo(() => new Map(list.map((entry) => [entry.bubbleId, entry])), [list]);
-  return { activity, refresh };
+  const activity = useMemo(() => new Map((list ?? []).map((entry) => [entry.bubbleId, entry])), [list]);
+  return { activity, ready: list !== null, refresh };
 }

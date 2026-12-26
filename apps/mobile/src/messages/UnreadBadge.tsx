@@ -17,7 +17,7 @@ const styles = StyleSheet.create({
   badge: {
     backgroundColor: colors.brand,
     borderRadius: 11,
-    color: '#fff',
+    color: colors.onBrand,
     fontSize: 13,
     fontWeight: '700',
     minWidth: 22,

@@ -59,7 +59,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${S
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u-me' } } }) }));
 let mockRole: 'admin' | 'member' = 'member';
 jest.mock('@/account/AccountProvider', () => ({
-  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole }] }, refresh: jest.fn() }),
+  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } }] }, refresh: jest.fn() }),
 }));
 
 const mockApi = jest.mocked(api);

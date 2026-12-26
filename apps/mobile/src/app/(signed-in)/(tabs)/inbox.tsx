@@ -8,7 +8,7 @@ import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
 import { Divider } from '@/ui/Divider';
-import { Backdrop } from '@/ui/Glass';
+import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { ScreenTitle } from '@/ui/ScreenTitle';
 import { initialOf, threadPreviewLine, unreadLabel } from '@/messages/rules';
@@ -85,7 +85,7 @@ export default function Inbox() {
               accessibilityLabel={`${item.other.displayName}, ${item.unread > 0 ? `${unreadLabel(item.unread)}, ` : ''}${threadPreviewLine(item)}`}
               onPress={() => router.push({ pathname: '/messages/[userId]', params: { userId: item.other.userId } })}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <Avatar initial={initialOf(item.other.displayName)} />
+              <Avatar initial={initialOf(item.other.displayName)} seed={item.other.userId} />
               <View style={styles.text}>
                 <View style={styles.top}>
                   <Text numberOfLines={1} style={[styles.name, item.unread > 0 && styles.bold]}>

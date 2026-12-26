@@ -6,7 +6,7 @@ import { schemas, toBubbleError } from '@bubble/shared';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Backdrop } from '@/ui/Glass';
+import { Backdrop } from '@/ui/Backdrop';
 import { Wordmark } from '@/ui/Wordmark';
 
 export default function SignIn() {
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   form: { gap: 14, marginTop: 36 },
   heading: { color: colors.ink, fontSize: 22, fontWeight: '700' },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,
@@ -103,5 +103,5 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 16,
   },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

@@ -1,0 +1,107 @@
+import type { ReactionKey } from '@bubble/shared';
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { REACTIONS } from '@/feed/rules';
+import type { Theme } from '@/looks/looks';
+import { MediaGrid } from '@/media/MediaGrid';
+import { initialOf } from '@/messages/rules';
+import { colors } from '@/theme';
+import { Avatar } from '@/ui/Avatar';
+import { useLines } from '@/ui/useLines';
+import { chatSummary, chatTime, type Row } from './rules';
+
+type Props = { row: Row; mine: boolean; theme: Theme; onMenu(): void; onReact(key: ReactionKey, on: boolean): void };
+
+/** One line of the group chat: yours on the right in the bubble's colour, everyone else's on the left. */
+export const ChatLine = memo(function ChatLine({ row, mine, theme, onMenu, onReact }: Props) {
+  const lines = useLines();
+  const { message, first, last, time } = row;
+  const on = mine ? { color: theme.onMine } : null;
+  const shown = REACTIONS.flatMap((r) => {
+    const summary = message.reactions.find((m) => m.reaction === r.key);
+    return summary && summary.count > 0 ? [{ ...r, ...summary }] : [];
+  });
+  const answer = message.replyTo;
+  return (
+    <View style={first && styles.first}>
+      {time ? <Text style={styles.time}>{time}</Text> : null}
+      <View style={[styles.line, mine && styles.lineMine]}>
+        {mine ? null : <View style={styles.face}>{last ? <Avatar initial={initialOf(message.senderName)} seed={message.senderId} size={30} /> : null}</View>}
+        <View style={[styles.column, mine && styles.columnMine]}>
+          {first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityActions={[{ name: 'menu', label: 'React, answer or more' }]}
+            accessibilityHint="Press and hold for more"
+            accessibilityLabel={`${mine ? 'You' : message.senderName}, ${chatTime(message.createdAt)}: ${chatSummary(message)}`}
+            delayLongPress={280}
+            onAccessibilityAction={onMenu}
+            onLongPress={onMenu}
+            style={({ pressed }) => [
+              styles.bubble,
+              mine ? { backgroundColor: theme.mine } : styles.theirs,
+              last && (mine ? styles.tailMine : styles.tailTheirs),
+              pressed && styles.pressed,
+            ]}>
+            {answer ? (
+              <View style={[styles.quote, { borderLeftColor: mine ? theme.onMine : colors.quiet }]}>
+                {answer.senderName ? <Text style={[styles.quoteName, on]}>{answer.senderName}</Text> : null}
+                <Text numberOfLines={2} style={[styles.quoteText, on]}>
+                  {answer.id ? answer.excerpt || 'A photo or video' : 'A message that’s no longer here'}
+                </Text>
+              </View>
+            ) : null}
+            {message.attachments.length > 0 ? (
+              <View style={styles.media}>
+                <MediaGrid attachments={message.attachments} />
+              </View>
+            ) : null}
+            {message.body ? <Text style={[styles.body, on]}>{message.body}</Text> : null}
+          </Pressable>
+          {shown.length > 0 ? (
+            <View style={styles.reactions}>
+              {shown.map((r) => (
+                <Pressable
+                  key={r.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${r.label}, ${r.count}${r.mine ? ', you reacted' : ''}`}
+                  hitSlop={6}
+                  onPress={() => onReact(r.key, !r.mine)}
+                  style={[styles.reaction, r.mine && lines.chosen]}>
+                  <Text style={styles.emoji}>{r.emoji}</Text>
+                  {r.count > 1 ? <Text style={styles.count}>{r.count}</Text> : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  first: { paddingTop: 10 },
+  time: { color: colors.quiet, fontSize: 12, fontWeight: '500', paddingBottom: 10, paddingTop: 6, textAlign: 'center' },
+  line: { alignItems: 'flex-end', flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 2 },
+  lineMine: { justifyContent: 'flex-end' },
+  face: { width: 30 },
+  column: { alignItems: 'flex-start', flexShrink: 1, maxWidth: '80%' },
+  columnMine: { alignItems: 'flex-end' },
+  name: { color: colors.quiet, fontSize: 13, fontWeight: '600', paddingBottom: 3, paddingLeft: 12 },
+  bubble: { borderRadius: 20, gap: 6, paddingHorizontal: 14, paddingVertical: 9 },
+  theirs: { backgroundColor: colors.card, borderColor: colors.edge, borderWidth: StyleSheet.hairlineWidth },
+  tailMine: { borderBottomRightRadius: 6 },
+  tailTheirs: { borderBottomLeftRadius: 6 },
+  pressed: { opacity: 0.8 },
+  body: { color: colors.ink, fontSize: 17, lineHeight: 22 },
+  media: { marginHorizontal: -8, marginTop: -3, width: 240 },
+  quote: { borderLeftWidth: 2, opacity: 0.85, paddingLeft: 9 },
+  quoteName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  quoteText: { color: colors.ink, fontSize: 14, lineHeight: 18 },
+  reactions: { flexDirection: 'row', gap: 4, marginTop: -5, paddingHorizontal: 8 },
+  reaction: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 3, height: 26, paddingHorizontal: 7 },
+  emoji: { fontSize: 13 },
+  count: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+});

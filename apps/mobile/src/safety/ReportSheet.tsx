@@ -8,6 +8,7 @@ import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { useAction } from '@/ui/useAction';
+import { useLines } from '@/ui/useLines';
 import { receivedCopy, REASONS, reportKind } from './rules';
 
 type Props = { target: ReportTarget | null; onClose(): void };
@@ -22,6 +23,7 @@ export function ReportSheet({ target, onClose }: Props) {
 }
 
 function Form({ target, onClose }: { target: ReportTarget; onClose(): void }) {
+  const lines = useLines();
   const kind = reportKind(target);
   const action = useAction();
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -62,7 +64,7 @@ function Form({ target, onClose }: { target: ReportTarget; onClose(): void }) {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     onPress={() => setReason(item.key)}
-                    style={[styles.reason, selected && styles.selected]}>
+                    style={[styles.reason, selected && [styles.selected, lines.chosen]]}>
                     <Text style={[styles.reasonLabel, selected && styles.selectedLabel]}>{item.label}</Text>
                   </Pressable>
                 );
@@ -89,9 +91,9 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 26, fontWeight: '700' },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24 },
   reasons: { gap: 8 },
-  reason: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, minHeight: 52, justifyContent: 'center', paddingHorizontal: 16 },
-  selected: { backgroundColor: colors.wash, borderColor: colors.brand },
+  reason: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, minHeight: 52, justifyContent: 'center', paddingHorizontal: 16 },
+  selected: { backgroundColor: colors.wash },
   reasonLabel: { color: colors.ink, fontSize: 17 },
   selectedLabel: { color: colors.brand, fontWeight: '700' },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 import { api } from '@/lib/supabase';
+import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
@@ -48,5 +49,5 @@ export function MutePanel({ bubbleId }: { bubbleId: string }) {
 }
 
 const styles = StyleSheet.create({
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });
