@@ -7,17 +7,34 @@ export const REASONS: { key: ReportReason; label: string }[] = [
   { key: 'other', label: 'Something else' },
 ];
 
-export type ReportKind = 'post' | 'reply' | 'chat message' | 'message';
+const WORDS = {
+  list: 'List entry',
+  question: 'question',
+  words: 'host’s note',
+  need: 'request',
+  thanks: 'thank-you note',
+  lore: 'Lore',
+  event: 'get-together',
+  picture: 'picture',
+  introduction: 'introduction',
+  merge_ask: 'merge invite',
+} as const;
+
+export type ReportKind = 'post' | 'reply' | 'chat message' | 'message' | (typeof WORDS)[keyof typeof WORDS];
+
+/** Sent to one person, so no bubble's hosts can see it. */
+const PRIVATE: readonly ReportKind[] = ['message', 'introduction', 'merge invite'];
 
 export function reportKind(target: ReportTarget): ReportKind {
+  if ('words' in target) return WORDS[target.words];
   if ('chatMessageId' in target) return 'chat message';
   return 'postId' in target ? 'post' : 'replyId' in target ? 'reply' : 'message';
 }
 
-/** What happens after a report, in plain words. A private message never reaches bubble admins. */
+/** What happens after a report, in plain words. Something private never reaches bubble admins. */
 export function receivedCopy(kind: ReportKind): string {
-  return kind === 'message'
-    ? 'Bubble hosts can’t see private messages, so this goes to the bubbled team only. The person won’t be told it was you.'
+  return PRIVATE.includes(kind)
+    ? 'Bubble hosts can’t see what’s sent to you privately, so this goes to the bubbled team only. The person won’t be told it was you.'
     : 'Your bubble’s hosts will review it. They won’t be told it was you, and neither will the person who wrote it.';
 }
 
@@ -25,9 +42,13 @@ export function reasonLabel(reason: ReportReason): string {
   return REASONS.find((r) => r.key === reason)?.label ?? 'Something else';
 }
 
+export function reportedThing({ kind }: Pick<Report, 'kind'>): ReportKind {
+  return kind === 'chat' ? 'chat message' : kind === 'post' || kind === 'reply' ? kind : WORDS[kind];
+}
+
 export function reportHeadline(report: Report): string {
-  const what = report.kind === 'post' ? 'Post' : report.kind === 'chat' ? 'Chat message' : 'Reply';
-  return `${what}${report.author ? ` by ${report.author.displayName}` : ''}`;
+  const what = reportedThing(report);
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}${report.author ? ` by ${report.author.displayName}` : ''}`;
 }
 
 export function deletionDate(iso: string): string {

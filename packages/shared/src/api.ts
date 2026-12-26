@@ -583,9 +583,22 @@ export function createApi(client: RpcClient) {
     pickFromMerge: async (mergeId: string, userId: string, on: boolean) =>
       call('pick_from_merge', { p_merge: parseInput(z.guid(), mergeId), p_user: parseInput(z.guid(), userId), p_on: on }, s.mergePick),
     listPastMerges: async (bubbleId: string) => call('list_past_merges', { p_bubble: parseInput(z.guid(), bubbleId) }, s.pastMerges),
-    /** Reports a post, a reply, a chat message or a private message you received. Reporting the same thing again changes nothing. */
+    /** Reports something somebody else wrote: a post, a message, or words anywhere in a bubble. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);
+      if ('words' in v) {
+        return call(
+          'report_words',
+          {
+            p_kind: v.words,
+            p_id: v.id,
+            p_author: 'authorId' in v ? v.authorId : null,
+            p_reason: parseInput(s.reportReason, reason),
+            p_detail: parseInput(s.reportDetail.optional(), detail) || null,
+          },
+          s.reportReceipt,
+        );
+      }
       if ('chatMessageId' in v) {
         return call(
           'report_chat_message',
@@ -609,7 +622,7 @@ export function createApi(client: RpcClient) {
         s.reportReceipt,
       );
     },
-    /** Open reports about posts and replies in a bubble. Admins only. */
+    /** Open reports about anything in a bubble. Admins only. */
     listReports: async (bubbleId: string) => call('list_reports', { p_bubble: parseInput(z.guid(), bubbleId) }, s.reportList),
     /** `remove` deletes the content; `dismiss` keeps it. Either way every open report about it is closed. */
     resolveReport: async (reportId: string, action: s.ReportAction) => {

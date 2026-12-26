@@ -771,6 +771,19 @@ describe('safety against the real migration', () => {
     expect(await code(cara.report({ postId }, 'boring'))).toBe('invalid_input');
   });
 
+  it('reports words left around a bubble, and a thank-you by its author', async () => {
+    const item = await bob.addListItem({ bubbleId: club, category: 'food', title: 'Rude pie', requestId: asked(5) });
+    expect(await code(bob.report({ words: 'list', id: item.id }, 'spam'))).not.toBe('resolved');
+    const receipt = await cara.report({ words: 'list', id: item.id }, 'inappropriate');
+    expect(await cara.listReports(club)).toMatchObject([{ id: receipt.id, kind: 'list', excerpt: 'Rude pie', postId: null, author: { displayName: 'Bob' } }]);
+    await cara.resolveReport(receipt.id, 'remove');
+    expect(await cara.listReports(club)).toEqual([]);
+    expect(await code(cara.report({ words: 'list', id: item.id }, 'spam'))).toBe('not_found');
+    expect(await code(cara.report({ words: 'thanks', id: item.id, authorId: uid(2) }, 'spam'))).toBe('not_found');
+    // @ts-expect-error a thank-you is found by its author too
+    expect(await code(cara.report({ words: 'thanks', id: item.id }, 'spam'))).toBe('invalid_input');
+  });
+
   it('requests, shows and cancels account deletion', async () => {
     expect(await alice.getAccountDeletion()).toBeNull();
     const requested = await alice.requestAccountDeletion();

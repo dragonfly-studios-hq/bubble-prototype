@@ -304,7 +304,7 @@ describe('Lore', () => {
     await press(/^Season one/);
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/season/[bubbleId]', params: { bubbleId: 'b-1', number: '1' } });
     await press(/^The Lisbon incident/);
-    expect(sheet.mock.calls.at(-1)![0]).toMatchObject({ title: 'Kept by Ana', options: ['Cancel'] });
+    expect(sheet.mock.calls.at(-1)![0]).toMatchObject({ title: 'Kept by Ana', options: ['Report', 'Cancel'] });
     await choose(/^“I’ll be there/, 'Take it out of Lore');
     expect(mockApi.removeLore).toHaveBeenCalledWith('l-1');
     await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Posts' })));

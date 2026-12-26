@@ -6,6 +6,7 @@ import { ActionSheetIOS, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/lib/supabase';
 import { PairBubble } from '@/looks/PairBubble';
 import { SoapBubble } from '@/looks/SoapBubble';
+import { ReportMore } from '@/safety/ReportMore';
 import { colors } from '@/theme';
 import { SmallButton } from '@/ui/SmallButton';
 import { useNow } from '@/ui/useNow';
@@ -31,12 +32,15 @@ function useAnswer(onAnswered: () => Promise<unknown> | void) {
   return { busy, problem, answer };
 }
 
-function Row({ picture, over, title, words, problem, children }: { picture: ReactNode; over: string; title: string; words?: string; problem: string | null; children: ReactNode }) {
+function Row({ picture, over, title, words, more, problem, children }: { picture: ReactNode; over: string; title: string; words?: string; more?: ReactNode; problem: string | null; children: ReactNode }) {
   return (
     <View style={styles.row}>
       {picture}
       <View style={styles.text}>
-        <Text style={styles.copy}>{over}</Text>
+        <View style={styles.over}>
+          <Text style={[styles.copy, styles.fill]}>{over}</Text>
+          {more}
+        </View>
         <Text style={styles.title}>{title}</Text>
         {words ? <Text style={styles.words}>“{words}”</Text> : null}
         <View style={styles.choices}>{children}</View>
@@ -85,6 +89,7 @@ export function MergeAskRow({ ask, bubbles, onAnswered, onJoined }: { ask: Merge
       over={`${ask.by.displayName} wants to merge ${nightWords(ask.night, now)}`}
       title={ask.bubble.name}
       words={ask.words}
+      more={ask.words ? <ReportMore target={{ words: 'merge_ask', id: ask.id }} name={`${ask.by.displayName}’s invite`} /> : undefined}
       problem={problem}>
       {mine.length > 0 ? (
         <SmallButton label="Pick a bubble" name={`Pick a bubble to merge with ${ask.bubble.name}`} disabled={busy} onPress={bring} />
@@ -126,6 +131,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   text: { flex: 1, gap: 3 },
   title: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+  over: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  fill: { flex: 1 },
   copy: { color: colors.quiet, fontSize: 15, lineHeight: 20 },
   words: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   choices: { flexDirection: 'row', gap: 8, paddingTop: 8 },

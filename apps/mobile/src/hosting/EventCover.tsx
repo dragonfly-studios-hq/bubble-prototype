@@ -24,7 +24,10 @@ type Props = {
   now: number;
   busy: boolean;
   onClose(): void;
+  /** For whoever runs it. */
   onMenu?: () => void;
+  /** For everyone else. */
+  onReport?: () => void;
   onAnswer(response: RsvpResponse): void;
   onOpenDoor(): void;
   onArrive(here: boolean): void;
@@ -32,7 +35,7 @@ type Props = {
 };
 
 /** The night itself: what it is, whose it is, and the one thing to do about it right now. */
-export function EventCover({ event, bubble, userId, now, busy, onClose, onMenu, onAnswer, onOpenDoor, onArrive, onThank }: Props) {
+export function EventCover({ event, bubble, userId, now, busy, onClose, onMenu, onReport, onAnswer, onOpenDoor, onArrive, onThank }: Props) {
   const cancelled = event.status === 'cancelled';
   const where = [describeWhere(event), bubble.name].filter(Boolean).join(' · ');
   const hosts = listNames(hostsOf(event).map((h) => h.displayName));
@@ -46,6 +49,7 @@ export function EventCover({ event, bubble, userId, now, busy, onClose, onMenu, 
       <View style={styles.bar}>
         <CoverIcon icon="xmark" label="Close" onPress={onClose} />
         {onMenu ? <CoverIcon icon="ellipsis" label="Manage" onPress={onMenu} /> : null}
+        {onReport ? <CoverIcon icon="ellipsis" label="Options" onPress={onReport} /> : null}
       </View>
       <View style={styles.words}>
         <Text style={styles.eyebrow}>{eyebrow(event)}</Text>

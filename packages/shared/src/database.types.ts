@@ -341,6 +341,9 @@ export type Database = {
 "report_content":
 { Args: { "p_detail"?: string,"p_message": string,"p_post": string,"p_reason": string,"p_reply": string }; Returns: Json
                            },
+"report_words":
+{ Args: { "p_author": string,"p_detail"?: string,"p_id": string,"p_kind": string,"p_reason": string }; Returns: Json
+                           },
 "request_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

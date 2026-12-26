@@ -814,22 +814,30 @@ export const deviceToken = z.string().min(10).max(300);
 // Safety. Reports name one thing; reporters are never shown to the person reported or to bubble admins.
 export const reportReason = z.enum(['spam', 'harassment', 'inappropriate', 'other']);
 export const reportDetail = z.string().trim().max(500, 'Use up to 500 characters of detail.');
+/** Words people leave around a bubble. */
+const placedWords = z.enum(['list', 'question', 'words', 'need', 'thanks', 'lore', 'event', 'picture']);
+/** What `words` means for each: the thing's own id, or the get-together's for host words and thank-you notes. */
+export const wordsKind = z.enum([...placedWords.options, 'introduction', 'merge_ask']);
 export const reportTarget = z.union([
   z.object({ postId: id }),
   z.object({ replyId: id }),
   z.object({ messageId: id }),
   z.object({ chatMessageId: id }),
+  z.object({ words: wordsKind.exclude(['thanks']), id }),
+  z.object({ words: z.literal('thanks'), id, authorId: id }),
 ]);
 export const reportReceipt = z.object({ id, status: z.literal('received') });
 export const report = z.object({
   id,
-  kind: z.enum(['post', 'reply', 'chat']),
+  kind: z.enum(['post', 'reply', 'chat', ...placedWords.options]),
   reason: reportReason,
   detail: z.string(),
   /** What the content says now, or what it said when reported if it has gone. */
   excerpt: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
+  /** The get-together it belongs to, so a host can go and look. */
+  eventId: id.nullable(),
   createdAt: timestamp,
   author: z.object({ userId: id, displayName: z.string() }).nullable(),
 });

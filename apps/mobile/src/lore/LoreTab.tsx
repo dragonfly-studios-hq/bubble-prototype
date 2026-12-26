@@ -1,10 +1,11 @@
-import type { Bubble, Lore } from '@bubble/shared';
+import type { Bubble, Lore, ReportTarget } from '@bubble/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
 import { PastMergeRow } from '@/merges/PastMergeRow';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
@@ -22,6 +23,7 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
   const lore = useLore(bubble.id);
   const action = useAction();
   const [refreshing, setRefreshing] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { refresh } = lore;
   useFocusEffect(
     useCallback(() => {
@@ -50,9 +52,9 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
               }),
           },
         ]
-      : [];
+      : [{ label: 'Report', run: () => setReporting({ words: 'lore', id: item.id }) }];
     ActionSheetIOS.showActionSheetWithOptions(
-      { title: keptBy(item, userId), options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: options.length > 0 ? 0 : undefined },
+      { title: keptBy(item, userId), options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: 0 },
       (index) => options[index]?.run(),
     );
   }
@@ -78,32 +80,35 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
   const problem = action.problem ?? lore.problem;
   const newest = lore.items[0]?.id;
   return (
-    <FlatList
-      data={rows}
-      keyExtractor={(row) => row.key}
-      contentContainerStyle={styles.list}
-      onEndReached={() => void lore.loadMore()}
-      onEndReachedThreshold={0.6}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
-      ListHeaderComponent={
-        problem ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {problem}
-          </Text>
-        ) : undefined
-      }
-      ListFooterComponent={lore.next ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
-      renderItem={({ item }) =>
-        item.kind === 'lore' ? (
-          <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
-        ) : item.kind === 'merge' ? (
-          <PastMergeRow merge={item.merge} onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: item.merge.id } })} />
-        ) : (
-          <SeasonRow bubble={bubble} season={item.season} onPress={() => router.push({ pathname: '/season/[bubbleId]', params: { bubbleId: bubble.id, number: String(item.season.number) } })} />
-        )
-      }
-      ItemSeparatorComponent={() => <View style={styles.gap} />}
-    />
+    <>
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => row.key}
+        contentContainerStyle={styles.list}
+        onEndReached={() => void lore.loadMore()}
+        onEndReachedThreshold={0.6}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
+        ListHeaderComponent={
+          problem ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {problem}
+            </Text>
+          ) : undefined
+        }
+        ListFooterComponent={lore.next ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
+        renderItem={({ item }) =>
+          item.kind === 'lore' ? (
+            <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
+          ) : item.kind === 'merge' ? (
+            <PastMergeRow merge={item.merge} onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: item.merge.id } })} />
+          ) : (
+            <SeasonRow bubble={bubble} season={item.season} onPress={() => router.push({ pathname: '/season/[bubbleId]', params: { bubbleId: bubble.id, number: String(item.season.number) } })} />
+          )
+        }
+        ItemSeparatorComponent={() => <View style={styles.gap} />}
+      />
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+    </>
   );
 }
 

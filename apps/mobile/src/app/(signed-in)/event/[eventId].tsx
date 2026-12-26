@@ -1,4 +1,4 @@
-import type { Bubble, EventDetail, PollOption } from '@bubble/shared';
+import type { Bubble, EventDetail, PollOption, ReportTarget } from '@bubble/shared';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +19,8 @@ import { AttachmentTray } from '@/media/AttachmentTray';
 import { MediaGrid } from '@/media/MediaGrid';
 import { pickFiles } from '@/media/pick';
 import { useUploads } from '@/media/useUploads';
+import { ReportMore } from '@/safety/ReportMore';
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
@@ -119,6 +121,7 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
   const action = useAction();
   const uploads = useUploads(event.bubbleId);
   const request = useRequestId(uploads.mediaIds.join(','));
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
 
   const manager = canManage(event, userId, isAdmin);
@@ -232,10 +235,20 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
     );
   }
 
+  const report = (target: ReportTarget) =>
+    ActionSheetIOS.showActionSheetWithOptions({ options: ['Report', 'Cancel'], cancelButtonIndex: 1, destructiveButtonIndex: 0 }, (index) => {
+      if (index === 0) setReporting(target);
+    });
+  function holdPicture(index: number) {
+    const picture = event.attachments[index];
+    if (!picture || picture.ownerId === userId || manager) return;
+    report({ words: 'picture', id: picture.id });
+  }
+
   const pictures =
     !cancelled || event.attachments.length > 0 ? (
       <Section key="pictures" title={over ? 'The morning after' : 'Pictures'} hint={over && event.attachments.length === 0 ? 'Add what you took. Everyone here can see it.' : undefined}>
-        <MediaGrid attachments={event.attachments} />
+        <MediaGrid attachments={event.attachments} onHold={holdPicture} />
         {!cancelled && room ? (
           <>
             <AttachmentTray items={uploads.items} onPick={choose} onRemove={(key) => uploads.remove(key)} onRetry={(key) => uploads.retry(key)} />
@@ -270,6 +283,7 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
           busy={action.busy}
           onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           onMenu={manager && !cancelled ? manage : undefined}
+          onReport={manager ? undefined : () => report({ words: 'event', id: event.id })}
           onAnswer={(response) => void act(() => api.setRsvp(event.id, response === event.myResponse ? null : response))}
           onOpenDoor={() => void act(() => api.openDoor(event.id))}
           onArrive={(here) => void act(() => api.arrive(event.id, here))}
@@ -283,9 +297,12 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
           ) : null}
 
           {house?.words && !over ? (
-            <View accessible style={styles.words}>
+            <View style={styles.words}>
               <Text style={styles.said}>“{house.words.text}”</Text>
-              <Text style={styles.line}>{house.words.by?.userId === userId ? 'You' : (house.words.by?.displayName ?? hosts)}</Text>
+              <View style={styles.by}>
+                <Text style={styles.line}>{house.words.by?.userId === userId ? 'You' : (house.words.by?.displayName ?? hosts)}</Text>
+                {event.hosting ? null : <ReportMore target={{ words: 'words', id: event.id }} name={`${house.words.by?.displayName ?? hosts}’s note`} />}
+              </View>
             </View>
           ) : null}
 
@@ -306,9 +323,12 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
           {over && house && house.thanks.length > 0 ? (
             <Section title={event.hosting ? 'They said thanks' : `Thanks, ${hosts}`}>
               {house.thanks.map((thanks) => (
-                <Text key={thanks.userId} style={styles.note}>
-                  <Text style={styles.strong}>{thanks.userId === userId ? 'You' : thanks.displayName}</Text> {thanks.note || 'says thank you'}
-                </Text>
+                <View key={thanks.userId} style={styles.by}>
+                  <Text style={[styles.note, styles.fill]}>
+                    <Text style={styles.strong}>{thanks.userId === userId ? 'You' : thanks.displayName}</Text> {thanks.note || 'says thank you'}
+                  </Text>
+                  {thanks.note && thanks.userId !== userId ? <ReportMore target={{ words: 'thanks', id: event.id, authorId: thanks.userId }} name={`${thanks.displayName}’s thank-you`} /> : null}
+                </View>
               ))}
             </Section>
           ) : null}
@@ -381,6 +401,7 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
           {over ? null : pictures}
         </View>
       </ScrollView>
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );
 }
@@ -392,6 +413,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   words: { gap: 6 },
+  by: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  fill: { flex: 1 },
   said: { color: colors.ink, fontSize: 25, fontWeight: '600', letterSpacing: -0.4, lineHeight: 32 },
   details: { gap: 6 },
   line: { color: colors.quiet, fontSize: 16, lineHeight: 22 },

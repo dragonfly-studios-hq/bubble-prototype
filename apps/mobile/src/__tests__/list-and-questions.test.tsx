@@ -161,13 +161,17 @@ describe('the List in a bubble', () => {
     expect(screen.queryByRole('button', { name: 'Pick a favorite' })).toBeNull();
   });
 
-  it('lets you take off what you added, but not what others did', async () => {
+  it('lets you take off what you added, and report what others did', async () => {
     mockApi.getList.mockResolvedValue([mott, joe]);
     mockApi.removeListItem.mockResolvedValue(undefined as never);
     render(<BubbleScreen />);
     sheet.mockImplementationOnce(() => undefined);
     fireEvent.press(await screen.findByRole('button', { name: /^Number 1/ }));
-    expect(sheet.mock.calls[0]![0].options).toEqual(['Compare it', 'Cancel']);
+    expect(sheet.mock.calls[0]![0].options).toEqual(['Compare it', 'Report', 'Cancel']);
+    sheet.mockImplementationOnce(pickLabel('Report'));
+    fireEvent.press(screen.getByRole('button', { name: /^Number 1/ }));
+    expect(await screen.findByText('Report this List entry')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     sheet.mockImplementationOnce(pickLabel('Take it off the List'));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: /^Number 2/ })));
     expect(mockApi.removeListItem).toHaveBeenCalledWith('i-Joe');

@@ -1,6 +1,8 @@
-import type { House } from '@bubble/shared';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { House, ReportTarget } from '@bubble/shared';
+import { useState } from 'react';
+import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Section } from '@/ui/Section';
 import { SmallButton } from '@/ui/SmallButton';
@@ -9,6 +11,7 @@ type Props = { needs: House['needs']; hosting: boolean; userId: string; busy: bo
 
 /** What the house is short of, and who's bringing it. Hosts add; anyone can take one. */
 export function HouseNeeds({ needs, hosting, userId, busy, onAdd, onClaim, onRemove }: Props) {
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   if (needs.length === 0 && !hosting) return null;
 
   const manage = (need: House['needs'][number]) =>
@@ -17,6 +20,10 @@ export function HouseNeeds({ needs, hosting, userId, busy, onAdd, onClaim, onRem
       { text: 'Remove', style: 'destructive' as const, onPress: () => onRemove(need.id) },
       { text: 'Cancel', style: 'cancel' as const },
     ]);
+  const guestMenu = (need: House['needs'][number]) =>
+    ActionSheetIOS.showActionSheetWithOptions({ title: need.title, options: ['Report', 'Cancel'], cancelButtonIndex: 1, destructiveButtonIndex: 0 }, (index) => {
+      if (index === 0) setReporting({ words: 'need', id: need.id });
+    });
 
   return (
     <Section title={hosting ? 'The house needs' : 'Bring something?'}>
@@ -28,7 +35,7 @@ export function HouseNeeds({ needs, hosting, userId, busy, onAdd, onClaim, onRem
             const who = mine ? 'You’ve got it' : free ? 'Nobody yet' : `${need.claimedBy!.displayName}’s got it`;
             return (
               <View key={need.id} style={styles.row}>
-                <Pressable accessibilityRole={hosting ? 'button' : undefined} accessibilityLabel={`${need.title}, ${who}`} disabled={!hosting || busy} onPress={() => manage(need)} style={styles.words}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${need.title}, ${who}`} disabled={busy} onPress={() => (hosting ? manage(need) : guestMenu(need))} style={styles.words}>
                   <Text style={styles.title}>{need.title}</Text>
                   <Text style={styles.who}>{who}</Text>
                 </Pressable>
@@ -45,6 +52,7 @@ export function HouseNeeds({ needs, hosting, userId, busy, onAdd, onClaim, onRem
           <Text style={styles.add}>{needs.length === 0 ? 'Ask for ice, chairs, a playlist…' : 'Ask for something else'}</Text>
         </Pressable>
       ) : null}
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Section>
   );
 }
