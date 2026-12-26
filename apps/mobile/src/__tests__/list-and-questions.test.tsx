@@ -45,7 +45,7 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 
 const mockApi = jest.mocked(api);
 const bubble = (role: 'admin' | 'member', names = ['Mary', 'Dev']): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, invitations: [], inviteReplies: [], referrals: [],
+  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, ...names.map((displayName) => ({ userId: `u-${displayName.toLowerCase()}`, displayName, role: 'member' as const }))],
 });
 const item = (title: string, overrides: Partial<ListItem> = {}): ListItem => ({
@@ -175,7 +175,7 @@ describe('the List in a bubble', () => {
 
   it('adds a message from the chat', async () => {
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ nextBefore: null, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, attachments: [] }] });
+    mockApi.getChat.mockResolvedValue({ nextBefore: null, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, bet: null, attachments: [] }] });
     render(<BubbleScreen />);
     fireEvent(await screen.findByRole('button', { name: /Lucali$/ }), 'longPress');
     fireEvent.press(screen.getByRole('button', { name: 'Put it on the List' }));

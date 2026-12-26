@@ -2,7 +2,7 @@ import type { Bubble, BubbleActivity } from '@bubble/shared';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { newsCount } from '@/bubbles/rules';
-import { SoapBubble } from '@/looks/SoapBubble';
+import { AnyBubble } from '@/looks/AnyBubble';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 
@@ -21,7 +21,7 @@ export function BubbleRow({ bubbles, activity, onOpen, onCreate }: Props) {
             accessibilityLabel={count > 0 ? `Open ${bubble.name}, ${count} new` : `Open ${bubble.name}`}
             onPress={() => onOpen(bubble.id)}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-            <SoapBubble bubble={bubble} news={count > 0} />
+            <AnyBubble bubble={bubble} news={count > 0} />
             <Text numberOfLines={1} style={[styles.name, count > 0 && styles.fresh]}>
               {bubble.name}
             </Text>

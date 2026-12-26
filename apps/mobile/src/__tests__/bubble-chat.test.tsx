@@ -46,12 +46,12 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 const mockApi = jest.mocked(api);
 const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } as const;
 const bubble = (role: 'admin' | 'member'): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look, role, invitations: [], inviteReplies: [], referrals: [],
+  id: 'b-1', name: 'Supper', description: '', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, { userId: 'u-mary', displayName: 'Mary', role: 'member' }],
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m-${seq}`, bubbleId: 'b-1', seq, senderId: 'u-mary', senderName: 'Mary', body: `line ${seq}`,
-  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, reactions: [], lore: false, attachments: [], ...overrides,
+  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides,
 });
 const page = (messages: ChatMessage[], overrides: Partial<ChatPage> = {}): ChatPage => ({ messages, nextBefore: null, readSeq: 0, unread: 0, ...overrides });
 const news = (overrides: Partial<BubbleActivity>): BubbleActivity => ({ bubbleId: 'b-1', unread: 0, last: null, chat: { unread: 0, last: null }, ...overrides });

@@ -12,6 +12,7 @@ export const KINDS: Record<TitleKey, Kind> = {
   taste: { name: 'Taste Maker', how: 'Have others pick what you put on the List', count: (n) => `picked ${some(n, 'time')}` },
   talk: { name: 'Main Character', how: 'Be the answer to the daily question', count: (n) => `named ${some(n, 'time')}` },
   late: { name: 'Never On Time', how: 'Arrive fashionably late', count: (n) => `late ${some(n, 'time')}` },
+  oracle: { name: 'The Oracle', how: 'Call bets right when somebody disagrees', count: (n) => `called ${some(n, 'bet')} right` },
   maybe: { name: 'Professional Maybe', how: 'Say maybe more than anyone', count: (n) => some(n, 'maybe') },
 };
 

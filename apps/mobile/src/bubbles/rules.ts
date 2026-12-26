@@ -75,10 +75,15 @@ export function latestOf(entry: BubbleActivity | undefined): Latest | null {
 
 const time = (entry: BubbleActivity | undefined) => Date.parse(latestOf(entry)?.at ?? '') || 0;
 
-/** Bubbles for the row on Home: pinned ones first, in their pinned order, then whichever had something happen last. */
-export function rowOrder(bubbles: Bubble[], pinnedIds: string[], activity: Map<string, BubbleActivity>): Bubble[] {
+/** A merge pops at noon the day after, so this covers tonight and tomorrow night. */
+const SOON = 60 * 3_600_000;
+
+/** Bubbles for the row on Home: a merge that is about to happen, then pinned ones, in their pinned order, then whichever had something happen last. */
+export function rowOrder(bubbles: Bubble[], pinnedIds: string[], activity: Map<string, BubbleActivity>, now: number): Bubble[] {
   const { pinned, unread, rest } = sectionBubbles(bubbles, pinnedIds, activity);
-  return [...pinned, ...unread, ...rest];
+  const all = [...pinned, ...unread, ...rest];
+  const soon = (bubble: Bubble) => !!bubble.merge && Date.parse(bubble.merge.popsAt) - now < SOON;
+  return [...all.filter(soon), ...all.filter((bubble) => !soon(bubble))];
 }
 
 export type News = { bubble: Bubble; latest: Latest; count: number };

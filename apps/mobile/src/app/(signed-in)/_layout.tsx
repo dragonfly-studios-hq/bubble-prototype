@@ -70,6 +70,10 @@ function Gate() {
         <Stack.Screen name="sunday/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
         <Stack.Screen name="season/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
         <Stack.Screen name="keep/[bubbleId]" options={{ headerShown: true, title: 'Make it Lore', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="merged/[mergeId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
+        <Stack.Screen name="call-it/[bubbleId]" options={{ headerShown: true, title: 'Call it', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="bets/[bubbleId]" options={{ headerShown: true, title: 'Bets', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="merge/[bubbleId]" options={{ headerShown: true, title: 'Merge', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />

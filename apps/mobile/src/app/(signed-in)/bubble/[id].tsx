@@ -76,14 +76,16 @@ export default function BubbleInfo() {
 
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
-        {titles ? <SeasonCard bubble={bubble} page={titles} onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: bubble.id } })} /> : null}
+        {titles && !bubble.merge ? <SeasonCard bubble={bubble} page={titles} onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: bubble.id } })} /> : null}
 
-        {isAdmin ? (
+        {isAdmin && !bubble.merge ? (
           <Section title="Look" hint="Theme, cover and name style. Everyone in the bubble sees what you choose.">
             <Button label="Make it yours" variant="quiet" onPress={() => router.push({ pathname: '/customise/[id]', params: { id: bubble.id } })} />
           </Section>
         ) : null}
 
+        {bubble.merge ? null : (
+          <>
         <Section title="Past gatherings" hint="Pictures and notes from get-togethers your bubble has had.">
           <Button
             label="See past gatherings"
@@ -99,13 +101,15 @@ export default function BubbleInfo() {
             onPress={() => router.push({ pathname: '/recommendations/[id]', params: { id: bubble.id } })}
           />
         </Section>
+          </>
+        )}
 
         <Section title={`Members (${bubble.members.length})`}>
           <MembersList
             bubble={bubble}
             userId={userId}
             busy={action.busy}
-            titles={titles ? titlesByPerson(titles.titles) : undefined}
+            titles={titles && !bubble.merge ? titlesByPerson(titles.titles) : undefined}
             onSetRole={(member, role) => void act(() => api.setMemberRole(bubble.id, member.userId, role))}
             onRemove={(member) => void act(() => api.removeMember(bubble.id, member.userId))}
             onMessage={(member) => router.push({ pathname: '/messages/[userId]', params: { userId: member.userId } })}
@@ -117,6 +121,8 @@ export default function BubbleInfo() {
         {isAdmin ? (
           <>
             <ReportsPanel bubbleId={bubble.id} />
+            {bubble.merge ? null : (
+              <>
             {bubble.referrals.length > 0 ? (
               <Section title="Referrals to review">
                 <ReferralReview bubble={bubble} busy={action.busy} act={act} onIssued={setIssued} />
@@ -138,8 +144,10 @@ export default function BubbleInfo() {
                 <PendingInvitations bubble={bubble} busy={action.busy} act={act} />
               </Section>
             ) : null}
+              </>
+            )}
           </>
-        ) : (
+        ) : bubble.merge ? null : (
           <Section title="Refer someone" hint="A host reviews your referral before an invitation goes out.">
             <ReferForm bubble={bubble} busy={action.busy} act={act} />
           </Section>

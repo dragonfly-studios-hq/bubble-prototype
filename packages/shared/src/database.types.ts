@@ -44,17 +44,26 @@ export type Database = {
 "add_reply":
 { Args: { "p_body": string,"p_parent": string,"p_post": string,"p_request": string }; Returns: Json
                            },
+"answer_merge":
+{ Args: { "p_ask": string,"p_bubble"?: string }; Returns: Json
+                           },
 "answer_question":
 { Args: { "p_key": string,"p_question": string }; Returns: Json
                            },
 "arrive":
 { Args: { "p_event": string,"p_here"?: boolean }; Returns: Json
                            },
+"ask_merge":
+{ Args: { "p_bubble": string,"p_night": string,"p_request": string,"p_user": string,"p_words": string,"p_zone": string }; Returns: Json
+                           },
 "begin_dm_upload":
 { Args: { "p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_recipient": string,"p_request": string,"p_width": number }; Returns: Json
                            },
 "begin_upload":
 { Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_request": string,"p_width": number }; Returns: Json
+                           },
+"call_bet":
+{ Args: { "p_bubble": string,"p_claim": string,"p_hours": number,"p_request": string,"p_stake": string }; Returns: Json
                            },
 "cancel_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -137,6 +146,9 @@ export type Database = {
 "get_dm":
 { Args: { "p_before"?: number,"p_limit"?: number,"p_user": string }; Returns: Json
                            },
+"get_down":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "get_event":
 { Args: { "p_event": string }; Returns: Json
                            },
@@ -145,6 +157,9 @@ export type Database = {
                            },
 "get_list":
 { Args: { "p_bubble": string }; Returns: Json
+                           },
+"get_merge":
+{ Args: { "p_merge": string }; Returns: Json
                            },
 "get_post":
 { Args: { "p_post": string }; Returns: Json
@@ -164,6 +179,9 @@ export type Database = {
 "invite_connection":
 { Args: { "p_bubble": string,"p_user": string }; Returns: Json
                            },
+"join_merge":
+{ Args: { "p_going": boolean,"p_merge": string }; Returns: undefined
+                           },
 "join_with_link":
 { Args: { "p_token": string }; Returns: Json
                            },
@@ -175,6 +193,9 @@ export type Database = {
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
+                           },
+"list_bets":
+{ Args: { "p_bubble": string }; Returns: Json
                            },
 "list_bubble_activity":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -209,11 +230,17 @@ export type Database = {
 "list_lore":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
                            },
+"list_merges":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
+                           },
+"list_past_merges":
+{ Args: { "p_bubble": string }; Returns: Json
                            },
 "list_past_questions":
 { Args: { "p_before"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
@@ -263,8 +290,14 @@ export type Database = {
 "pass_title":
 { Args: { "p_bubble": string,"p_key": string,"p_pass": boolean }; Returns: undefined
                            },
+"pick_from_merge":
+{ Args: { "p_merge": string,"p_on": boolean,"p_user": string }; Returns: Json
+                           },
 "pick_list_item":
 { Args: { "p_loser": string,"p_winner": string }; Returns: undefined
+                           },
+"pick_side":
+{ Args: { "p_message": string,"p_side": string }; Returns: Json
                            },
 "prepare_account_deletion":
 { Args: { "p_user": string }; Returns: undefined
@@ -347,6 +380,9 @@ export type Database = {
 "set_cohost":
 { Args: { "p_event": string,"p_on": boolean,"p_user": string }; Returns: Json
                            },
+"set_down":
+{ Args: { "p_bubble": string,"p_on": boolean,"p_zone"?: string }; Returns: Json
+                           },
 "set_guest_note":
 { Args: { "p_event": string,"p_note": string }; Returns: Json
                            },
@@ -371,6 +407,9 @@ export type Database = {
 "set_verdict":
 { Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
                            },
+"settle_bet":
+{ Args: { "p_message": string,"p_result": string }; Returns: Json
+                           },
 "stale_media":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -385,6 +424,9 @@ export type Database = {
                            },
 "vote":
 { Args: { "p_on"?: boolean,"p_option": string }; Returns: Json
+                           },
+"withdraw_merge":
+{ Args: { "p_ask": string }; Returns: undefined
                            },
 "write_lore":
 { Args: { "p_bubble": string,"p_context": string,"p_request": string,"p_said_by": string,"p_text": string }; Returns: Json

@@ -32,7 +32,7 @@ const bubble = (role: 'admin' | 'member', members: ReturnType<typeof member>[]):
   members,
   invitations: [],
   inviteReplies: [],
-  referrals: [],
+  referrals: [], merge: null,
 });
 
 const me = 'u-me';

@@ -19,6 +19,9 @@ const who = (n: Notification) => n.actor?.displayName ?? 'Someone';
 const plan = (n: Notification) => n.event?.title ?? 'a get-together';
 const toPlan = (n: Notification): Href => (n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/');
 
+const toBubble = (n: Notification): Href => (n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/');
+const toBets = (n: Notification): Href => (n.bubble ? { pathname: '/bets/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/');
+
 /** What a notification says and where it leads. Message text is never part of it. */
 export function describeNotification(n: Notification): NotificationLine {
   switch (n.kind) {
@@ -92,6 +95,24 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: bubbleName(n),
         href: n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id, tab: 'lore' } } : '/',
       };
+    case 'bet_said':
+      return { title: `${who(n)} says how your bet ended`, detail: bubbleName(n), href: toBets(n) };
+    case 'bet_settled':
+      return { title: 'A bet you’re in is settled', detail: bubbleName(n), href: toBets(n) };
+    case 'down':
+      return { title: `${who(n)} is down tonight too`, detail: bubbleName(n), href: toBubble(n) };
+    case 'merge_ask':
+      return { title: `${who(n)} wants to merge bubbles for a night`, detail: n.detail, href: '/' };
+    case 'merge_yes':
+      return { title: `${who(n)} said yes to merging`, detail: bubbleName(n), href: toBubble(n) };
+    case 'merge_on':
+      return { title: `${bubbleName(n)} is merging with ${n.detail ?? 'another bubble'}`, detail: 'Say if you’re coming', href: '/' };
+    case 'merge_popped':
+      return {
+        title: `${bubbleName(n)} popped`,
+        detail: 'Who did you click with?',
+        href: n.bubble ? { pathname: '/merged/[mergeId]', params: { mergeId: n.bubble.id } } : '/',
+      };
     case 'reminder': {
       const soon = n.detail === '1h';
       const title = n.event?.title ?? 'A get-together';
@@ -119,6 +140,16 @@ export function pushDestination(data: unknown): Href | null {
       return typeof bubbleId === 'string' ? { pathname: '/sunday/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'lore':
       return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId, tab: 'lore' } } : '/notifications';
+    case 'bet_said':
+    case 'bet_settled':
+      return typeof bubbleId === 'string' ? { pathname: '/bets/[bubbleId]', params: { bubbleId } } : '/notifications';
+    case 'down':
+    case 'merge_yes':
+      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/notifications';
+    case 'merge_popped':
+      return typeof bubbleId === 'string' ? { pathname: '/merged/[mergeId]', params: { mergeId: bubbleId } } : '/notifications';
+    case 'merge_ask':
+    case 'merge_on':
     case 'invitation':
     case 'introduction':
       return '/';

@@ -10,7 +10,7 @@ import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { useHome } from '@/home/useHome';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
-import { SoapBubble } from '@/looks/SoapBubble';
+import { AnyBubble } from '@/looks/AnyBubble';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Divider } from '@/ui/Divider';
@@ -72,7 +72,7 @@ export default function Bubbles() {
           accessibilityLabel={unread > 0 ? `${bubble.name}, ${unread} new` : bubble.name}
           onPress={() => router.push({ pathname: '/feed/[id]', params: { id: bubble.id } })}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-          <SoapBubble bubble={bubble} size={50} />
+          <AnyBubble bubble={bubble} size={50} />
           <View style={styles.words}>
           <View style={styles.line}>
             <Text numberOfLines={1} style={[styles.name, unread > 0 && styles.nameUnread]}>

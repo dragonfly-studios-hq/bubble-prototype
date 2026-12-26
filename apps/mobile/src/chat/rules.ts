@@ -54,7 +54,8 @@ export function rowsOf(messages: ChatMessage[], now = new Date()): Row[] {
 }
 
 /** A message in a few words, for a quote or a screen reader. */
-export function chatSummary(message: Pick<ChatMessage, 'body' | 'attachments'>): string {
+export function chatSummary(message: Pick<ChatMessage, 'body' | 'attachments' | 'bet'>): string {
+  if (message.bet) return `Called it: ${message.body}`;
   const files = message.attachments.length;
   return [message.body, files === 0 ? '' : files === 1 ? 'a photo or video' : `${files} photos or videos`].filter(Boolean).join(', ');
 }

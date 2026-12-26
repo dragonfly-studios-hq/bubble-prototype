@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { cleanChoices, durationToMinutes } from '@/events/form';
 import { DateRow, TimeRow, tomorrow } from '@/events/PickerRows';
+import { startTonight } from '@/down/rules';
 import { PlaceFields, type PlaceDraft } from '@/events/PlaceFields';
 import { addDays, COMMON_ZONES, deviceTimeZone, REPEATS } from '@/events/rules';
 import { Chips } from '@/feed/Chips';
@@ -20,13 +21,14 @@ import { useRequestId } from '@/ui/useRequestId';
 const { maxDates, maxChoices } = schemas.EVENT_LIMITS;
 
 export default function NewEvent() {
-  const { bubbleId } = useLocalSearchParams<{ bubbleId: string }>();
+  // `tonight` comes from people who are down now; `date` from a merge that already has its night.
+  const { bubbleId, tonight, date } = useLocalSearchParams<{ bubbleId: string; tonight?: string; date?: string }>();
   const router = useRouter();
   const action = useAction();
   const request = useRequestId();
   const [draft, setDraft] = useState<PlaceDraft>({ title: '', note: '', kind: 'in_person', place: '', link: '', duration: '120' });
-  const [dates, setDates] = useState<string[]>(() => [tomorrow()]);
-  const [time, setTime] = useState('18:00');
+  const [dates, setDates] = useState<string[]>(() => [tonight ? startTonight().date : (date ?? tomorrow())]);
+  const [time, setTime] = useState(() => (tonight ? startTonight().time : '18:00'));
   const [zone, setZone] = useState(deviceTimeZone);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [repeat, setRepeat] = useState<'none' | schemas.EventRepeat>('none');

@@ -29,7 +29,7 @@ export function BubbleHeader({ bubble, members, top = 0, left, right, onPress, p
         disabled={!onPress}
         onPress={onPress}
         style={styles.words}>
-        <Text accessibilityRole={onPress ? undefined : 'header'} numberOfLines={1} style={[styles.name, nameFont(bubble.look.nameStyle, 30)]}>
+        <Text accessibilityRole={onPress ? undefined : 'header'} numberOfLines={2} style={[styles.name, nameFont(bubble.look.nameStyle, 30)]}>
           {bubble.name}
         </Text>
         <Text numberOfLines={1} style={styles.who}>
