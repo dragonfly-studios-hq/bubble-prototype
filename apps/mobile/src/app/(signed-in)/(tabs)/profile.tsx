@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
+import { HostedNights } from '@/hosting/HostedNights';
 import { DeletionPanel } from '@/safety/DeletionPanel';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -28,6 +29,7 @@ export default function Profile() {
               <Text style={styles.copy}>{account.email}</Text>
             </View>
           ) : null}
+          <HostedNights />
           <Section title="Appearance" hint="Automatic follows your phone.">
             <Segments label="Appearance" options={MODES} value={mode} onChange={choose} />
           </Section>

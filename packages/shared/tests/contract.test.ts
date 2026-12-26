@@ -852,9 +852,9 @@ describe('connections and introductions against the real migration', () => {
     expect((await alice.listIntroductionCandidates(uid(6))).map((c) => c.displayName)).toEqual(['Fay']);
     expect(await code(dan.getDm(uid(7)))).toBe('not_found');
 
-    const sent = await alice.introduce(uid(6), uid(7));
+    const sent = await alice.introduce(uid(6), uid(7), 'You both sail');
     expect(sent.status).toBe('pending');
-    expect(await alice.introduce(uid(7), uid(6))).toEqual(sent);
+    expect(await alice.introduce(uid(7), uid(6), 'You both sail')).toEqual(sent);
     expect(await alice.listIntroductions()).toEqual([]);
 
     const [waiting] = await dan.listIntroductions();
@@ -867,7 +867,7 @@ describe('connections and introductions against the real migration', () => {
     expect(await dan.getDm(uid(7))).toMatchObject({ thread: { canSend: true, introduced: true } });
     await dan.sendDm({ recipientId: uid(7), body: 'Alice says hi', requestId: asked(3) });
     expect((await fay.listContacts()).find((c) => c.userId === uid(6))).toMatchObject({ displayName: 'Dan', bubbles: [] });
-    expect(await code(alice.introduce(uid(6), uid(7)))).toBe('already_connected');
+    expect(await code(alice.introduce(uid(6), uid(7), 'You both sail'))).toBe('already_connected');
   });
 
   it('removes an introduced connection from the conversation', async () => {
@@ -878,15 +878,15 @@ describe('connections and introductions against the real migration', () => {
   });
 
   it('keeps a declined introduction quiet and rejects bad requests', async () => {
-    await alice.introduce(uid(6), uid(7));
+    await alice.introduce(uid(6), uid(7), 'You both sail');
     const [offer] = await fay.listIntroductions();
     expect(await fay.respondToIntroduction(offer!.id, false)).toMatchObject({ status: 'declined', connected: false });
-    expect(await alice.introduce(uid(6), uid(7))).toMatchObject({ status: 'pending' });
+    expect(await alice.introduce(uid(6), uid(7), 'You both sail')).toMatchObject({ status: 'pending' });
     expect(await dan.listIntroductions()).toEqual([]);
     expect(await code(alice.respondToIntroduction(offer!.id, true))).toBe('not_found');
-    expect(await code(eve.introduce(uid(6), uid(7)))).toBe('email_not_verified');
-    expect(await code(dan.introduce(uid(1), uid(6)))).toBe('invalid_input');
-    expect(await code(createApi({ rpc: vi.fn() }).introduce('nope', uid(7)))).toBe('invalid_input');
+    expect(await code(eve.introduce(uid(6), uid(7), 'You both sail'))).toBe('email_not_verified');
+    expect(await code(dan.introduce(uid(1), uid(6), 'You both sail'))).toBe('invalid_input');
+    expect(await code(createApi({ rpc: vi.fn() }).introduce('nope', uid(7), 'You both sail'))).toBe('invalid_input');
   });
 });
 
@@ -1158,5 +1158,49 @@ describe('The List and the daily question against the real migration', () => {
     expect(await code(guest.removeQuestion(today!.id))).toBe('forbidden');
     await host.removeQuestion(today!.id);
     expect((await host.listQuestions(null, club))[0]!.prompt).not.toBe('Pineapple?');
+  });
+});
+
+describe('hosting against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  let event: string;
+
+  beforeAll(async () => {
+    await db.query('delete from bubble_private.blocks');
+    const club = (await db.query<{ id: string }>("insert into bubble_private.bubbles (name, created_by) values ('Hosts', $1) returning id", [uid(2)])).rows[0]!.id;
+    await db.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [club, uid(2), uid(1)]);
+    const made = await host.createEvent({
+      bubbleId: club, title: 'Dinner', locationKind: 'in_person', place: 'Ana’s', timeZone: 'UTC', time: '19:00',
+      dates: [new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10)], requestId: newRequestId(),
+    });
+    event = made.id;
+    expect(made).toMatchObject({ phase: 'planned', hosting: true, house: { needs: [], words: null, guestNotes: [] } });
+  });
+
+  it('runs a night from the first words to the thank-you', async () => {
+    await guest.setRsvp(event, 'yes');
+    expect(await code(guest.sayToGuests(event, 'hi'))).toBe('forbidden');
+    expect((await host.sayToGuests(event, ' Shoes off ')).house!.words).toMatchObject({ text: 'Shoes off', by: { displayName: 'Alice' } });
+    const need = (await host.addHouseNeed(event, 'Ice', newRequestId())).house!.needs[0]!;
+    expect((await guest.claimHouseNeed(need.id, true)).house!.needs[0]!.claimedBy).toMatchObject({ displayName: 'Bob' });
+    expect(await code(host.claimHouseNeed(need.id, true))).toBe('version_conflict');
+    expect((await guest.setGuestNote(event, 'No peanuts')).house).toMatchObject({ myNote: 'No peanuts', guestNotes: null });
+    expect((await host.getEvent(event)).house!.guestNotes).toMatchObject([{ displayName: 'Bob', note: 'No peanuts' }]);
+    expect(await code(host.openDoor(event))).toBe('invalid_input');
+    expect(await code(guest.arrive(event))).toBe('invalid_input');
+
+    await db.query("update bubble_private.event_occurrences set starts_at = now() + interval '1 hour' where id = $1", [event]);
+    expect(await host.openDoor(event, 'Come up')).toMatchObject({ phase: 'open', house: { words: { text: 'Come up' } } });
+    expect((await guest.arrive(event)).house!.inside).toMatchObject([{ displayName: 'Bob' }]);
+    expect((await host.setCohost(event, uid(2), true)).house!.cohosts).toHaveLength(1);
+    expect((await guest.getEvent(event)).hosting).toBe(true);
+    await host.setCohost(event, uid(2), false);
+    expect(await host.lastCall(event)).toMatchObject({ phase: 'over' });
+    expect((await guest.thankHost(event, 'Best night')).house!.thanks).toMatchObject([{ displayName: 'Bob', note: 'Best night' }]);
+    expect(await code(host.thankHost(event))).toBe('forbidden');
+    expect(await host.listHosted()).toMatchObject({ nights: 1, thanks: 1, items: [{ title: 'Dinner', guests: 1, thanks: 1 }] });
+    expect((await host.listNotifications()).items.map((n) => n.kind)).toEqual(expect.arrayContaining(['arrived', 'thanks']));
+    expect((await host.removeHouseNeed(need.id)).house!.needs).toEqual([]);
   });
 });

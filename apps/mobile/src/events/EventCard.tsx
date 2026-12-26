@@ -2,6 +2,7 @@ import type { EventSummary } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { nightStatus } from '@/hosting/rules';
 import { countLabel, describeSeries, describeWhen, describeWhere } from './rules';
 
 /** One gathering in a list: title, when, where, and how many are going. */
@@ -11,7 +12,7 @@ export function EventCard({ event, onPress }: { event: EventSummary; onPress(): 
   const where = describeWhere(event);
   const series = describeSeries(event.series);
   const when = describeWhen(event);
-  const reply = event.myResponse ? `You said ${event.myResponse}` : null;
+  const reply = nightStatus(event) ?? (event.myResponse ? `You said ${event.myResponse}` : null);
   return (
     <Pressable
       accessibilityRole="button"
@@ -39,7 +40,7 @@ export function EventCard({ event, onPress }: { event: EventSummary; onPress(): 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
+  card: { backgroundColor: colors.card, borderRadius: 20, gap: 4, padding: 16 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   title: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700' },

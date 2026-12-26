@@ -40,7 +40,7 @@ export function nextQuestion(questions: Question[], bubbles: Bubble[]): Question
  */
 export function cardFor(plan: EventSummary | undefined, question: Question | undefined, now = Date.now()): 'plan' | 'question' | 'none' {
   const soon = plan?.startsAt ? Date.parse(plan.startsAt) - now < DAY : false;
-  if (plan && (plan.myResponse === null || soon)) return 'plan';
+  if (plan && ((plan.myResponse === null && !plan.hosting) || soon)) return 'plan';
   if (question) return 'question';
   return plan ? 'plan' : 'none';
 }

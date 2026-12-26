@@ -475,9 +475,13 @@ export function createApi(client: RpcClient) {
     /** Your connections who could be introduced to this person. */
     listIntroductionCandidates: async (userId: string) =>
       call('list_introduction_candidates', { p_user: parseInput(z.guid(), userId) }, s.introductionCandidateList),
-    /** Asks both people to connect. A recent "no" is ignored without saying so. */
-    introduce: async (userId: string, otherId: string) =>
-      call('introduce', { p_user: parseInput(z.guid(), userId), p_other: parseInput(z.guid(), otherId) }, s.introductionResult),
+    /** Asks both people to connect, showing each of them why. A recent "no" is ignored without saying so. */
+    introduce: async (userId: string, otherId: string, why: string) =>
+      call(
+        'introduce',
+        { p_user: parseInput(z.guid(), userId), p_other: parseInput(z.guid(), otherId), p_why: parseInput(s.introductionWhy, why) },
+        s.introductionResult,
+      ),
     /** Introductions waiting for your answer. */
     listIntroductions: async () => call('list_introductions', {}, s.introductionList),
     /** Both people must accept before they are connected. */
@@ -566,6 +570,34 @@ export function createApi(client: RpcClient) {
         { p_event: eventId, p_response: response === null ? null : parseInput(s.rsvpResponse, response) },
         s.eventDetail,
       ),
+    /** Shares or takes back the keys to one get-together. Only whoever planned it can. */
+    setCohost: async (eventId: string, userId: string, on: boolean) =>
+      call('set_cohost', { p_event: eventId, p_user: userId, p_on: on }, s.eventDetail),
+    /** The host's words to everyone coming. New words replace the last ones. */
+    sayToGuests: async (eventId: string, words: string) =>
+      call('say_to_guests', { p_event: eventId, p_words: parseInput(s.houseWords, words) }, s.eventDetail),
+    addHouseNeed: async (eventId: string, title: string, requestId: string) =>
+      call(
+        'add_house_need',
+        { p_event: eventId, p_title: parseInput(s.houseNeed, title), p_request: parseInput(s.requestId, requestId) },
+        s.eventDetail,
+      ),
+    removeHouseNeed: async (needId: string) => call('remove_house_need', { p_need: needId }, s.eventDetail),
+    /** "I've got it", or handing it back. */
+    claimHouseNeed: async (needId: string, on: boolean) => call('claim_house_need', { p_need: needId, p_on: on }, s.eventDetail),
+    /** From three hours before the start. Tells everyone coming, once. */
+    openDoor: async (eventId: string, words = '') =>
+      call('open_door', { p_event: eventId, p_words: words.trim() ? parseInput(s.houseWords, words) : null }, s.eventDetail),
+    /** Ends the night for everyone. */
+    lastCall: async (eventId: string) => call('last_call', { p_event: eventId }, s.eventDetail),
+    /** "I'm here". Only while the door is open. */
+    arrive: async (eventId: string, here = true) => call('arrive', { p_event: eventId, p_here: here }, s.eventDetail),
+    /** Something only the hosts will see, such as an allergy. An empty note takes it back. */
+    setGuestNote: async (eventId: string, note: string) =>
+      call('set_guest_note', { p_event: eventId, p_note: parseInput(s.guestNote, note) }, s.eventDetail),
+    thankHost: async (eventId: string, note = '') =>
+      call('thank_host', { p_event: eventId, p_note: parseInput(s.thanksNote, note) }, s.eventDetail),
+    listHosted: async (limit = 10) => call('list_hosted', { p_limit: limit }, s.hosted),
     /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
     vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
     /** Organizer or a bubble admin picks the winning date of a proposed gathering. */

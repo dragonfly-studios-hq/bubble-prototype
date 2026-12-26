@@ -1,23 +1,18 @@
-import type { EventDetail, PollOption } from '@bubble/shared';
-import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import type { Bubble, EventDetail, PollOption } from '@bubble/shared';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
 import { optionLabel, PollView } from '@/events/PollView';
-import {
-  canManage,
-  canRemovePicture,
-  countLabel,
-  describeSeries,
-  describeWhen,
-  describeWhere,
-  pictureSlots,
-  RSVP_OPTIONS,
-} from '@/events/rules';
-import { Chips } from '@/feed/Chips';
+import { canManage, canRemovePicture, describeSeries, pictureSlots } from '@/events/rules';
+import { EventCover } from '@/hosting/EventCover';
+import { HostTools } from '@/hosting/HostTools';
+import { HouseNeeds } from '@/hosting/HouseNeeds';
+import { People } from '@/hosting/People';
+import { guestsOf, hostsOf, listNames } from '@/hosting/rules';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { AttachmentTray } from '@/media/AttachmentTray';
@@ -28,8 +23,10 @@ import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
+import { useNow } from '@/ui/useNow';
 import { useRequestId } from '@/ui/useRequestId';
 import { toBubbleError } from '@bubble/shared';
+import { randomUUID } from 'expo-crypto';
 
 // Errors that mean this get-together or bubble is no longer available to the person.
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
@@ -86,7 +83,7 @@ export default function EventScreen() {
   return (
     <Details
       event={event}
-      isAdmin={bubble.role === 'admin'}
+      bubble={bubble}
       refreshing={refreshing}
       onReload={async () => {
         setRefreshing(true);
@@ -105,7 +102,7 @@ export default function EventScreen() {
 
 type DetailsProps = {
   event: EventDetail;
-  isAdmin: boolean;
+  bubble: Bubble;
   refreshing: boolean;
   onReload(): Promise<void>;
   onChange(event: EventDetail): void;
@@ -113,8 +110,10 @@ type DetailsProps = {
   reload(): Promise<void>;
 };
 
-function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reload }: DetailsProps) {
+function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload }: DetailsProps) {
   const router = useRouter();
+  const now = useNow();
+  const isAdmin = bubble.role === 'admin';
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
   const action = useAction();
@@ -124,8 +123,8 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
 
   const manager = canManage(event, userId, isAdmin);
   const cancelled = event.status === 'cancelled';
-  const confirmed = event.status === 'confirmed';
-  const where = describeWhere(event);
+  const over = event.phase === 'over';
+  const house = event.house;
   const series = describeSeries(event.series);
 
   // Runs a change; the server's answer replaces what is on screen, and a stale version reloads it.
@@ -178,150 +177,228 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
   const removable = event.attachments.flatMap((item, index) =>
     canRemovePicture(event, item.ownerId, userId, isAdmin) ? [{ item, index }] : [],
   );
-  const going = event.responses.filter((r) => r.response === 'yes').map((r) => r.name);
-  const maybe = event.responses.filter((r) => r.response === 'maybe').map((r) => r.name);
-  const no = event.responses.filter((r) => r.response === 'no').map((r) => r.name);
+  const { coming, deciding, missing } = guestsOf(event);
+  const hosts = listNames(hostsOf(event).map((h) => h.displayName));
   const problem = pickProblem ?? action.problem;
   const room = pictureSlots(event.attachments.length) > 0;
   const datePoll = event.polls.find((p) => p.kind === 'date');
 
+  function thank() {
+    const mine = house?.thanks.find((t) => t.userId === userId)?.note;
+    Alert.prompt(
+      `Thank ${hosts}`,
+      'Add a few words if you like. Everyone who was there can see them.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Send', onPress: (note?: string) => void act(() => api.thankHost(event.id, note ?? '')) },
+      ],
+      'plain-text',
+      mine,
+    );
+  }
+
+  const leaveNote = () =>
+    Alert.prompt(
+      `What should ${hosts} know?`,
+      'Allergies, a plus-one, running late. Only the host sees it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Save', onPress: (note?: string) => void act(() => api.setGuestNote(event.id, note ?? '')) },
+      ],
+      'plain-text',
+      house?.myNote ?? '',
+    );
+
+  const askFor = () =>
+    Alert.prompt('What does the house need?', 'One thing at a time. Anyone in the bubble can bring it.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Add',
+        onPress: (title?: string) => {
+          if (title?.trim()) void act(() => api.addHouseNeed(event.id, title, randomUUID()));
+        },
+      },
+    ]);
+
+  function manage() {
+    const actions = [
+      { label: 'Edit details', run: () => router.push({ pathname: '/edit-event/[eventId]', params: { eventId: event.id } }) },
+      { label: 'Cancel this get-together', run: () => cancelEvent(false) },
+      ...(event.series ? [{ label: 'Cancel this and later ones', run: () => cancelEvent(true) }] : []),
+    ];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: [...actions.map((a) => a.label), 'Close'], cancelButtonIndex: actions.length, destructiveButtonIndex: actions.length === 3 ? [1, 2] : 1 },
+      (index) => actions[index]?.run(),
+    );
+  }
+
+  const pictures =
+    !cancelled || event.attachments.length > 0 ? (
+      <Section key="pictures" title={over ? 'The morning after' : 'Pictures'} hint={over && event.attachments.length === 0 ? 'Add what you took. Everyone here can see it.' : undefined}>
+        <MediaGrid attachments={event.attachments} />
+        {!cancelled && room ? (
+          <>
+            <AttachmentTray items={uploads.items} onPick={choose} onRemove={(key) => uploads.remove(key)} onRetry={(key) => uploads.retry(key)} />
+            {uploads.mediaIds.length > 0 ? (
+              <Button label={`Add ${uploads.mediaIds.length} to pictures`} busy={action.busy} disabled={uploads.uploading || uploads.stuck} onPress={addPictures} />
+            ) : null}
+          </>
+        ) : null}
+        {removable.length > 0 ? <Button label="Remove a picture" variant="quiet" disabled={action.busy} onPress={removePicture} /> : null}
+      </Section>
+    ) : null;
+
+  function removePicture() {
+    const labels = removable.map(({ item, index }) => `${item.contentType === 'video/mp4' ? 'Video' : 'Photo'} ${index + 1}`);
+    ActionSheetIOS.showActionSheetWithOptions({ title: 'Remove which one?', options: [...labels, 'Cancel'], cancelButtonIndex: labels.length }, (index) => {
+      const chosen = removable[index];
+      if (chosen) confirm('Remove this picture?', 'It will disappear for everyone.', 'Remove', () => void act(() => api.removeEventMedia(chosen.item.id)));
+    });
+  }
+
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title: event.title,
-          headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              hitSlop={8}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
-              <Text style={styles.close}>Close</Text>
-            </Pressable>
-          ),
-        }}
-      />
+    <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.body}
-        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.page}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onReload} tintColor={colors.brand} />}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={[styles.title, cancelled && styles.struck]}>
-            {event.title}
-          </Text>
-          {cancelled ? <Text style={styles.cancelled}>This get-together was cancelled.</Text> : null}
-          <Text style={styles.when}>{describeWhen(event)}</Text>
-          {event.durationMinutes ? <Text style={styles.line}>{event.durationMinutes} minutes</Text> : null}
-          {where ? <Text style={styles.line}>{where}</Text> : null}
-          {event.link ? (
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(event.link!)}>
-              <Text style={styles.link}>{event.link}</Text>
+        <EventCover
+          event={event}
+          bubble={bubble}
+          userId={userId}
+          now={now}
+          busy={action.busy}
+          onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onMenu={manager && !cancelled ? manage : undefined}
+          onAnswer={(response) => void act(() => api.setRsvp(event.id, response === event.myResponse ? null : response))}
+          onOpenDoor={() => void act(() => api.openDoor(event.id))}
+          onArrive={(here) => void act(() => api.arrive(event.id, here))}
+          onThank={thank}
+        />
+        <View style={styles.body}>
+          {problem ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {problem}
+            </Text>
+          ) : null}
+
+          {house?.words && !over ? (
+            <View accessible style={styles.words}>
+              <Text style={styles.said}>“{house.words.text}”</Text>
+              <Text style={styles.line}>{house.words.by?.userId === userId ? 'You' : (house.words.by?.displayName ?? hosts)}</Text>
+            </View>
+          ) : null}
+
+          {event.note || event.link || series ? (
+            <View style={styles.details}>
+              {event.note ? <Text style={styles.note}>{event.note}</Text> : null}
+              {event.link ? (
+                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(event.link!)}>
+                  <Text style={styles.link}>{event.link}</Text>
+                </Pressable>
+              ) : null}
+              {series ? <Text style={styles.line}>{series}</Text> : null}
+            </View>
+          ) : null}
+
+          {over ? pictures : null}
+
+          {over && house && house.thanks.length > 0 ? (
+            <Section title={event.hosting ? 'They said thanks' : `Thanks, ${hosts}`}>
+              {house.thanks.map((thanks) => (
+                <Text key={thanks.userId} style={styles.note}>
+                  <Text style={styles.strong}>{thanks.userId === userId ? 'You' : thanks.displayName}</Text> {thanks.note || 'says thank you'}
+                </Text>
+              ))}
+            </Section>
+          ) : null}
+
+          {event.hosting && house && !over ? (
+            <HostTools
+              event={event}
+              bubble={bubble}
+              userId={userId}
+              now={now}
+              busy={action.busy}
+              onSay={(words) => void act(() => api.sayToGuests(event.id, words))}
+              onShare={(person, on) => void act(() => api.setCohost(event.id, person, on))}
+              onLastCall={() => void act(() => api.lastCall(event.id))}
+            />
+          ) : null}
+
+          {house && house.inside.length > 0 ? (
+            <Section title={over ? 'Who came' : 'Already inside'}>
+              <People people={house.inside} userId={userId} />
+            </Section>
+          ) : null}
+
+          {house && !over && coming.length > 0 && event.phase === 'planned' ? (
+            <Section title="Coming">
+              <People people={coming} userId={userId} />
+            </Section>
+          ) : null}
+          {house && !over && deciding.length + missing.length > 0 ? (
+            <View style={styles.details}>
+              {deciding.length > 0 ? <Text style={styles.line}>Maybe: {listNames(deciding.map((p) => p.displayName))}</Text> : null}
+              {missing.length > 0 ? <Text style={styles.line}>Can’t make it: {listNames(missing.map((p) => p.displayName))}</Text> : null}
+            </View>
+          ) : null}
+
+          {house && !over ? (
+            <HouseNeeds
+              needs={house.needs}
+              hosting={event.hosting}
+              userId={userId}
+              busy={action.busy}
+              onAdd={askFor}
+              onClaim={(id, on) => void act(() => api.claimHouseNeed(id, on))}
+              onRemove={(id) => void act(() => api.removeHouseNeed(id))}
+            />
+          ) : null}
+
+          {house && !over && !event.hosting && (event.myResponse === 'yes' || event.myResponse === 'maybe') ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={house.myNote ? `You told ${hosts}: ${house.myNote}. Change it` : `Anything ${hosts} should know?`} disabled={action.busy} hitSlop={8} onPress={leaveNote} style={({ pressed }) => pressed && styles.dim}>
+              <Text style={styles.ask}>{house.myNote ? `You told ${hosts}: ${house.myNote}` : `Anything ${hosts} should know?`}</Text>
+              <Text style={styles.line}>{house.myNote ? 'Tap to change it' : 'Allergies, a plus-one. Only they see it.'}</Text>
             </Pressable>
           ) : null}
-          {series ? <Text style={styles.line}>{series}</Text> : null}
-          <Text style={styles.line}>Organized by {event.organizerName}</Text>
-          {event.note ? <Text style={styles.note}>{event.note}</Text> : null}
-        </View>
 
-        {problem ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {problem}
-          </Text>
-        ) : null}
-
-        {confirmed ? (
-          <Section title="Are you coming?" hint={countLabel(event.counts)}>
-            <Chips
-              label="Your answer"
-              options={RSVP_OPTIONS}
-              value={event.myResponse}
-              disabled={action.busy}
-              onChange={(response) => void act(() => api.setRsvp(event.id, response === event.myResponse ? null : response))}
-            />
-            {going.length > 0 ? <Text style={styles.line}>Going: {going.join(', ')}</Text> : null}
-            {maybe.length > 0 ? <Text style={styles.line}>Maybe: {maybe.join(', ')}</Text> : null}
-            {no.length > 0 ? <Text style={styles.line}>Can’t make it: {no.join(', ')}</Text> : null}
-          </Section>
-        ) : null}
-
-        {event.polls.map((poll) => (
-          <Section
-            key={poll.id}
-            title={poll.kind === 'date' ? 'Which dates work?' : 'Vote'}
-            hint={poll.kind === 'date' ? (poll.closed ? 'The date has been chosen.' : 'Pick every date you could make.') : poll.closed ? 'Voting is closed.' : 'Choose one.'}>
-            <PollView
-              poll={poll}
-              event={event}
-              busy={action.busy}
-              onToggle={(option, on) => void act(() => api.vote(option.id, on))}
-              onPick={manager && !cancelled && poll.kind === 'date' && poll === datePoll ? pickDate : undefined}
-            />
-          </Section>
-        ))}
-
-        {!cancelled || event.attachments.length > 0 ? (
-          <Section title={`Pictures (${event.attachments.length})`}>
-            <MediaGrid attachments={event.attachments} />
-            {removable.map(({ item, index }) => (
-              <Button
-                key={item.id}
-                label={`Remove ${item.contentType === 'video/mp4' ? 'video' : 'photo'} ${index + 1}`}
-                variant="danger"
-                disabled={action.busy}
-                onPress={() => confirm('Remove this picture?', 'It will disappear for everyone.', 'Remove', () => void act(() => api.removeEventMedia(item.id)))}
+          {event.polls.map((poll) => (
+            <Section
+              key={poll.id}
+              title={poll.kind === 'date' ? 'Which dates work?' : 'Vote'}
+              hint={poll.kind === 'date' ? (poll.closed ? 'The date has been chosen.' : 'Pick every date you could make.') : poll.closed ? 'Voting is closed.' : 'Choose one.'}>
+              <PollView
+                poll={poll}
+                event={event}
+                busy={action.busy}
+                onToggle={(option, on) => void act(() => api.vote(option.id, on))}
+                onPick={manager && !cancelled && poll.kind === 'date' && poll === datePoll ? pickDate : undefined}
               />
-            ))}
-            {!cancelled && room ? (
-              <>
-                <AttachmentTray
-                  items={uploads.items}
-                  onPick={choose}
-                  onRemove={(key) => uploads.remove(key)}
-                  onRetry={(key) => uploads.retry(key)}
-                />
-                {uploads.mediaIds.length > 0 ? (
-                  <Button
-                    label={`Add ${uploads.mediaIds.length} to pictures`}
-                    busy={action.busy}
-                    disabled={uploads.uploading || uploads.stuck}
-                    onPress={addPictures}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </Section>
-        ) : null}
+            </Section>
+          ))}
 
-        {manager && !cancelled ? (
-          <Section title="Manage">
-            <Button
-              label="Edit details"
-              variant="quiet"
-              onPress={() => router.push({ pathname: '/edit-event/[eventId]', params: { eventId: event.id } })}
-            />
-            <Button label="Cancel this get-together" variant="danger" disabled={action.busy} onPress={() => cancelEvent(false)} />
-            {event.series ? <Button label="Cancel this and later ones" variant="danger" disabled={action.busy} onPress={() => cancelEvent(true)} /> : null}
-          </Section>
-        ) : null}
+          {over ? null : pictures}
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  close: { color: colors.brand, fontSize: 17, fontWeight: '600' },
   screen: { flex: 1, backgroundColor: colors.canvas },
-  body: { gap: 24, padding: 20, paddingBottom: 40 },
+  page: { flexGrow: 1, paddingBottom: 56 },
+  body: { gap: 28, padding: 20 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  head: { gap: 6 },
-  title: { color: colors.ink, fontSize: 26, fontWeight: '700' },
-  struck: { textDecorationLine: 'line-through' },
-  cancelled: { color: colors.danger, fontSize: 16, fontWeight: '600' },
-  when: { color: colors.brand, fontSize: 17, fontWeight: '600' },
-  line: { color: colors.quiet, fontSize: 16 },
+  words: { gap: 6 },
+  said: { color: colors.ink, fontSize: 25, fontWeight: '600', letterSpacing: -0.4, lineHeight: 32 },
+  details: { gap: 6 },
+  line: { color: colors.quiet, fontSize: 16, lineHeight: 22 },
   link: { color: colors.brand, fontSize: 16, textDecorationLine: 'underline' },
-  note: { color: colors.ink, fontSize: 17, lineHeight: 24, marginTop: 6 },
+  note: { color: colors.ink, fontSize: 17, lineHeight: 24 },
+  strong: { fontWeight: '700' },
+  ask: { color: colors.ink, fontSize: 17, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 15 },
+  dim: { opacity: 0.6 },
 });

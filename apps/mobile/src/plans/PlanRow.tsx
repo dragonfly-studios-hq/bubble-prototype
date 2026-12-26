@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeWhen, describeWhere } from '@/events/rules';
+import { nightStatus } from '@/hosting/rules';
 import { inViewerZone } from '@/home/rules';
 import { colors } from '@/theme';
 import { choicesFor, rsvpStatus } from './rules';
@@ -25,7 +26,8 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, flush, onOpen, on
   const shown = inViewerZone(event);
   const where = describeWhere(shown);
   const status = rsvpStatus(event.myResponse);
-  const asking = event.myResponse === null || choosing;
+  const night = nightStatus(event);
+  const asking = !night && (event.myResponse === null || choosing);
 
   function answer(response: RsvpResponse) {
     setChoosing(false);
@@ -45,9 +47,9 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, flush, onOpen, on
       </Pressable>
       <View style={styles.answer}>
         <Text style={styles.status}>
-          {status.emoji} {status.text}
+          {night ?? `${status.emoji} ${status.text}`}
         </Text>
-        {!asking && status.change ? (
+        {!asking && !night && status.change ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${status.change} for ${event.title}`}

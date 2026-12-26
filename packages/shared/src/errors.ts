@@ -47,11 +47,11 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/already connected/i, 'already_connected'],
   [/already on the List/i, 'already_listed'],
   [/not an active member/i, 'not_member'],
-  [/changed by someone else|pins changed/i, 'version_conflict'],
+  [/changed by someone else|pins changed|already has that/i, 'version_conflict'],
   [/can't send messages/i, 'cannot_message'],
-  [/Only a bubble admin|Only the author|Only the organizer|Use leave|row-level security|can only introduce|can’t introduce/i, 'forbidden'],
+  [/Only a bubble admin|Only the author|Only the organizer|Only the host|Only the guests|Use leave|row-level security|can only introduce|can’t introduce/i, 'forbidden'],
   [/not found|not available|no longer available|No referral available/i, 'not_found'],
-  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id|Keep the )/, 'invalid_input'],
+  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id|Keep the |You can open the door|You can thank|The door isn’t|This get-together is over|You’re the host)/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */

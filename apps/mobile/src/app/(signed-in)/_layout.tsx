@@ -9,6 +9,17 @@ import { PushEffects } from '@/notifications/PushEffects';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 
+function HeaderAction({ label, onPress }: { label: string; onPress(): void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}>
+      <Text style={styles.headerAction}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Introducing two guests starts on the plan, which sits in a frame. Screens above a frame get no back button of their own. */
+const fromPlan = (params: object | undefined) => !!params && 'among' in params;
+
 function Gate() {
   const { status, account, problem, refresh } = useAccount();
   const { signOut } = useAuth();
@@ -58,7 +69,7 @@ function Gate() {
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Get-together', headerBackTitle: 'Back', presentation: 'modal' }} />
+        <Stack.Screen name="event/[eventId]" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="edit-event/[eventId]"
           options={({ navigation }) => ({
@@ -66,18 +77,31 @@ function Gate() {
             title: 'Edit get-together',
             headerBackTitle: 'Cancel',
             // Opened from the plan frame, which has no back button of its own to show.
-            headerLeft: () => (
-              <Pressable accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={8} onPress={() => navigation.goBack()}>
-                <Text style={styles.headerAction}>Cancel</Text>
-              </Pressable>
-            ),
+            headerLeft: () => <HeaderAction label="Cancel" onPress={() => navigation.goBack()} />,
           })}
         />
         <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
-        <Stack.Screen name="introduce/[userId]" options={{ headerShown: true, title: 'Introduce', headerBackTitle: 'Back' }} />
+        <Stack.Screen
+          name="introduce/index"
+          options={({ navigation, route }) => ({
+            headerShown: true,
+            title: 'Introduce',
+            headerBackTitle: 'Back',
+            ...(fromPlan(route.params) && { presentation: 'modal', headerLeft: () => <HeaderAction label="Cancel" onPress={() => navigation.goBack()} /> }),
+          })}
+        />
+        <Stack.Screen
+          name="introduce/[userId]"
+          options={({ navigation, route }) => ({
+            headerShown: true,
+            title: 'Introduce',
+            headerBackTitle: 'Back',
+            ...(fromPlan(route.params) && { presentation: 'modal', headerLeft: () => <HeaderAction label="Back" onPress={() => navigation.goBack()} /> }),
+          })}
+        />
         <Stack.Screen name="add-people/[bubbleId]" options={{ headerShown: true, title: 'Add people', headerBackTitle: 'Back' }} />
         <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications', headerBackTitle: 'Back' }} />
       </Stack.Protected>
@@ -100,7 +124,7 @@ export default function Layout() {
 }
 
 const styles = StyleSheet.create({
-  headerAction: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+  headerAction: { color: colors.brand, fontSize: 17, fontWeight: '600', paddingHorizontal: 8 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   body: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '700' },

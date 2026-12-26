@@ -35,6 +35,9 @@ export type Database = {
 "add_event_media":
 { Args: { "p_event": string,"p_media": (string)[],"p_request": string }; Returns: Json
                            },
+"add_house_need":
+{ Args: { "p_event": string,"p_request": string,"p_title": string }; Returns: Json
+                           },
 "add_list_item":
 { Args: { "p_bubble": string,"p_category": string,"p_request": string,"p_title": string }; Returns: Json
                            },
@@ -43,6 +46,9 @@ export type Database = {
                            },
 "answer_question":
 { Args: { "p_key": string,"p_question": string }; Returns: Json
+                           },
+"arrive":
+{ Args: { "p_event": string,"p_here"?: boolean }; Returns: Json
                            },
 "begin_dm_upload":
 { Args: { "p_byte_size": number,"p_content_type": string,"p_duration_ms": number,"p_height": number,"p_recipient": string,"p_request": string,"p_width": number }; Returns: Json
@@ -55,6 +61,9 @@ export type Database = {
                            },
 "cancel_event":
 { Args: { "p_event": string,"p_following"?: boolean,"p_version": number }; Returns: Json
+                           },
+"claim_house_need":
+{ Args: { "p_need": string,"p_on": boolean }; Returns: Json
                            },
 "claim_invite_link":
 { Args: { "p_token": string }; Returns: Json
@@ -144,13 +153,16 @@ export type Database = {
 { Args: { "p_user": string }; Returns: Json
                            },
 "introduce":
-{ Args: { "p_other": string,"p_user": string }; Returns: Json
+{ Args: { "p_other": string,"p_user": string,"p_why"?: string }; Returns: Json
                            },
 "invite_connection":
 { Args: { "p_bubble": string,"p_user": string }; Returns: Json
                            },
 "join_with_link":
 { Args: { "p_token": string }; Returns: Json
+                           },
+"last_call":
+{ Args: { "p_event": string }; Returns: Json
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
@@ -172,6 +184,9 @@ export type Database = {
                            },
 "list_feed":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_bubble": string,"p_limit"?: number }; Returns: Json
+                           },
+"list_hosted":
+{ Args: { "p_limit"?: number }; Returns: Json
                            },
 "list_introduction_candidates":
 { Args: { "p_limit"?: number,"p_user": string }; Returns: Json
@@ -221,6 +236,9 @@ export type Database = {
 "notification_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"open_door":
+{ Args: { "p_event": string,"p_words"?: string }; Returns: Json
+                           },
 "operator_reports":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -244,6 +262,9 @@ export type Database = {
                            },
 "remove_event_media":
 { Args: { "p_media": string }; Returns: Json
+                           },
+"remove_house_need":
+{ Args: { "p_need": string }; Returns: Json
                            },
 "remove_list_item":
 { Args: { "p_item": string }; Returns: undefined
@@ -281,6 +302,9 @@ export type Database = {
 "save_profile":
 { Args: { "p_name": string }; Returns: undefined
                            },
+"say_to_guests":
+{ Args: { "p_event": string,"p_words": string }; Returns: Json
+                           },
 "send_chat":
 { Args: { "p_body": string,"p_bubble": string,"p_media"?: (string)[],"p_reply_to"?: string,"p_request": string }; Returns: Json
                            },
@@ -295,6 +319,12 @@ export type Database = {
                            },
 "set_chat_reaction":
 { Args: { "p_message": string,"p_on": boolean,"p_reaction": string }; Returns: Json
+                           },
+"set_cohost":
+{ Args: { "p_event": string,"p_on": boolean,"p_user": string }; Returns: Json
+                           },
+"set_guest_note":
+{ Args: { "p_event": string,"p_note": string }; Returns: Json
                            },
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
@@ -316,6 +346,9 @@ export type Database = {
                            },
 "stale_media":
 { Args: { "p_limit"?: number }; Returns: Json
+                           },
+"thank_host":
+{ Args: { "p_event": string,"p_note"?: string }; Returns: Json
                            },
 "unregister_device":
 { Args: { "p_token": string }; Returns: undefined
