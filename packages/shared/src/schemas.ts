@@ -59,8 +59,23 @@ export const eventMediaIds = z
   .array(z.guid())
   .min(1, 'Choose at least one file.')
   .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 4 files at a time.');
+/** What to look up on the map. */
+export const placeQuery = z.string().trim().min(2, 'Enter at least 2 characters to search for.').max(120, 'Use up to 120 characters to search for.');
+const placeResult = z.object({
+  name: z.string(),
+  address: z.string(),
+  label: z.string().min(1).max(200),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+export const placeSearchReply = z.object({ results: z.array(placeResult).max(8) });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
+/** Where a place is on the map. */
+export const mapPoint = z.object({
+  lat: z.number().min(-90, 'Choose a place on the map.').max(90, 'Choose a place on the map.'),
+  lng: z.number().min(-180, 'Choose a place on the map.').max(180, 'Choose a place on the map.'),
+});
 
 const eventDetails = {
   title: eventTitle,
@@ -91,6 +106,13 @@ export const createEventInput = z
     description: z.string().trim().max(2000, 'Use up to 2000 characters for the description.').default(''),
     timeZone: z.string().min(1, 'Choose a time zone.'),
     time: eventTime,
+    // With `times` and `durations`, every date has its own start and (optional) length, in the order of `dates`; a date
+    // without an entry starts at `time`. `durationMinutes` is then ignored. `placeCoord` and `placeCoords` (in the
+    // order of `places`) put the places on a map.
+    times: z.array(eventTime).max(EVENT_LIMITS.maxDates).optional(),
+    durations: z.array(eventLength.nullable()).max(EVENT_LIMITS.maxDates).optional(),
+    placeCoord: mapPoint.nullish(),
+    placeCoords: z.array(mapPoint.nullable()).max(EVENT_LIMITS.maxPlaces).optional(),
     dates: z
       .array(eventDate)
       .min(1, 'Choose a date.')
@@ -134,6 +156,9 @@ export const createEventInput = z
     if (!polling && v.pollCloses) ctx.addIssue({ code: 'custom', message: 'Choose no voting deadline for a plan without a poll.' });
     if (v.repeat && v.dates.length !== 1) ctx.addIssue({ code: 'custom', message: 'Choose one date to repeat.' });
     if (v.repeat && !v.count) ctx.addIssue({ code: 'custom', message: 'Choose 2–52 gatherings.' });
+    if ((v.times?.length ?? 0) > v.dates.length || (v.durations?.length ?? 0) > v.dates.length) {
+      ctx.addIssue({ code: 'custom', message: 'Choose a start time for each date.' });
+    }
     if (!v.repeat && v.count) ctx.addIssue({ code: 'custom', message: 'Choose how often it repeats.' });
   });
 
@@ -144,6 +169,7 @@ export const editEventInput = z
     eventId: id,
     ...eventDetails,
     placeOpen: z.boolean().default(false),
+    placeCoord: mapPoint.nullish(),
     date: eventDate.nullish(),
     time: eventTime.nullish(),
     version: z.number().int(),
@@ -238,6 +264,9 @@ export const eventSummary = z.object({
   // Null while the place is still being voted on (placeOpen) and for online plans.
   place: z.string().nullable(),
   placeOpen: z.boolean(),
+  // Where the place is on a map, when it was chosen from a search.
+  placeLat: z.number().nullish(),
+  placeLng: z.number().nullish(),
   organizerId: id,
   organizerName: z.string(),
   // The plan's post, where its replies live. Null for a repeating plan.
@@ -295,6 +324,10 @@ export const pollOption = z.object({
   label: z.string().nullable(),
   startsAt: timestamp.nullable(),
   localDate: z.string().nullable(),
+  // A date option may have its own length; a place option may be on a map.
+  durationMinutes: z.number().nullish(),
+  latitude: z.number().nullish(),
+  longitude: z.number().nullish(),
   chosen: z.boolean(),
   votes: z.number(),
   mine: z.boolean(),
@@ -635,6 +668,7 @@ export type LiveSignal = z.infer<typeof liveSignal>;
 export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
+export type PlaceResult = z.infer<typeof placeResult>;
 export type PollOption = z.infer<typeof pollOption>;
 export type CreateEventInput = z.input<typeof createEventInput>;
 export type EditEventInput = z.input<typeof editEventInput>;

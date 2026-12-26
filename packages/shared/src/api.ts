@@ -243,6 +243,12 @@ export function createApi(client: RpcClient) {
           p_reminder: v.reminderMinutes,
           p_cover: v.coverId ?? null,
           p_description: v.description,
+          p_times: v.times ?? null,
+          p_durations: v.durations ?? null,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
+          p_places_lat: v.placeCoords ? v.placeCoords.map((c) => c?.lat ?? null) : null,
+          p_places_lng: v.placeCoords ? v.placeCoords.map((c) => c?.lng ?? null) : null,
         },
         s.eventDetail,
       );
@@ -482,6 +488,8 @@ export function createApi(client: RpcClient) {
           p_time: v.time ?? null,
           p_duration_minutes: v.durationMinutes ?? null,
           p_version: v.version,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
         },
         s.eventDetail,
       );
@@ -587,3 +595,24 @@ export function createMediaApi(client: MediaClient) {
 
 const finished = z.object({ mediaId: z.guid(), state: z.literal('ready') });
 export type MediaApi = ReturnType<typeof createMediaApi>;
+
+/** Looking up places to put on a map, through the place-search function. */
+export function createPlaceApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to 8 matches for a name or address, best first. */
+    searchPlaces: async (query: string): Promise<s.PlaceResult[]> => {
+      const text = parseInput(s.placeQuery, query);
+      let response;
+      try {
+        response = await client.functions.invoke('place-search', { body: { query: text } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.placeSearchReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from place-search.');
+      return parsed.data.results;
+    },
+  };
+}
+export type PlaceApi = ReturnType<typeof createPlaceApi>;
