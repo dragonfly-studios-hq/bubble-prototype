@@ -6,7 +6,7 @@ import EditEvent from '@/app/(signed-in)/edit-event/[eventId]';
 import EventScreen from '@/app/(signed-in)/event/[eventId]';
 import Events from '@/app/(signed-in)/events/[bubbleId]';
 import NewEvent from '@/app/(signed-in)/new-event';
-import { cleanChoices, durationOptions } from '@/events/form';
+import { cleanChoices, durationOptions, zonedInstant } from '@/events/form';
 import {
   addDays,
   appendPage,
@@ -14,6 +14,7 @@ import {
   canRemovePicture,
   countLabel,
   describeWhen,
+  deviceTimeZone,
   formatClock,
   formatDay,
   pictureSlots,
@@ -27,6 +28,7 @@ jest.mock('@/lib/supabase', () => ({
   api: {
     createEvent: jest.fn(),
     getEvent: jest.fn(),
+    getPost: jest.fn(),
     listEvents: jest.fn(),
     setRsvp: jest.fn(),
     vote: jest.fn(),
@@ -78,6 +80,7 @@ const summary = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   durationMinutes: 120,
   locationKind: 'in_person',
   place: 'The Café',
+  placeOpen: false,
   organizerId: 'u-other',
   organizerName: 'Grace',
   series: null,
@@ -92,6 +95,7 @@ const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   version: 3,
   createdAt: '2030-01-01T00:00:00Z',
   editedAt: null,
+  reminderMinutes: 120,
   responses: [{ userId: 'u-other', name: 'Grace', response: 'yes' }],
   polls: [],
   attachments: [],
@@ -186,54 +190,100 @@ describe('events list', () => {
 describe('new event form', () => {
   it('asks for a title before it contacts the server', async () => {
     render(<NewEvent />);
-    fireEvent.press(screen.getByRole('button', { name: 'Create get-together' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     expect(await screen.findByText('Use 1–120 characters for the title.')).toBeTruthy();
     expect(mockApi.createEvent).not.toHaveBeenCalled();
   });
 
-  it('asks for a place when the get-together is in person', async () => {
+  it('asks for a place when the plan is in person', async () => {
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
-    fireEvent.press(screen.getByRole('button', { name: 'Create get-together' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     expect(await screen.findByText('Enter a place for the event.')).toBeTruthy();
   });
 
-  it('creates an online event with a link and no place, then opens it', async () => {
+  it('uses the start of the description as the title, and sends the 2 hour reminder by default', async () => {
+    mockApi.createEvent.mockResolvedValue(detail());
+    render(<NewEvent />);
+    fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Pizza night at mine.\nBring a topping!');
+    fireEvent.changeText(screen.getByLabelText('Place'), 'Mine');
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+    expect(mockApi.createEvent.mock.calls[0]![0]).toMatchObject({
+      title: 'Pizza night at mine',
+      description: 'Pizza night at mine.\nBring a topping!',
+      place: 'Mine',
+      places: [],
+      pollCloses: null,
+      reminderMinutes: 120,
+    });
+    expect(mockApi.createEvent.mock.calls[0]![0]).not.toHaveProperty('repeat');
+  });
+
+  it('creates an online plan with a link and no place, then opens it', async () => {
     mockApi.createEvent.mockResolvedValue(detail());
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Call');
     fireEvent.press(screen.getByRole('radio', { name: 'Online' }));
     fireEvent.changeText(screen.getByLabelText('Link'), 'https://meet.example.test/x');
-    fireEvent.press(screen.getByRole('button', { name: 'Create get-together' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: '00000000-0000-4000-8000-00000000e001' } }));
     const sent = mockApi.createEvent.mock.calls[0]![0];
-    expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Call', locationKind: 'online', place: null, link: 'https://meet.example.test/x', repeat: null, count: null, choices: [], time: '18:00' });
+    expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Call', locationKind: 'online', place: null, link: 'https://meet.example.test/x', choices: [], time: '18:00' });
     expect(sent.dates).toHaveLength(1);
   });
 
-  it('turns more than one date into a date poll and hides repeating', () => {
+  it('turns more than one date or place into polls, and doesn’t offer repeating', () => {
     render(<NewEvent />);
-    expect(screen.getByRole('radio', { name: 'Weekly' })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Add another date' }));
-    expect(screen.getByRole('button', { name: 'Ask for dates' })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Weekly' })).toBeNull();
+    expect(screen.queryByText('Voting closes')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Add another date' }));
+    expect(screen.getByRole('button', { name: 'Create plan and start polls' })).toBeTruthy();
+    expect(screen.getByText('Voting closes')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Remove Date option 2' }));
-    expect(screen.getByRole('button', { name: 'Create get-together' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
+    expect(screen.getByLabelText('Place option 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Place option 1'), 'Thai');
+    fireEvent.changeText(screen.getByLabelText('Place option 2'), 'Pizza');
+    expect(screen.getByRole('button', { name: 'Create plan and start polls' })).toBeTruthy();
   });
 
-  it('sends a repeat with its count, and only the filled-in vote options', async () => {
+  it('sends several places as a poll that closes a day before, and only the filled-in questions', async () => {
+    jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
+    try {
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
+      fireEvent.changeText(screen.getByLabelText('Place'), 'Thai');
+      fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
+      fireEvent.changeText(screen.getByLabelText('Place option 2'), 'Pizza');
+      fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Add a question' }));
+      fireEvent.changeText(screen.getByLabelText('Option 1'), 'Codenames');
+      fireEvent.changeText(screen.getByLabelText('Option 2'), 'Catan');
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan and start polls' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+      const sent = mockApi.createEvent.mock.calls[0]![0];
+      expect(sent).toMatchObject({ place: null, places: ['Thai', 'Pizza'], choices: ['Codenames', 'Catan'] });
+      expect(new Date(sent.pollCloses!).getTime()).toBe(zonedInstant(sent.dates[0]!, '18:00', deviceTimeZone()).getTime() - 86_400_000);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('changes the reminder from a bubble menu', async () => {
     mockApi.createEvent.mockResolvedValue(detail());
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Walk');
     fireEvent.changeText(screen.getByLabelText('Place'), 'Park');
-    fireEvent.press(screen.getByRole('radio', { name: 'Weekly' }));
-    fireEvent.changeText(screen.getByLabelText('How many gatherings in total'), '6');
-    fireEvent.press(screen.getByRole('button', { name: 'Add a vote' }));
-    fireEvent.changeText(screen.getByLabelText('Option 1'), 'Hill');
-    fireEvent.changeText(screen.getByLabelText('Option 2'), 'River');
-    fireEvent.press(screen.getByRole('button', { name: 'Create series' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Reminder: 2 hours before' }));
+    fireEvent.press(screen.getByRole('menuitem', { name: 'No reminder' }));
+    expect(screen.getByRole('button', { name: 'Reminder: No reminder' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
-    expect(mockApi.createEvent.mock.calls[0]![0]).toMatchObject({ repeat: 'weekly', count: 6, choices: ['Hill', 'River'] });
+    expect(mockApi.createEvent.mock.calls[0]![0].reminderMinutes).toBeNull();
   });
 
   it('retries a dropped request with the same id and uses a new one after an edit', async () => {
@@ -241,9 +291,9 @@ describe('new event form', () => {
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
     fireEvent.changeText(screen.getByLabelText('Place'), 'Café');
-    fireEvent.press(screen.getByRole('button', { name: 'Create get-together' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     expect(await screen.findByText('Check your connection.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Create get-together' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalledTimes(2));
     expect(mockApi.createEvent.mock.calls[1]![0].requestId).toBe(mockApi.createEvent.mock.calls[0]![0].requestId);
   });
@@ -289,6 +339,35 @@ describe('event screen', () => {
     expect(await screen.findAllByText('Pick this date')).toHaveLength(2);
   });
 
+  it('pins the place poll over the replies, and lets the host decide it after voting closes', async () => {
+    mockRole = 'admin';
+    const polls = [
+      {
+        id: 'p-9',
+        kind: 'place' as const,
+        closed: false,
+        closesAt: '2020-01-02T00:00:00Z',
+        options: [option('o-1', { label: 'Thai', votes: 1 }), option('o-2', { label: 'Pizza', votes: 1 })],
+      },
+    ];
+    mockApi.getEvent.mockResolvedValue(detail({ status: 'confirmed', place: null, placeOpen: true, postId: '00000000-0000-4000-8000-0000000000a1', polls }));
+    mockApi.getPost.mockResolvedValue({
+      post: { id: '00000000-0000-4000-8000-0000000000a1', bubbleId: '00000000-0000-4000-8000-00000000b001', kind: 'plan', body: 'Dinner somewhere nice', version: 1, authorId: 'u-other', authorName: 'Grace', createdAt: '2030-01-01T00:00:00Z', editedAt: null, replyCount: 1, reactions: [], activity: null, attachments: [] },
+      replies: [{ id: '00000000-0000-4000-8000-0000000000c1', postId: '00000000-0000-4000-8000-0000000000a1', parentId: null, body: 'Thai for me', authorId: 'u-other', authorName: 'Grace', createdAt: '2030-01-01T01:00:00Z', reactions: [] }],
+    });
+    mockApi.finalizeEvent.mockResolvedValue(detail());
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
+    render(<EventScreen />);
+    expect(await screen.findByText('Where should we meet?')).toBeTruthy();
+    expect(await screen.findByText('Thai for me')).toBeTruthy();
+    expect(screen.getByText('Place to be decided')).toBeTruthy();
+    expect(screen.getByText('Dinner somewhere nice')).toBeTruthy();
+    expect(screen.getByText(/Voting is closed with a tie/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: /Pick Pizza/ }));
+    await waitFor(() => expect(mockApi.finalizeEvent).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 'o-2', 3));
+    alert.mockRestore();
+  });
+
   it('confirms before picking a date, then sends the version it saw', async () => {
     mockRole = 'admin';
     const polls = [{ id: 'p-1', kind: 'date' as const, closed: false, options: [option('o-2', { startsAt: '2030-03-03T18:30:00Z', localDate: '2030-03-03' })] }];
@@ -308,7 +387,7 @@ describe('event screen', () => {
     mockApi.cancelEvent.mockRejectedValue(new BubbleError('version_conflict', 'This was changed by someone else. Review it and try again.'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
     render(<EventScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Cancel this get-together' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Cancel this plan' }));
     expect(await screen.findByText(/changed by someone else/)).toBeTruthy();
     expect(mockApi.cancelEvent).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 3, false);
     await waitFor(() => expect(mockApi.getEvent).toHaveBeenCalledTimes(2));

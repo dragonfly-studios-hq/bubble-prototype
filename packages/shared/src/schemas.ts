@@ -18,7 +18,7 @@ export const role = z.enum(['admin', 'member']);
 export const decision = z.enum(['approve', 'decline']);
 export const requestId = z.uuid('A request id is required.');
 
-export const postKind = z.enum(['update', 'major_update', 'activity']);
+export const postKind = z.enum(['update', 'major_update', 'activity', 'plan']);
 // Limits from the design: 4 files per post, 20 MB each after compression, 30 s videos. The server enforces them too.
 export const MEDIA_LIMITS = { maxFiles: 4, maxBytes: 20 * 1024 * 1024, maxVideoMs: 30_000 } as const;
 export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4']);
@@ -37,7 +37,9 @@ export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
 // Events. Limits mirror the server so forms fail fast.
-export const EVENT_LIMITS = { maxDates: 10, maxChoices: 10, maxPictures: 20, picturesPerAdd: 4 } as const;
+export const EVENT_LIMITS = { maxDates: 10, maxPlaces: 10, maxChoices: 10, maxPictures: 20, picturesPerAdd: 4 } as const;
+/** A plan reminds people this long before it starts unless the host chooses otherwise. */
+export const DEFAULT_REMINDER_MINUTES = 120;
 export const eventLocationKind = z.enum(['in_person', 'online']);
 export const eventRepeat = z.enum(['daily', 'weekly', 'fortnightly', 'monthly']);
 export const eventScope = z.enum(['upcoming', 'proposed', 'past']);
@@ -58,6 +60,7 @@ export const eventMediaIds = z
   .min(1, 'Choose at least one file.')
   .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 4 files at a time.');
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
+const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 
 const eventDetails = {
   title: eventTitle,
@@ -67,17 +70,25 @@ const eventDetails = {
   link: eventLink.nullish(),
   durationMinutes: eventLength.nullish(),
 };
-function placeRules(v: { locationKind: string; place?: string | null; link?: string | null }, ctx: z.RefinementCtx) {
-  if (v.locationKind === 'in_person' && !v.place) ctx.addIssue({ code: 'custom', message: 'Enter a place for the event.' });
+function placeRules(
+  v: { locationKind: string; place?: string | null; link?: string | null; places?: string[]; placeOpen?: boolean },
+  ctx: z.RefinementCtx,
+) {
+  const voting = (v.places?.length ?? 0) > 0 || v.placeOpen === true;
+  if (v.locationKind === 'in_person' && !v.place && !voting) ctx.addIssue({ code: 'custom', message: 'Enter a place for the event.' });
   if (v.locationKind === 'online' && !v.link) ctx.addIssue({ code: 'custom', message: 'Enter a link for the event.' });
 }
 
-/** One date makes a confirmed gathering; 2–10 dates make a date poll the organizer finalizes. `repeat` and `count`
- *  need exactly one date. `choices` adds a poll (2–10 options) to every gathering. */
+/** One date and one place make a confirmed plan. 2–10 dates and/or 2–10 places (in person only) make polls that
+ *  close at `pollCloses`, a time before the plan starts; the host decides after that. `description` is what the host
+ *  wrote about the plan; it becomes the plan's post. `reminderMinutes` is how long before the start people are
+ *  reminded (null: never). `repeat` and `count` still work but the app no longer offers them, and a repeating plan
+ *  takes one date, no places and no poll. `choices` adds a poll (2–10 options) to every gathering. */
 export const createEventInput = z
   .object({
     bubbleId: id,
     ...eventDetails,
+    description: z.string().trim().max(2000, 'Use up to 2000 characters for the description.').default(''),
     timeZone: z.string().min(1, 'Choose a time zone.'),
     time: eventTime,
     dates: z
@@ -85,6 +96,21 @@ export const createEventInput = z
       .min(1, 'Choose a date.')
       .max(EVENT_LIMITS.maxDates, 'Choose up to 10 dates.')
       .refine((v) => new Set(v).size === v.length, 'Choose different dates.'),
+    places: z
+      .array(placeLabel)
+      .max(EVENT_LIMITS.maxPlaces, 'Choose 2–10 places, or enter one.')
+      .default([])
+      .refine((v) => v.length !== 1, 'Choose 2–10 places, or enter one.')
+      .refine((v) => new Set(v.map((c) => c.toLowerCase())).size === v.length, 'Choose different places.'),
+    pollCloses: z.iso.datetime({ offset: true, message: 'Choose when voting closes.' }).nullish(),
+    reminderMinutes: z
+      .number()
+      .int()
+      .min(5, 'Choose when to remind people.')
+      .max(10080, 'Choose when to remind people.')
+      .nullable()
+      .default(DEFAULT_REMINDER_MINUTES),
+    coverId: z.guid().nullish(),
     repeat: eventRepeat.nullish(),
     count: z.number().int().min(2, 'Choose 2–52 gatherings.').max(52, 'Choose 2–52 gatherings.').nullish(),
     choices: z
@@ -97,16 +123,27 @@ export const createEventInput = z
   })
   .superRefine((v, ctx) => {
     placeRules(v, ctx);
+    if (v.places.length > 0 && v.locationKind !== 'in_person') {
+      ctx.addIssue({ code: 'custom', message: 'Choose in person to let people vote on places.' });
+    }
+    if (v.places.length > 0 && v.place) {
+      ctx.addIssue({ code: 'custom', message: 'Enter a place, or let people vote on several.' });
+    }
+    const polling = v.dates.length > 1 || v.places.length > 1;
+    if (polling && !v.pollCloses) ctx.addIssue({ code: 'custom', message: 'Choose when voting closes.' });
+    if (!polling && v.pollCloses) ctx.addIssue({ code: 'custom', message: 'Choose no voting deadline for a plan without a poll.' });
     if (v.repeat && v.dates.length !== 1) ctx.addIssue({ code: 'custom', message: 'Choose one date to repeat.' });
     if (v.repeat && !v.count) ctx.addIssue({ code: 'custom', message: 'Choose 2–52 gatherings.' });
     if (!v.repeat && v.count) ctx.addIssue({ code: 'custom', message: 'Choose how often it repeats.' });
   });
 
-/** A confirmed gathering needs `date` and `time` (they may change); a proposed one takes neither. */
+/** A confirmed gathering needs `date` and `time` (they may change); a proposed one takes neither. `placeOpen` says the
+ *  place is still being voted on, so it may stay empty. */
 export const editEventInput = z
   .object({
     eventId: id,
     ...eventDetails,
+    placeOpen: z.boolean().default(false),
     date: eventDate.nullish(),
     time: eventTime.nullish(),
     version: z.number().int(),
@@ -183,6 +220,33 @@ export const attachment = z.object({
   height: z.number().nullable(),
 });
 export const uploadReservation = z.object({ mediaId: id, path: z.string() });
+export const eventSeries = z.object({ id, frequency: eventRepeat, number: z.number(), count: z.number() });
+export const rsvpCounts = z.object({ yes: z.number(), maybe: z.number(), no: z.number() });
+/** What lists show. Counts include current members only. */
+export const eventSummary = z.object({
+  id,
+  bubbleId: id,
+  title: z.string(),
+  status: eventStatus,
+  // Null until a proposed gathering gets its date.
+  startsAt: timestamp.nullable(),
+  timeZone: z.string(),
+  localDate: z.string().nullable(),
+  localTime: z.string(),
+  durationMinutes: z.number().nullable(),
+  locationKind: eventLocationKind,
+  // Null while the place is still being voted on (placeOpen) and for online plans.
+  place: z.string().nullable(),
+  placeOpen: z.boolean(),
+  organizerId: id,
+  organizerName: z.string(),
+  // The plan's post, where its replies live. Null for a repeating plan.
+  postId: id.nullish(),
+  cover: attachment.nullish(),
+  series: eventSeries.nullable(),
+  myResponse: rsvpResponse.nullable(),
+  counts: rsvpCounts,
+});
 export const post = z.object({
   id,
   bubbleId: id,
@@ -196,6 +260,8 @@ export const post = z.object({
   replyCount: z.number(),
   reactions,
   activity: activity.nullable(),
+  // A summary of the plan, on a post of kind 'plan'.
+  plan: eventSummary.nullish(),
   attachments: z.array(attachment),
 });
 export const reply = z.object({
@@ -222,28 +288,6 @@ export const recommendation = z.object({
 });
 export const recommendationPage = z.object({ items: z.array(recommendation), nextCursor: feedCursor.nullable() });
 
-export const eventSeries = z.object({ id, frequency: eventRepeat, number: z.number(), count: z.number() });
-export const rsvpCounts = z.object({ yes: z.number(), maybe: z.number(), no: z.number() });
-/** What lists show. Counts include current members only. */
-export const eventSummary = z.object({
-  id,
-  bubbleId: id,
-  title: z.string(),
-  status: eventStatus,
-  // Null until a proposed gathering gets its date.
-  startsAt: timestamp.nullable(),
-  timeZone: z.string(),
-  localDate: z.string().nullable(),
-  localTime: z.string(),
-  durationMinutes: z.number().nullable(),
-  locationKind: eventLocationKind,
-  place: z.string().nullable(),
-  organizerId: id,
-  organizerName: z.string(),
-  series: eventSeries.nullable(),
-  myResponse: rsvpResponse.nullable(),
-  counts: rsvpCounts,
-});
 export const pollVoter = z.object({ userId: id, name: z.string() });
 export const pollOption = z.object({
   id,
@@ -256,7 +300,14 @@ export const pollOption = z.object({
   mine: z.boolean(),
   voters: z.array(pollVoter),
 });
-export const poll = z.object({ id, kind: z.enum(['date', 'choice']), closed: z.boolean(), options: z.array(pollOption) });
+export const poll = z.object({
+  id,
+  kind: z.enum(['date', 'place', 'choice']),
+  closed: z.boolean(),
+  // When voting stops; null when it never does. After it, the host decides.
+  closesAt: timestamp.nullish(),
+  options: z.array(pollOption),
+});
 export const eventResponse = z.object({ userId: id, name: z.string(), response: rsvpResponse });
 export const eventAttachment = attachment.extend({ ownerId: id });
 export const eventDetail = eventSummary.extend({
@@ -265,6 +316,8 @@ export const eventDetail = eventSummary.extend({
   version: z.number(),
   createdAt: timestamp,
   editedAt: timestamp.nullable(),
+  // Minutes before the start that members are reminded; null for none.
+  reminderMinutes: z.number().nullable(),
   responses: z.array(eventResponse),
   polls: z.array(poll),
   attachments: z.array(eventAttachment),

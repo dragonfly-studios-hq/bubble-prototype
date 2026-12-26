@@ -271,6 +271,7 @@ describe('events against the real migration', () => {
   let bubbleId: string;
   const asked = (n: number) => `20000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const soon = () => new Date(Date.now() + 3_600_000).toISOString();
   const base = { timeZone: 'UTC', time: '18:30', locationKind: 'in_person' as const, place: 'The park' };
 
   beforeAll(async () => {
@@ -309,6 +310,7 @@ describe('events against the real migration', () => {
   it('polls for a date, votes, and lets only the organizer finalize', async () => {
     const proposed = await bob.createEvent({
       ...base, bubbleId, title: 'Game night', dates: [day(12), day(10), day(11)], requestId: asked(3), choices: ['Catan', 'Chess'],
+      pollCloses: soon(),
     });
     expect(proposed).toMatchObject({ status: 'proposed', startsAt: null, localDate: null });
     expect(proposed.polls.map((p) => p.kind)).toEqual(['choice', 'date']);
@@ -328,7 +330,7 @@ describe('events against the real migration', () => {
   });
 
   it('finalizes a poll, closes voting and then takes RSVPs', async () => {
-    const proposed = await bob.createEvent({ ...base, bubbleId, title: 'Hike', dates: [day(20), day(21)], requestId: asked(4) });
+    const proposed = await bob.createEvent({ ...base, bubbleId, title: 'Hike', dates: [day(20), day(21)], requestId: asked(4), pollCloses: soon() });
     const [first, second] = proposed.polls[0]!.options;
     expect(await code(bob.setRsvp(proposed.id, 'yes'))).toBe('invalid_input');
     expect(await code(bob.finalizeEvent(proposed.id, second!.id, 9))).toBe('version_conflict');
@@ -338,6 +340,37 @@ describe('events against the real migration', () => {
     expect(confirmed.polls[0]!.options.map((o) => o.chosen)).toEqual([false, true]);
     expect(await code(cara.vote(first!.id))).toBe('invalid_input');
     expect((await cara.setRsvp(proposed.id, 'maybe')).myResponse).toBe('maybe');
+  });
+
+  it('makes a plan with a conversation, a place poll and a host-set reminder', async () => {
+    const plan = await bob.createEvent({
+      ...base, bubbleId, title: 'Dinner', place: null, dates: [day(14), day(15)], places: ['Luigi\'s', 'Thai House'],
+      pollCloses: soon(), reminderMinutes: 60, description: 'Somewhere nice', requestId: asked(20),
+    });
+    expect(plan).toMatchObject({ status: 'proposed', place: null, placeOpen: true, reminderMinutes: 60 });
+    expect(plan.polls.map((p) => [p.kind, p.closesAt !== null])).toEqual([['date', true], ['place', true]]);
+    const thread = await cara.getPost(plan.postId!);
+    expect(thread.post).toMatchObject({ kind: 'plan', body: 'Somewhere nice', plan: { id: plan.id, title: 'Dinner' } });
+    expect((await cara.getEvent(plan.id)).reminderMinutes).toBe(60);
+
+    const [luigi, thai] = plan.polls[1]!.options;
+    await cara.vote(luigi!.id);
+    const both = await cara.vote(thai!.id);
+    expect(both.polls[1]!.options.map((o) => o.mine)).toEqual([true, true]);
+    const decided = await bob.finalizeEvent(plan.id, thai!.id, 1);
+    expect(decided).toMatchObject({ place: 'Thai House', placeOpen: false, status: 'proposed' });
+    expect(decided.polls[1]).toMatchObject({ closed: true });
+  });
+
+  it('refuses a poll without a deadline, and a reminder out of range', async () => {
+    const poll = { ...base, bubbleId, dates: [day(30), day(31)], requestId: asked(21) };
+    expect(await code(bob.createEvent({ ...poll, title: 'No deadline' }))).toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...poll, title: 'Too late', pollCloses: new Date(Date.now() + 40 * 86_400_000).toISOString() })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Reminder', dates: [day(30)], reminderMinutes: 2, requestId: asked(22) })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'One place', place: null, dates: [day(30)], places: ['A'], requestId: asked(23) })))
+      .toBe('invalid_input');
   });
 
   it('creates a weekly series whose gatherings have their own answers, and cancels the rest', async () => {
@@ -455,7 +488,9 @@ describe('home against the real migration', () => {
     // PGlite's clock ticks in milliseconds; a reply in the same tick would not count as newer.
     await new Promise((resolve) => setTimeout(resolve, 5));
     await bob.addReply({ postId: older.id, body: 'Bumped', requestId: asked(6) });
-    const recent = (await bob.getHome(10)).recent.flatMap((t) => (t.source === 'bubble' && t.bubbleId === brunch ? [t] : []));
+    const recent = (await bob.getHome(10)).recent.flatMap((t) =>
+      t.source === 'bubble' && t.bubbleId === brunch && t.post.kind !== 'plan' ? [t] : [],
+    );
     expect(recent.map((t) => [t.post.body, t.source, t.bubbleName])).toEqual([
       ['Older', 'bubble', 'Home brunch'],
       ['Newer', 'bubble', 'Home brunch'],

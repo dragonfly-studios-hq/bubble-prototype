@@ -50,9 +50,9 @@ function Gate() {
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="feed/[id]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
-        <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New plan', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Events', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Get-together', headerBackTitle: 'Back', presentation: 'modal' }} />
+        <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Plan', headerBackTitle: 'Back', presentation: 'modal' }} />
         <Stack.Screen
           name="edit-event/[eventId]"
           options={({ navigation }) => ({

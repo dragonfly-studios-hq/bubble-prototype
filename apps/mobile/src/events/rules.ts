@@ -1,4 +1,4 @@
-import type { EventDetail, EventPage, EventRepeat, EventScope, EventSummary, RsvpResponse } from '@bubble/shared';
+import type { EventDetail, EventPage, EventRepeat, EventScope, EventSummary, Poll, RsvpResponse } from '@bubble/shared';
 
 export const RSVP_OPTIONS: { key: RsvpResponse; label: string }[] = [
   { key: 'yes', label: 'Yes' },
@@ -82,8 +82,37 @@ export function describeWhen(
   return event.timeZone === viewerZone ? base : `${base} (${zoneName(event.timeZone)} time)`;
 }
 
-export const describeWhere = (event: Pick<EventSummary, 'locationKind' | 'place'>) =>
-  event.locationKind === 'online' ? 'Online' : (event.place ?? '');
+export const describeWhere = (event: Pick<EventSummary, 'locationKind' | 'place'> & { placeOpen?: boolean }) =>
+  event.locationKind === 'online' ? 'Online' : (event.place ?? (event.placeOpen ? 'Place to be decided' : ''));
+
+/** Whether people can still vote: the poll is undecided and its deadline, if any, hasn't passed. */
+export const votingOpen = (poll: Pick<Poll, 'closed' | 'closesAt'>, now = new Date()) =>
+  !poll.closed && !(poll.closesAt && new Date(poll.closesAt).getTime() <= now.getTime());
+
+/** The options with the most votes, when at least one vote was cast. More than one means a tie. */
+export function leaders(poll: Pick<Poll, 'options'>) {
+  const top = Math.max(0, ...poll.options.map((o) => o.votes));
+  return top === 0 ? [] : poll.options.filter((o) => o.votes === top);
+}
+
+/** 'Mar 3, 6:30 PM' in the viewer's own time zone, for when voting closes. */
+export function formatDeadline(iso: string) {
+  const date = new Date(iso);
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${formatClock(toTimeString(date))}`;
+}
+
+/**
+ * One line under a poll: when it closes, or what the host should do once it has.
+ * `host` is true for whoever can decide the poll.
+ */
+export function pollNote(poll: Pick<Poll, 'closed' | 'closesAt' | 'options'>, host: boolean, now = new Date()) {
+  if (poll.closed) return 'Decided.';
+  if (votingOpen(poll, now)) return poll.closesAt ? `Voting closes ${formatDeadline(poll.closesAt)}.` : null;
+  const top = leaders(poll);
+  if (!host) return 'Voting is closed. The host will decide.';
+  if (top.length === 0) return 'Voting is closed and nobody voted. It’s your call.';
+  return top.length > 1 ? 'Voting is closed with a tie. It’s your call.' : 'Voting is closed. Pick the winner, or choose another.';
+}
 
 export const describeSeries = (series: EventSummary['series']) =>
   series

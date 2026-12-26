@@ -62,6 +62,7 @@ function Form({ event }: { event: EventDetail }) {
       note: draft.note,
       locationKind: draft.kind,
       place: draft.kind === 'in_person' ? draft.place : null,
+      placeOpen: event.placeOpen && draft.kind === 'in_person' && !draft.place.trim(),
       link: draft.kind === 'online' ? draft.link : null,
       durationMinutes: durationToMinutes(draft.duration),
       date: confirmed ? date : null,

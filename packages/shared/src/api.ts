@@ -238,6 +238,11 @@ export function createApi(client: RpcClient) {
           p_repeat: v.repeat ?? null,
           p_count: v.count ?? null,
           p_choices: v.choices,
+          p_places: v.places,
+          p_poll_closes: v.pollCloses ?? null,
+          p_reminder: v.reminderMinutes,
+          p_cover: v.coverId ?? null,
+          p_description: v.description,
         },
         s.eventDetail,
       );
@@ -457,7 +462,8 @@ export function createApi(client: RpcClient) {
       ),
     /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
     vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
-    /** Organizer or a bubble admin picks the winning date of a proposed gathering. */
+    /** The organizer or a bubble admin picks the winner of the date poll or the place poll, at any time, whatever the
+     *  votes say; that is how a tie or an unfinished poll is settled. */
     finalizeEvent: async (eventId: string, optionId: string, version: number) =>
       call('finalize_event', { p_event: eventId, p_option: optionId, p_version: version }, s.eventDetail),
     /** Changes this gathering only. version is the one the editor loaded. */

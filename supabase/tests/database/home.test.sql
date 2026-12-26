@@ -72,7 +72,7 @@ select tests.act_as(2);
 insert into tests.kv select 'e1', (public.create_event(tests.get('bubble'), 'Pizza night', 'in_person', 'UTC', '19:30',
   array[current_date + 10], tests.req(1), '', 'Bob''s place', null, 90, null, null, array['Thai', 'Pizza']))->>'id';
 insert into tests.kv select 'e2', (public.create_event(tests.get('bubble'), 'Games night', 'in_person', 'UTC', '19:30',
-  array[current_date + 12, current_date + 13], tests.req(2), '', 'Bob''s place'))->>'id';
+  array[current_date + 12, current_date + 13], tests.req(2), '', 'Bob''s place', p_poll_closes => now() + interval '5 days'))->>'id';
 select tests.act_as(1);
 select is(tests.kinds(), 'poll,poll', 'a dated gathering asks only for a vote, never for an RSVP, and an undated one for a date vote');
 select is(public.get_home() -> 'actions' -> 1 ->> 'pollKind', 'date', 'the undated gathering asks for a date vote');
@@ -141,7 +141,7 @@ select tests.act_as(3);
 select is(public.get_home() -> 'recent', '[]'::jsonb, 'other bubbles’ threads stay private');
 select tests.act_as(2);
 select public.delete_post(tests.get('p2'));
-select is(jsonb_array_length(public.get_home() -> 'recent'), 1, 'a deleted post leaves Home');
+select is((select count(*)::int from jsonb_array_elements(public.get_home() -> 'recent') r where coalesce(r -> 'post' ->> 'kind', '') <> 'plan'), 1, 'a deleted post leaves Home');
 
 -- Pins --------------------------------------------------------------------------------------------------------------
 select tests.act_as(1);

@@ -24,3 +24,75 @@ export const durationToKey = (minutes: number | null): DurationKey => (minutes =
 
 /** Blank option boxes are ignored, so people can leave spare ones empty. */
 export const cleanChoices = (choices: string[]) => choices.map((c) => c.trim()).filter(Boolean);
+
+export type ReminderKey = 'none' | '15' | '60' | '120' | '1440';
+export const REMINDERS: { key: ReminderKey; label: string }[] = [
+  { key: 'none', label: 'No reminder' },
+  { key: '15', label: '15 minutes before' },
+  { key: '60', label: '1 hour before' },
+  { key: '120', label: '2 hours before' },
+  { key: '1440', label: '1 day before' },
+];
+export const DEFAULT_REMINDER: ReminderKey = '120';
+export const reminderToMinutes = (key: ReminderKey) => (key === 'none' ? null : Number(key));
+
+/** 'N minutes before' in whole units, for any reminder the server holds. */
+export function reminderText(minutes: number) {
+  if (minutes % 1440 === 0) return `${minutes / 1440} ${minutes === 1440 ? 'day' : 'days'} before`;
+  if (minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'} before`;
+  return `${minutes} minutes before`;
+}
+
+/** The plan's title when the host skipped it: the first line of the description, cut at a word. */
+export function titleFromDescription(description: string, max = 60) {
+  const line = description.trim().split('\n')[0]?.trim() ?? '';
+  if (line.length <= max) return line.replace(/[.!?]+$/, '');
+  const cut = line.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20)).trimEnd()}…`;
+}
+
+// How far the zone's wall clock is ahead of UTC at that instant, in milliseconds.
+function zoneOffset(at: number, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(new Date(at));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(at / 1000) * 1000;
+}
+
+/** The instant a wall-clock date and time ('YYYY-MM-DD', 'HH:MM') happens in a time zone. */
+export function zonedInstant(date: string, time: string, zone: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [h, min] = time.split(':').map(Number);
+  const wall = Date.UTC(y!, m! - 1, d!, h!, min!);
+  const first = wall - zoneOffset(wall, zone);
+  // Across a daylight-saving change the first guess can be an hour out, so check it once more.
+  return new Date(wall - zoneOffset(first, zone));
+}
+
+export type DeadlineKey = 'day-before' | 'week';
+export const DEADLINES: { key: DeadlineKey; label: string }[] = [
+  { key: 'day-before', label: '1 day before the plan' },
+  { key: 'week', label: 'In 7 days' },
+];
+const DAY = 86_400_000;
+
+/**
+ * When voting closes for a preset, or null when that moment has passed or isn't before the earliest date,
+ * which the server would refuse.
+ */
+export function pollDeadline(key: DeadlineKey, dates: string[], time: string, zone: string, now = new Date()) {
+  const earliest = dates
+    .map((date) => zonedInstant(date, time, zone))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!earliest) return null;
+  const at = key === 'day-before' ? new Date(earliest.getTime() - DAY) : new Date(now.getTime() + 7 * DAY);
+  return at.getTime() > now.getTime() && at.getTime() < earliest.getTime() ? at : null;
+}

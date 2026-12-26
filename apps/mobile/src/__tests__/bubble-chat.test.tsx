@@ -102,6 +102,35 @@ describe('bubble screen', () => {
     fireEvent.press(await screen.findByText('Message p-1'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p-1' } });
   });
+
+  it('shows a plan as a card that opens the plan, not the thread', async () => {
+    const plan = {
+      id: 'e-1',
+      bubbleId: 'b-1',
+      title: 'Pizza night',
+      status: 'proposed' as const,
+      startsAt: null,
+      timeZone: 'UTC',
+      localDate: null,
+      localTime: '18:30',
+      durationMinutes: null,
+      locationKind: 'in_person' as const,
+      place: null,
+      placeOpen: true,
+      organizerId: 'u-other',
+      organizerName: 'Grace',
+      series: null,
+      myResponse: null,
+      counts: { yes: 0, maybe: 0, no: 0 },
+    };
+    mockApi.listFeed.mockResolvedValue({ items: [post('p-1', at(0), { kind: 'plan', body: 'Pizza night', plan })], nextCursor: null });
+    render(<Feed />);
+    expect(await screen.findByText('Voting is open')).toBeTruthy();
+    expect(screen.getByText(/Place to be decided/)).toBeTruthy();
+    expect(screen.getAllByText('Pizza night')).toHaveLength(1);
+    fireEvent.press(screen.getByRole('button', { name: /Open plan$/ }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: 'e-1' } });
+  });
 });
 
 describe('chat composer', () => {
