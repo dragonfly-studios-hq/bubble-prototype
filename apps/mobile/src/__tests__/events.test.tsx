@@ -286,6 +286,22 @@ describe('new event form', () => {
     expect(mockApi.createEvent.mock.calls[0]![0].reminderMinutes).toBeNull();
   });
 
+  it('explains polls behind an info button, and keeps notes out of the way until asked for', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockApi.createEvent.mockResolvedValue(detail());
+    render(<NewEvent />);
+    fireEvent.press(screen.getByRole('button', { name: 'About When' }));
+    expect(alert).toHaveBeenCalledWith('When', expect.stringContaining('everyone votes'));
+    expect(screen.queryByLabelText('Notes')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Add notes' }));
+    fireEvent.changeText(screen.getByLabelText('Notes'), 'Park on Pine');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Walk');
+    fireEvent.changeText(screen.getByLabelText('Place'), 'Park');
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+    await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+    expect(mockApi.createEvent.mock.calls[0]![0].note).toBe('Park on Pine');
+  });
+
   it('retries a dropped request with the same id and uses a new one after an edit', async () => {
     mockApi.createEvent.mockRejectedValueOnce(new BubbleError('network', 'Check your connection.')).mockResolvedValue(detail());
     render(<NewEvent />);

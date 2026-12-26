@@ -28,25 +28,28 @@ import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Backdrop, Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
+import { InfoButton } from '@/ui/InfoButton';
 import { useAction } from '@/ui/useAction';
 import { useRequestId } from '@/ui/useRequestId';
 
 const { maxDates, maxPlaces, maxChoices } = schemas.EVENT_LIMITS;
 
-function Card({ icon, title, hint, children }: { icon: string; title: string; hint?: string; children: ReactNode }) {
+function Section({ icon, title, info, children }: { icon: string; title: string; info?: string; children: ReactNode }) {
   return (
-    <Glass style={styles.card}>
-      <View style={styles.cardHead}>
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
         <Icon name={icon} size={18} color={colors.ink} />
-        <Text accessibilityRole="header" style={styles.cardTitle}>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
           {title}
         </Text>
+        {info ? <InfoButton title={title} message={info} /> : null}
       </View>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       {children}
-    </Glass>
+    </View>
   );
 }
+
+const Divider = () => <View style={styles.divider} />;
 
 export default function NewPlan() {
   const { bubbleId } = useLocalSearchParams<{ bubbleId: string }>();
@@ -56,6 +59,7 @@ export default function NewPlan() {
   const [description, setDescription] = useState('');
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
   const [kind, setKind] = useState<'in_person' | 'online'>('in_person');
   const [places, setPlaces] = useState<string[]>(['']);
   const [link, setLink] = useState('');
@@ -127,9 +131,6 @@ export default function NewPlan() {
       <SafeAreaView edges={['bottom']} style={styles.flex}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
           <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-            <Text accessibilityRole="header" style={styles.heading}>
-              What’s the plan?
-            </Text>
             <Glass style={styles.card}>
               <Field
                 label="Describe your plan"
@@ -140,145 +141,158 @@ export default function NewPlan() {
                 style={styles.description}
                 value={description}
               />
-              <Text style={styles.hint}>Write it the way you’d say it. Then fill in the details below.</Text>
-            </Glass>
+              <Field label="Title" maxLength={120} onChangeText={changed(setTitle)} placeholder="Optional" value={title} />
 
-            <Card icon="textformat" title="Plan name" hint="Leave it blank and we’ll use the start of your description.">
-              <Field label="Title" maxLength={120} onChangeText={changed(setTitle)} placeholder="Saturday brunch" value={title} />
-            </Card>
-
-            <Card
-              icon="calendar"
-              title={datePoll ? 'Dates to vote on' : 'When'}
-              hint={datePoll ? 'Everyone votes for the dates that work. It’s pinned in the plan’s replies.' : 'Add more dates to let people vote instead.'}>
-              {dates.map((date, index) => (
-                <DateRow
-                  key={index}
-                  label={datePoll ? `Date option ${index + 1}` : 'Date'}
-                  value={date}
-                  onChange={changed((value: string) => setDates((all) => all.map((d, i) => (i === index ? value : d))))}
-                  onRemove={datePoll ? () => touch(() => setDates((all) => all.filter((_, i) => i !== index))) : undefined}
-                />
-              ))}
-              {dates.length < maxDates ? (
-                <Button
-                  label="Add another date"
-                  variant="quiet"
-                  onPress={() => touch(() => setDates((all) => [...all, addDays(all[all.length - 1]!, 1)]))}
-                />
-              ) : null}
-              <TimeRow label="Start time" value={time} onChange={changed(setTime)} />
-              <Button label={`Time zone: ${zone.replace(/_/g, ' ')}`} variant="quiet" onPress={() => setZoneOpen((open) => !open)} />
-              {zoneOpen ? (
-                <Chips label="Time zone" options={zones.map((z) => ({ key: z, label: z.replace(/_/g, ' ') }))} value={zone} onChange={changed(setZone)} />
-              ) : null}
-            </Card>
-
-            <Card
-              icon="mappin.and.ellipse"
-              title={placePoll ? 'Places to vote on' : 'Where'}
-              hint={kind === 'in_person' ? (placePoll ? 'Everyone votes for the places that work.' : 'Add more places to let people vote instead.') : undefined}>
-              <Chips
-                label="Where"
-                options={[
-                  { key: 'in_person', label: 'In person' },
-                  { key: 'online', label: 'Online' },
-                ]}
-                value={kind}
-                onChange={changed<'in_person' | 'online'>(setKind)}
-              />
-              {kind === 'in_person' ? (
-                <>
-                  {places.map((place, index) => (
-                    <View key={index} style={styles.optionRow}>
-                      <View style={styles.flex}>
-                        <Field
-                          label={places.length > 1 ? `Place option ${index + 1}` : 'Place'}
-                          maxLength={200}
-                          onChangeText={changed((value: string) => setPlaces((all) => all.map((p, i) => (i === index ? value : p))))}
-                          placeholder="Café name or address"
-                          value={place}
-                        />
-                      </View>
-                      {places.length > 1 ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove place option ${index + 1}`}
-                          hitSlop={8}
-                          onPress={() => touch(() => setPlaces((all) => all.filter((_, i) => i !== index)))}
-                          style={styles.remove}>
-                          <Text style={styles.removeMark}>✕</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  ))}
-                  {places.length < maxPlaces ? (
-                    <Button label="Add another place" variant="quiet" onPress={() => touch(() => setPlaces((all) => [...all, '']))} />
-                  ) : null}
-                </>
-              ) : (
-                <Field
-                  label="Link"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  maxLength={500}
-                  onChangeText={changed(setLink)}
-                  placeholder="https://"
-                  value={link}
-                />
-              )}
-              <Chips label="How long" options={durationOptions()} value={duration} onChange={changed(setDuration)} />
-            </Card>
-
-            {polling ? (
-              <Card icon="timer" title="Voting closes" hint="After this the polls lock, and you decide, including if there’s a tie.">
-                {deadlines.length > 0 ? (
-                  <>
-                    <Chips
-                      label="Voting closes"
-                      options={deadlines}
-                      value={deadline?.key ?? null}
-                      onChange={changed((key: DeadlineKey) => setDeadlineKey(key))}
+              <Divider />
+              <Section
+                icon="calendar"
+                title={datePoll ? 'Dates to vote on' : 'When'}
+                info="Add more than one date and everyone votes. The poll is pinned in the plan’s replies.">
+                {dates.map((date, index) => (
+                  <DateRow
+                    key={index}
+                    label={datePoll ? `Date option ${index + 1}` : 'Date'}
+                    value={date}
+                    onChange={changed((value: string) => setDates((all) => all.map((d, i) => (i === index ? value : d))))}
+                    onRemove={datePoll ? () => touch(() => setDates((all) => all.filter((_, i) => i !== index))) : undefined}
+                  />
+                ))}
+                <TimeRow label="Start time" value={time} onChange={changed(setTime)} />
+                <View style={styles.links}>
+                  {dates.length < maxDates ? (
+                    <Button
+                      label="Add another date"
+                      variant="quiet"
+                      onPress={() => touch(() => setDates((all) => [...all, addDays(all[all.length - 1]!, 1)]))}
                     />
-                    {closes ? <Text style={styles.hint}>{`Closes ${formatDeadline(closes.toISOString())}.`}</Text> : null}
+                  ) : null}
+                  <Button label={zone.replace(/_/g, ' ')} variant="quiet" onPress={() => setZoneOpen((open) => !open)} />
+                </View>
+                {zoneOpen ? (
+                  <Chips label="Time zone" options={zones.map((z) => ({ key: z, label: z.replace(/_/g, ' ') }))} value={zone} onChange={changed(setZone)} />
+                ) : null}
+              </Section>
+
+              <Divider />
+              <Section
+                icon="mappin.and.ellipse"
+                title={placePoll ? 'Places to vote on' : 'Where'}
+                info="Add more than one place and everyone votes. The poll is pinned in the plan’s replies.">
+                <Chips
+                  label="Where"
+                  options={[
+                    { key: 'in_person', label: 'In person' },
+                    { key: 'online', label: 'Online' },
+                  ]}
+                  value={kind}
+                  onChange={changed<'in_person' | 'online'>(setKind)}
+                />
+                {kind === 'in_person' ? (
+                  <>
+                    {places.map((place, index) => (
+                      <View key={index} style={styles.optionRow}>
+                        <View style={styles.flex}>
+                          <Field
+                            label={places.length > 1 ? `Place option ${index + 1}` : 'Place'}
+                            maxLength={200}
+                            onChangeText={changed((value: string) => setPlaces((all) => all.map((p, i) => (i === index ? value : p))))}
+                            placeholder="Café name or address"
+                            value={place}
+                          />
+                        </View>
+                        {places.length > 1 ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Remove place option ${index + 1}`}
+                            hitSlop={8}
+                            onPress={() => touch(() => setPlaces((all) => all.filter((_, i) => i !== index)))}
+                            style={styles.remove}>
+                            <Text style={styles.removeMark}>✕</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ))}
+                    {places.length < maxPlaces ? (
+                      <View style={styles.links}>
+                        <Button label="Add another place" variant="quiet" onPress={() => touch(() => setPlaces((all) => [...all, '']))} />
+                      </View>
+                    ) : null}
                   </>
                 ) : (
-                  <Text style={styles.hint}>Your dates are too soon to leave time for voting. Move them later, or remove some options.</Text>
-                )}
-              </Card>
-            ) : null}
-
-            <Card icon="bell" title="Reminder" hint="Everyone who’s going gets a nudge.">
-              <BubbleMenu label="Reminder" icon="bell" options={REMINDERS} value={reminder} onChange={changed<ReminderKey>(setReminder)} />
-            </Card>
-
-            <Card icon="note.text" title="Notes (optional)">
-              <Field label="Notes" maxLength={1000} multiline onChangeText={changed(setNote)} placeholder="Anything to know? Parking, what to bring…" value={note} />
-            </Card>
-
-            <Card icon="chart.bar" title="Ask something else (optional)" hint="For example, which game to play.">
-              {choices.map((choice, index) => (
-                <Field
-                  key={index}
-                  label={`Option ${index + 1}`}
-                  maxLength={80}
-                  placeholder={index === 0 ? 'Codenames' : index === 1 ? 'Catan' : 'Another idea'}
-                  onChangeText={changed((value: string) => setChoices((all) => all.map((c, i) => (i === index ? value : c))))}
-                  value={choice}
-                />
-              ))}
-              <View style={styles.optionButtons}>
-                {choices.length < maxChoices ? (
-                  <Button
-                    label={choices.length === 0 ? 'Add a question' : 'Add an option'}
-                    variant="quiet"
-                    onPress={() => touch(() => setChoices((all) => (all.length === 0 ? ['', ''] : [...all, ''])))}
+                  <Field
+                    label="Link"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    maxLength={500}
+                    onChangeText={changed(setLink)}
+                    placeholder="https://"
+                    value={link}
                   />
-                ) : null}
-                {choices.length > 0 ? <Button label="Remove question" variant="danger" onPress={() => touch(() => setChoices([]))} /> : null}
+                )}
+              </Section>
+
+              {polling ? (
+                <>
+                  <Divider />
+                  <Section
+                    icon="timer"
+                    title="Voting closes"
+                    info="Polls lock then and you pick the winner, including if there’s a tie or not everyone voted.">
+                    {deadlines.length > 0 ? (
+                      <>
+                        <Chips
+                          label="Voting closes"
+                          options={deadlines}
+                          value={deadline?.key ?? null}
+                          onChange={changed((key: DeadlineKey) => setDeadlineKey(key))}
+                        />
+                        {closes ? <Text style={styles.quiet}>{`Closes ${formatDeadline(closes.toISOString())}`}</Text> : null}
+                      </>
+                    ) : (
+                      <Text style={styles.quiet}>Your dates are too soon to leave time for voting. Move them later, or remove some options.</Text>
+                    )}
+                  </Section>
+                </>
+              ) : null}
+
+              <Divider />
+              <View style={styles.menus}>
+                <BubbleMenu label="How long" icon="clock" options={durationOptions()} value={duration} onChange={changed<DurationKey>(setDuration)} />
+                <BubbleMenu label="Reminder" icon="bell" options={REMINDERS} value={reminder} onChange={changed<ReminderKey>(setReminder)} />
               </View>
-            </Card>
+
+              {noteOpen || note ? (
+                <Field label="Notes" maxLength={1000} multiline onChangeText={changed(setNote)} placeholder="Parking, what to bring…" value={note} />
+              ) : null}
+              {choices.length > 0 ? (
+                <Section icon="chart.bar" title="Question" info="Ask the group something else, like which game to play. It’s pinned in the replies too.">
+                  {choices.map((choice, index) => (
+                    <Field
+                      key={index}
+                      label={`Option ${index + 1}`}
+                      maxLength={80}
+                      placeholder={index === 0 ? 'Codenames' : index === 1 ? 'Catan' : 'Another idea'}
+                      onChangeText={changed((value: string) => setChoices((all) => all.map((c, i) => (i === index ? value : c))))}
+                      value={choice}
+                    />
+                  ))}
+                </Section>
+              ) : null}
+              <View style={styles.links}>
+                {!noteOpen && !note ? <Button label="Add notes" variant="quiet" onPress={() => setNoteOpen(true)} /> : null}
+                {choices.length === 0 ? (
+                  <Button label="Add a question" variant="quiet" onPress={() => touch(() => setChoices(['', '']))} />
+                ) : (
+                  <>
+                    {choices.length < maxChoices ? (
+                      <Button label="Add an option" variant="quiet" onPress={() => touch(() => setChoices((all) => [...all, '']))} />
+                    ) : null}
+                    <Button label="Remove question" variant="danger" onPress={() => touch(() => setChoices([]))} />
+                  </>
+                )}
+              </View>
+            </Glass>
 
             {problem ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -296,15 +310,17 @@ export default function NewPlan() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { gap: 16, padding: 20, paddingBottom: 40 },
-  heading: { color: colors.ink, fontSize: 30, fontWeight: '800' },
-  card: { gap: 12, padding: 16 },
-  cardHead: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  cardTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
-  hint: { color: colors.quiet, fontSize: 14, lineHeight: 20 },
-  description: { minHeight: 120 },
+  card: { gap: 14, padding: 16 },
+  section: { gap: 10 },
+  sectionHead: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  divider: { backgroundColor: colors.edge, height: StyleSheet.hairlineWidth },
+  quiet: { color: colors.quiet, fontSize: 14 },
+  description: { minHeight: 88 },
+  menus: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   optionRow: { alignItems: 'flex-end', flexDirection: 'row', gap: 8 },
   remove: { alignItems: 'center', height: 52, justifyContent: 'center', width: 32 },
   removeMark: { color: colors.quiet, fontSize: 18 },
-  optionButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   error: { color: colors.danger, fontSize: 15 },
 });
