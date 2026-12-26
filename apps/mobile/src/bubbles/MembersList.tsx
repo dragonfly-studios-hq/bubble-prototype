@@ -11,13 +11,15 @@ type Props = {
   bubble: Bubble;
   userId: string;
   busy: boolean;
+  /** Titles each person holds, by their id. */
+  titles?: Map<string, string[]>;
   onSetRole(member: BubbleMember, role: Role): void;
   onRemove(member: BubbleMember): void;
   /** Opens a direct conversation with another member. */
   onMessage?(member: BubbleMember): void;
 };
 
-export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessage }: Props) {
+export function MembersList({ bubble, userId, busy, titles, onSetRole, onRemove, onMessage }: Props) {
   const isAdmin = bubble.role === 'admin';
 
   function confirmRemove(member: BubbleMember) {
@@ -45,15 +47,20 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
     <View style={styles.list}>
       {orderMembers(bubble.members).map((member) => {
         const isSelf = member.userId === userId;
+        const held = titles?.get(member.userId);
         return (
           <View key={member.userId} style={styles.row}>
             <Avatar initial={initialOf(member.displayName)} seed={member.userId} size={36} />
-            <Text numberOfLines={1} style={styles.name}>
-              {member.displayName}
-              {isSelf ? ' (you)' : ''}
-            </Text>
-            {member.role === 'admin' ? <Text style={styles.badge}>Host</Text> : null}
-            <View style={styles.fill} />
+            <View style={styles.fill}>
+              <View style={styles.top}>
+                <Text numberOfLines={1} style={styles.name}>
+                  {member.displayName}
+                  {isSelf ? ' (you)' : ''}
+                </Text>
+                {member.role === 'admin' ? <Text style={styles.badge}>Host</Text> : null}
+              </View>
+              {held ? <Text style={styles.titles}>{held.join(', ')}</Text> : null}
+            </View>
             {!isSelf && (onMessage || isAdmin) ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${member.displayName}`} accessibilityState={{ disabled: busy }} disabled={busy} hitSlop={10} onPress={() => options(member)} style={styles.more}>
                 <Icon name="ellipsis" size={18} color={colors.quiet} />
@@ -69,7 +76,9 @@ export function MembersList({ bubble, userId, busy, onSetRole, onRemove, onMessa
 const styles = StyleSheet.create({
   list: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   row: { alignItems: 'center', borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: 10, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
-  fill: { flex: 1 },
+  fill: { flex: 1, gap: 2 },
+  top: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  titles: { color: colors.quiet, fontSize: 15 },
   more: { padding: 4 },
   name: { color: colors.ink, flexShrink: 1, fontSize: 17, fontWeight: '600' },
   badge: {

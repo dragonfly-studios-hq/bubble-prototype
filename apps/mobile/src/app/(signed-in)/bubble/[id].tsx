@@ -1,5 +1,5 @@
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,9 @@ import { api } from '@/lib/supabase';
 import { MutePanel } from '@/safety/MutePanel';
 import { ReportsPanel } from '@/safety/ReportsPanel';
 import { colors } from '@/theme';
+import { SeasonCard } from '@/titles/SeasonCard';
+import { titlesByPerson } from '@/titles/rules';
+import { useTitles } from '@/titles/useTitles';
 import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
@@ -27,6 +30,14 @@ export default function BubbleInfo() {
   const { session } = useAuth();
   const action = useAction();
   const [issued, setIssued] = useState<Issued | null>(null);
+
+  // Nice to have here, so a failure is left for the titles page to explain.
+  const { page: titles, refresh: refreshTitles } = useTitles(id);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshTitles();
+    }, [refreshTitles]),
+  );
 
   const bubble = account?.bubbles.find((b) => b.id === id);
   const userId = session?.user.id;
@@ -65,6 +76,8 @@ export default function BubbleInfo() {
 
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
+        {titles ? <SeasonCard bubble={bubble} page={titles} onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: bubble.id } })} /> : null}
+
         {isAdmin ? (
           <Section title="Look" hint="Theme, cover and name style. Everyone in the bubble sees what you choose.">
             <Button label="Make it yours" variant="quiet" onPress={() => router.push({ pathname: '/customise/[id]', params: { id: bubble.id } })} />
@@ -92,6 +105,7 @@ export default function BubbleInfo() {
             bubble={bubble}
             userId={userId}
             busy={action.busy}
+            titles={titles ? titlesByPerson(titles.titles) : undefined}
             onSetRole={(member, role) => void act(() => api.setMemberRole(bubble.id, member.userId, role))}
             onRemove={(member) => void act(() => api.removeMember(bubble.id, member.userId))}
             onMessage={(member) => router.push({ pathname: '/messages/[userId]', params: { userId: member.userId } })}

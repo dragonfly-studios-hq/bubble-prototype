@@ -1,0 +1,115 @@
+import type { Bubble, Lore } from '@bubble/shared';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActionSheetIOS, ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+
+import { api } from '@/lib/supabase';
+import { colors } from '@/theme';
+import { Button } from '@/ui/Button';
+import { useAction } from '@/ui/useAction';
+import { LoreCard } from './LoreCard';
+import { historyOf, keptBy } from './rules';
+import { SeasonRow } from './SeasonRow';
+import { useLore } from './useLore';
+
+// Errors that mean this bubble is no longer available to the person.
+const GONE = new Set(['forbidden', 'not_found', 'not_member']);
+
+/** What the group keeps: the lines and photos worth repeating, and every season it has finished. */
+export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: string; onGone(): void }) {
+  const router = useRouter();
+  const lore = useLore(bubble.id);
+  const action = useAction();
+  const [refreshing, setRefreshing] = useState(false);
+  const { refresh } = lore;
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+  const gone = lore.code !== null && GONE.has(lore.code);
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }
+  function menu(item: Lore) {
+    const options = item.canRemove
+      ? [
+          {
+            label: 'Take it out of Lore',
+            run: () =>
+              void action.run(async () => {
+                await api.removeLore(item.id);
+                await refresh();
+              }),
+          },
+        ]
+      : [];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: keptBy(item, userId), options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: options.length > 0 ? 0 : undefined },
+      (index) => options[index]?.run(),
+    );
+  }
+
+  if (lore.status === 'loading') return <ActivityIndicator color={colors.brand} style={styles.spinner} />;
+  if (lore.status === 'error') {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.copy}>{lore.problem}</Text>
+        <Button label="Try again" onPress={() => void refresh()} />
+      </View>
+    );
+  }
+  const rows = historyOf(lore.items, lore.seasons, lore.next === null);
+  if (rows.length === 0) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.empty}>Nothing legendary yet</Text>
+        <Text style={styles.copy}>Hold down any message or photo in the chat to keep it here for good, or write one down yourself. New members get to read it all.</Text>
+      </View>
+    );
+  }
+  const problem = action.problem ?? lore.problem;
+  const newest = lore.items[0]?.id;
+  return (
+    <FlatList
+      data={rows}
+      keyExtractor={(row) => row.key}
+      contentContainerStyle={styles.list}
+      onEndReached={() => void lore.loadMore()}
+      onEndReachedThreshold={0.6}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
+      ListHeaderComponent={
+        problem ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {problem}
+          </Text>
+        ) : undefined
+      }
+      ListFooterComponent={lore.next ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
+      renderItem={({ item }) =>
+        item.kind === 'lore' ? (
+          <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
+        ) : (
+          <SeasonRow bubble={bubble} season={item.season} onPress={() => router.push({ pathname: '/season/[bubbleId]', params: { bubbleId: bubble.id, number: String(item.season.number) } })} />
+        )
+      }
+      ItemSeparatorComponent={() => <View style={styles.gap} />}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { padding: 16, paddingBottom: 60, paddingTop: 6 },
+  gap: { height: 12 },
+  center: { flex: 1, gap: 14, justifyContent: 'center', padding: 28 },
+  empty: { color: colors.ink, fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  copy: { color: colors.quiet, fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  spinner: { marginVertical: 24 },
+  error: { color: colors.danger, fontSize: 15, marginBottom: 12 },
+});

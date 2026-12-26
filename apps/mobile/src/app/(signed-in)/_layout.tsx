@@ -65,6 +65,11 @@ function Gate() {
         <Stack.Screen name="compare/[bubbleId]" />
         <Stack.Screen name="question/[bubbleId]" options={{ headerShown: true, title: 'Daily question', headerBackTitle: 'Back' }} />
         <Stack.Screen name="write-question/[bubbleId]" options={{ headerShown: true, title: 'Ask your own', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="titles/[bubbleId]" options={{ headerShown: true, title: 'Titles', headerBackTitle: 'Back' }} />
+        {/* Dark in both modes, like a cover. */}
+        <Stack.Screen name="sunday/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
+        <Stack.Screen name="season/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
+        <Stack.Screen name="keep/[bubbleId]" options={{ headerShown: true, title: 'Make it Lore', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />

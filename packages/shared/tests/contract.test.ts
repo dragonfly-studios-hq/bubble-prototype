@@ -1204,3 +1204,79 @@ describe('hosting against the real migration', () => {
     expect((await host.removeHouseNeed(need.id)).house!.needs).toEqual([]);
   });
 });
+
+describe('titles, Sunday and Lore against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  const outsider = createApi(clientFor(3));
+  let club: string;
+
+  beforeAll(async () => {
+    await db.query('delete from bubble_private.blocks');
+    club = (await db.query<{ id: string }>("insert into bubble_private.bubbles (name, created_by) values ('Legends', $1) returning id", [uid(1)])).rows[0]!.id;
+    await db.query(
+      "insert into bubble_private.members (bubble_id, user_id, role, joined_at) values ($1, $2, 'admin', now() - interval '1 year'), ($1, $3, 'member', now() - interval '1 year')",
+      [club, uid(1), uid(2)],
+    );
+  });
+  const titleOf = async (key: string) => (await guest.getTitles(club, null)).titles.find((t) => t.key === key)!;
+
+  it('starts a season with nothing in it', async () => {
+    expect(await host.getTitles(club, 'Europe/London')).toMatchObject({ season: { number: 1, week: 1, marks: Array(8).fill(null) }, last: null });
+    expect((await host.getTitles(club, null)).titles.map((t) => [t.key, t.holder, t.active])).toEqual(
+      ['host', 'around', 'taste', 'talk', 'late', 'maybe'].map((key) => [key, null, true]),
+    );
+    expect(await guest.getSunday(club, null)).toBeNull();
+    expect(await guest.listSundays(null)).toEqual([]);
+    expect(await guest.listSeasons(club)).toEqual([]);
+    expect(await code(outsider.getTitles(club, null))).toBe('not_found');
+  });
+
+  it('hands out titles once a week and closes the season after eight', async () => {
+    await db.query("update bubble_private.bubbles set season_anchor = season_anchor - 7 where id = $1", [club]);
+    await db.query(
+      `with e as (insert into bubble_private.event_occurrences (bubble_id, organizer_id, title, location_kind, place, time_zone, local_time, local_date, starts_at, duration_minutes, status)
+         select $1, $2, 'Dinner', 'in_person', 'Home', 'UTC', '20:00', current_date, bubble_private.sunday_at($1, 0) + interval '1 hour', 60, 'confirmed' returning id)
+       insert into bubble_private.rsvps (occurrence_id, user_id, response) select id, $3, 'yes' from e`,
+      [club, uid(1), uid(2)],
+    );
+    expect(await titleOf('host')).toMatchObject({ holder: { displayName: 'Alice' }, standings: [{ displayName: 'Alice', count: 1 }] });
+    const results = await guest.getSunday(club, null);
+    expect(results).toMatchObject({ week: 1, season: 1, number: 1, gatherings: 1, titles: [{ key: 'host', holder: { displayName: 'Alice' }, from: null, moved: true, count: 1 }] });
+    expect(results!.marks.slice(0, 2)).toEqual([true, null]);
+    expect((await guest.getSunday(club, null))!.seen).toBe(true);
+
+    expect(await code(guest.setTitle(club, 'host', 'Boss', true))).toBe('forbidden');
+    expect(await code(host.setTitle(club, 'host', 'x'.repeat(25), true))).toBe('invalid_input');
+    await host.setTitle(club, 'host', 'Boss', true);
+    await host.passTitle(club, 'host', true);
+    expect(await titleOf('host')).toMatchObject({ name: 'Boss', holder: null, standings: [], passed: false });
+    await host.passTitle(club, 'host', false);
+
+    await db.query("update bubble_private.bubbles set season_anchor = season_anchor - 49 where id = $1", [club]);
+    await db.query("update bubble_private.event_occurrences set starts_at = starts_at - interval '49 days' where bubble_id = $1", [club]);
+    const [season] = await guest.listSeasons(club);
+    expect(season).toMatchObject({ number: 1, gatherings: 1, photos: 0, titles: [{ key: 'host', name: 'Boss', holder: { displayName: 'Alice' } }] });
+    expect(season!.marks.filter(Boolean)).toHaveLength(1);
+    expect((await guest.getTitles(club, null)).season).toMatchObject({ number: 2, week: 1 });
+  });
+
+  it('keeps messages and lines as Lore', async () => {
+    const said = await guest.sendChat({ bubbleId: club, body: 'I’ll be there in five.', requestId: newRequestId() });
+    expect(said.lore).toBe(false);
+    const kept = await host.keepAsLore(said.id, 'Bob arrived 94 minutes later');
+    expect(kept).toMatchObject({ text: 'I’ll be there in five.', context: 'Bob arrived 94 minutes later', saidBy: { displayName: 'Bob' }, addedBy: { displayName: 'Alice' }, attachments: [] });
+    expect((await guest.getChat(club)).messages[0]!.lore).toBe(true);
+    const line = { bubbleId: club, text: 'The Lisbon incident', saidBy: null, context: '', requestId: newRequestId() };
+    const written = await guest.writeLore(line);
+    expect((await guest.writeLore(line)).id).toBe(written.id);
+    expect(await code(guest.writeLore({ ...line, text: ' ', requestId: newRequestId() }))).toBe('invalid_input');
+    const first = await host.listLore(club, { limit: 1 });
+    expect(first.items.map((l) => l.text)).toEqual(['The Lisbon incident']);
+    expect((await host.listLore(club, { before: first.nextCursor })).items.map((l) => l.id)).toEqual([kept.id]);
+    expect((await guest.listNotifications()).items.some((n) => n.kind === 'lore' && n.detail === kept.id)).toBe(true);
+    await guest.removeLore(kept.id);
+    expect(await code(host.removeLore(kept.id))).toBe('not_found');
+    expect(await code(outsider.listLore(club))).toBe('not_found');
+  });
+});

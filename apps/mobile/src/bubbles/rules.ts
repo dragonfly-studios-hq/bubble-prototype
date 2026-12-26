@@ -55,7 +55,10 @@ export function sectionBubbles(bubbles: Bubble[], pinnedIds: string[], activity:
 /** Everything new in a bubble: chat, posts and plans. */
 export const newsCount = (entry: BubbleActivity | undefined) => (entry ? entry.unread + entry.chat.unread : 0);
 
-export type BubbleTab = 'chat' | 'list' | 'plans' | 'posts';
+/** Posts sit inside Lore, so the bubble keeps four places. */
+export type BubbleTab = 'chat' | 'list' | 'plans' | 'lore' | 'posts';
+const TABS: readonly string[] = ['chat', 'list', 'plans', 'lore', 'posts'] satisfies BubbleTab[];
+export const asTab = (asked: string | undefined): BubbleTab => (asked && TABS.includes(asked) ? (asked as BubbleTab) : 'chat');
 export type Latest = { at: string; line: string; tab: BubbleTab };
 
 /** The latest thing in a bubble, whether it was said in the chat, posted or planned, and where to find it. */
