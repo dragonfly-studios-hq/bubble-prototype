@@ -55,7 +55,7 @@ export default function Events() {
 
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen options={{ title: `${bubble.name} events` }} />
+      <Stack.Screen options={{ title: `${bubble.name} plans` }} />
       {events.status === 'error' ? (
         <View style={styles.center}>
           <Text style={styles.empty}>{events.problem}</Text>

@@ -142,7 +142,7 @@ export default function Bubbles() {
             <View style={styles.tools}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Events"
+                accessibilityLabel="Plans"
                 hitSlop={8}
                 onPress={() => router.push('/plans')}
                 style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>

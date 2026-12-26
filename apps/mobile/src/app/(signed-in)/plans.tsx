@@ -13,7 +13,7 @@ import { Icon } from '@/ui/Icon';
 
 const PAGE = 20;
 
-/** Events: every upcoming plan across your bubbles, soonest first, and a way to plan one in any of them. */
+/** Plans: every upcoming plan across your bubbles, soonest first, and a way to plan one in any of them. */
 export default function Plans() {
   const router = useRouter();
   const { account } = useAccount();
@@ -67,7 +67,7 @@ export default function Plans() {
         ListHeaderComponent={
           <View style={styles.head}>
             <Button
-              label="Create event"
+              label="Create plan"
               disabled={bubbles.length === 0}
               onPress={() => (bubbles.length === 1 ? planIn(bubbles[0].id) : setChoosing((on) => !on))}
             />
