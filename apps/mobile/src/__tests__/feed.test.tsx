@@ -171,7 +171,7 @@ describe('new post', () => {
     expect(screen.queryByRole('checkbox', { name: 'Share my recommendation' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
-    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'ask', title: 'Which dress looks better, the best one?', rating: null, links: [] });
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'ask', title: 'Which dress looks better, the best one?', rating: null, links: [], emoji: '❓' });
   });
 
   it('offers the recommendation tick only when the words recommend something, and starts the stars from them', async () => {
@@ -192,7 +192,7 @@ describe('new post', () => {
     fireEvent.press(screen.getByRole('radio', { name: '4 stars, Really good' }));
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
-    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'did', title: 'I read Dune and loved it', rating: 4, links: [] });
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'did', title: 'I read Dune and loved it', rating: 4, links: [], emoji: '📖' });
   });
 
   it('shares no rating unless the tick is chosen', async () => {
@@ -368,6 +368,15 @@ describe('headline links', () => {
     expect(open).toHaveBeenLastCalledWith('https://openlibrary.org/works/OL893415W');
     fireEvent.press(screen.getByText('📍 Dolores Park'));
     expect(open).toHaveBeenLastCalledWith('https://maps.apple.com/?ll=37.76,-122.43&q=Dolores%20Park');
+  });
+
+  it('puts the label in front, and shows a tagged person in bold without making it a link', () => {
+    const suhana = { kind: 'member', text: '@Suhana Rao', userId: '00000000-0000-4000-8000-000000000001' } as const;
+    render(<Headline style={{}} activity={{ type: 'did', title: '@Suhana Rao finished a 10k', links: [suhana], emoji: '🏃' }} />);
+    expect(screen.getByText(/^🏃 /)).toBeTruthy();
+    const tag = screen.getByText('@Suhana Rao');
+    expect(tag.props.accessibilityRole).toBeUndefined();
+    expect(tag.props.style).toMatchObject({ fontWeight: '800' });
   });
 
   it('reads an older activity as before, with its type in front', () => {

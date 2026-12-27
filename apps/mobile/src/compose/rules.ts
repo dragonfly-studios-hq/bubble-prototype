@@ -38,6 +38,20 @@ export function summarize(chosen: Destination[]): string {
 export const bubblesOf = (chosen: Destination[]) => chosen.filter((d) => d.kind === 'bubble');
 export const peopleOf = (chosen: Destination[]) => chosen.filter((d) => d.kind === 'person');
 
+/** Who can be tagged: members of every chosen bubble (so each one can see the tag), other than you. */
+export function taggable(
+  bubbles: { id: string; members: { userId: string; displayName: string }[] }[],
+  chosen: Destination[],
+  selfId: string | undefined,
+): { userId: string; displayName: string }[] {
+  const inChosen = bubblesOf(chosen).map((place) => bubbles.find((b) => b.id === place.id)?.members ?? []);
+  if (inChosen.length === 0) return [];
+  const [first, ...rest] = inChosen;
+  return first
+    .filter((m) => m.userId !== selfId && rest.every((others) => others.some((o) => o.userId === m.userId)))
+    .map(({ userId, displayName }) => ({ userId, displayName }));
+}
+
 /** People you could send this to: not someone you blocked, filtered by what was typed. */
 export function selectablePeople(contacts: Contact[], query: string): Contact[] {
   const needle = query.trim().toLowerCase();

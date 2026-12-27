@@ -1,9 +1,9 @@
-import type { TitleLink } from '@bubble/shared';
+import { schemas, type TitleLink } from '@bubble/shared';
 
 /** What a title is about to become: the words at its end that a suggestion could finish or replace. */
 export type Trigger =
   | { kind: 'verb'; start: number; end: number; options: string[] }
-  | { kind: 'book' | 'place'; start: number; from: number; end: number; query: string };
+  | { kind: 'book' | 'place' | 'mention'; start: number; from: number; end: number; query: string };
 
 export type Suggestion = {
   key: string;
@@ -75,6 +75,8 @@ const NOT_A_PLACE =
   /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|today|tomorrow|tonight|yesterday|home|work|school|time|first|last|a|an|my|our|end|morning|evening|afternoon|night|weekend|summer|winter|spring|love|touch|person|general|total|least|most)\b/i;
 const MIN_QUERY = 3;
 const MAX_QUERY = 60;
+// "@" at the start of a word, then up to three words of a name. A space after the name ends it, like the other triggers.
+const MENTION = /(?:^|\s)@([^\s@!?,;:()"]*(?: [^\s@!?,;:()"]+){0,2})$/;
 
 const lastMatch = (pattern: RegExp, text: string) => {
   let found: RegExpExecArray | null = null;
@@ -108,6 +110,13 @@ function subjectTrigger(title: string, kind: 'book' | 'place'): Trigger | null {
   return { kind, start, from, end: from + query.length, query };
 }
 
+function mentionTrigger(title: string): Trigger | null {
+  const found = MENTION.exec(title);
+  if (!found) return null;
+  const start = title.length - found[1]!.length - 1;
+  return { kind: 'mention', start, from: start, end: title.length, query: found[1]! };
+}
+
 /**
  * What, if anything, the end of the title could be completed with. Only the last few words are looked at, since that
  * is where the member is typing. A linked name already in the title is left alone, and so is a full set of links.
@@ -115,7 +124,7 @@ function subjectTrigger(title: string, kind: 'book' | 'place'): Trigger | null {
 export function findTrigger(title: string, links: TitleLink[]): Trigger | null {
   if (/\s$/.test(title)) return null;
   const candidates = [verbTrigger(title)];
-  if (links.length < 3) candidates.push(subjectTrigger(title, 'book'), subjectTrigger(title, 'place'));
+  if (links.length < schemas.TITLE_LINKS_MAX) candidates.push(subjectTrigger(title, 'book'), subjectTrigger(title, 'place'), mentionTrigger(title));
   const found = candidates
     .filter((trigger): trigger is Trigger => trigger !== null)
     .filter((trigger) => trigger.kind === 'verb' || !links.some((link) => title.startsWith(link.text, trigger.from)))
@@ -131,9 +140,9 @@ export function applySuggestion(
   links: TitleLink[],
 ): { title: string; links: TitleLink[] } {
   let end = trigger.end;
-  // A book or place picked from "Dune and loved it" replaces "Dune", not the rest of the sentence.
-  if (trigger.kind !== 'verb' && trigger.query.toLowerCase().startsWith(suggestion.text.toLowerCase())) {
-    end = trigger.from + suggestion.text.length;
+  if (trigger.kind === 'book' || trigger.kind === 'place') {
+    // A book or place picked from "Dune and loved it" replaces "Dune", not the rest of the sentence.
+    if (trigger.query.toLowerCase().startsWith(suggestion.text.toLowerCase())) end = trigger.from + suggestion.text.length;
   }
   const next = `${title.slice(0, trigger.start)}${suggestion.text}${title.slice(end)}`;
   const kept = suggestion.link ? links.filter((link) => link.text !== suggestion.link!.text) : links;
@@ -145,4 +154,26 @@ export function verbSuggestions(trigger: Trigger): Suggestion[] {
   return trigger.kind === 'verb'
     ? trigger.options.map((option) => ({ key: `verb:${option}`, label: option, text: `${option} ` }))
     : [];
+}
+
+export type Person = { userId: string; displayName: string };
+
+/** Up to four people whose name (or any word in it) starts with what follows the "@", leaving out people already tagged. */
+export function mentionSuggestions(trigger: Trigger, people: Person[], links: TitleLink[]): Suggestion[] {
+  if (trigger.kind !== 'mention') return [];
+  const query = trigger.query.toLowerCase();
+  const tagged = new Set(links.flatMap((link) => (link.kind === 'member' ? [link.userId] : [])));
+  return people
+    .filter((person) => !tagged.has(person.userId))
+    .filter((person) => {
+      const name = person.displayName.toLowerCase();
+      return name.startsWith(query) || name.includes(` ${query}`);
+    })
+    .slice(0, 4)
+    .map((person) => ({
+      key: `member:${person.userId}`,
+      label: person.displayName,
+      text: `@${person.displayName} `,
+      link: { kind: 'member', text: `@${person.displayName}`, userId: person.userId },
+    }));
 }

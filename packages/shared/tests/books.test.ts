@@ -60,4 +60,18 @@ describe('title links', () => {
   it('reads an activity from before links existed as having none', () => {
     expect(schemas.activity.parse({ type: 'ate', title: 'Ramen', verdict: null, rating: null }).links).toEqual([]);
   });
+
+  it('accepts a tagged member, and only an @ name with a real id', () => {
+    const tag = { kind: 'member', text: '@Suhana', userId: '00000000-0000-4000-8000-000000000002' };
+    expect(schemas.titleLink.parse(tag)).toEqual(tag);
+    expect(() => schemas.titleLink.parse({ ...tag, text: 'Suhana' })).toThrow();
+    expect(() => schemas.titleLink.parse({ ...tag, userId: 'suhana' })).toThrow();
+  });
+});
+
+describe('post labels', () => {
+  it('accepts one emoji, joined ones included, and nothing else', () => {
+    for (const ok of ['📖', '🧑‍🍳', '⚽', '❓', '🏃‍♀️']) expect(schemas.postEmoji.safeParse(ok).success).toBe(true);
+    for (const bad of ['', 'book', '1', '📖 book', '<b>', '📖📖📖📖📖📖📖📖📖📖📖📖📖']) expect(schemas.postEmoji.safeParse(bad).success).toBe(false);
+  });
 });
