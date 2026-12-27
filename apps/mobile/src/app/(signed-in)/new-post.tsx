@@ -24,7 +24,7 @@ const DONE = 'done';
 
 /** Write a post once and send it to any of your bubbles and people. */
 export default function NewPost() {
-  const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
+  const { bubbleId, kind: startKind } = useLocalSearchParams<{ bubbleId?: string; kind?: string }>();
   const router = useRouter();
   const { account } = useAccount();
   const bubbles = account?.bubbles ?? [];
@@ -35,7 +35,7 @@ export default function NewPost() {
     return start ? [bubbleDestination(start)] : [];
   });
   const [picking, setPicking] = useState(chosen.length === 0);
-  const [kind, setKind] = useState<schemas.PostKind>('update');
+  const [kind, setKind] = useState<schemas.PostKind>(startKind === 'major_update' || startKind === 'activity' ? startKind : 'update');
   const [body, setBody] = useState('');
   const [activityType, setActivityType] = useState<schemas.ActivityType>('ate');
   const [title, setTitle] = useState('');

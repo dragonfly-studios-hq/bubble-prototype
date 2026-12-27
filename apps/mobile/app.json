@@ -19,7 +19,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Bubble uses your photos and videos so you can share them with your bubble.",
-          "cameraPermission": false,
+          "cameraPermission": "Bubble uses your camera so you can take a photo to share with your bubble.",
           "microphonePermission": false
         }
       ],

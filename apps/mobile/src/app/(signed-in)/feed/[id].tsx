@@ -1,10 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, Redirect, Stack } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { PostCard } from '@/feed/PostCard';
+import { useAuth } from '@/auth/AuthProvider';
+import { ChatComposer } from '@/feed/ChatComposer';
+import { ChatMessage } from '@/feed/ChatMessage';
+import { dayLabel, startsDay } from '@/feed/rules';
 import { useFeed } from '@/feed/useFeed';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
@@ -21,9 +24,10 @@ export default function Feed() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { account, refresh: refreshAccount } = useAccount();
+  const { session } = useAuth();
+  const myId = session?.user.id ?? null;
   const feed = useFeed(id);
   const action = useAction();
-  const [refreshing, setRefreshing] = useState(false);
   const { refresh } = feed;
 
   // Opening a bubble marks it seen, and so does news arriving while it is open on screen. Only a marker: failing is fine.
@@ -55,15 +59,6 @@ export default function Feed() {
   const bubble = account?.bubbles.find((b) => b.id === id);
   if (!bubble) return <Redirect href="/" />;
 
-  async function onRefresh() {
-    setRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
   const toggle = (postId: string, key: Parameters<typeof api.setReaction>[1], on: boolean) =>
     void action.run(
       async () => feed.setReactions(postId, await api.setReaction({ postId }, key, on)),
@@ -78,38 +73,28 @@ export default function Feed() {
       <Stack.Screen
         options={{
           title: '',
-          headerTitle: '',
-          headerBackVisible: false,
-          // The name sits right beside Back, like a chat app, instead of centred.
-          headerLeft: () => (
-            <View style={styles.headerLeft}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => router.back()} style={styles.back}>
-                <Icon name="chevron.left" size={22} color={colors.ink} />
-              </Pressable>
+          // The name sits in the middle of the header, in glass; tapping it opens the bubble's info.
+          headerTitle: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${bubble.name}. Bubble info: members, invitations and recommendations`}
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
               <Glass tint="rgba(122,92,200,0.14)" style={styles.titlePill}>
-                <Text accessibilityRole="header" numberOfLines={1} style={styles.titleText}>
+                <Text numberOfLines={1} style={styles.titleText}>
                   {bubble.name}
                 </Text>
               </Glass>
-            </View>
+            </Pressable>
           ),
           headerRight: () => (
-            <View style={styles.headerLinks}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Get-togethers"
-                hitSlop={8}
-                onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id } })}>
-                <Icon name="calendar" size={24} color={colors.ink} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Bubble info: members, invitations and recommendations"
-                hitSlop={8}
-                onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}>
-                <Icon name="info.circle" size={24} color={colors.ink} />
-              </Pressable>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Plans"
+              hitSlop={8}
+              onPress={() => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id } })}>
+              <Icon name="calendar" size={24} color={colors.ink} />
+            </Pressable>
           ),
         }}
       />
@@ -119,42 +104,52 @@ export default function Feed() {
           <Button label="Try again" onPress={() => void refresh()} />
         </View>
       ) : (
-        <FlatList
-          data={feed.items}
-          keyExtractor={(post) => post.id}
-          contentContainerStyle={styles.list}
-          contentInsetAdjustmentBehavior="automatic"
-          onEndReached={() => void feed.loadMore()}
-          onEndReachedThreshold={0.6}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              <Button label="Share an update" onPress={() => router.push({ pathname: '/new-post', params: { bubbleId: id } })} />
-              {problem ? (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 96 : 0} style={styles.flex}>
+          <FlatList
+            // Newest first, drawn from the bottom like a chat, so older messages load as the person scrolls up.
+            inverted
+            data={feed.items}
+            keyExtractor={(post) => post.id}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            onEndReached={() => void feed.loadMore()}
+            onEndReachedThreshold={0.4}
+            ListHeaderComponent={
+              problem ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {problem}
                 </Text>
-              ) : null}
-            </View>
-          }
-          ListEmptyComponent={
-            feed.status === 'loading' ? (
-              <ActivityIndicator color={colors.brand} style={styles.spinner} />
-            ) : (
-              <Text style={styles.empty}>No posts yet. Be the first to share something with {bubble.name}.</Text>
-            )
-          }
-          ListFooterComponent={feed.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
-          renderItem={({ item }) => (
-            <PostCard
-              post={item}
-              busy={action.busy}
-              onOpen={() => router.push({ pathname: '/post/[postId]', params: { postId: item.id } })}
-              onToggle={(key, on) => toggle(item.id, key, on)}
-            />
-          )}
-          ItemSeparatorComponent={() => <View style={styles.gap} />}
-        />
+              ) : undefined
+            }
+            ListEmptyComponent={
+              feed.status === 'loading' ? (
+                <ActivityIndicator color={colors.brand} style={styles.spinner} />
+              ) : (
+                // An inverted list flips its children, so this is flipped back to read normally.
+                <Text style={[styles.empty, styles.flip]}>No messages yet. Say something to {bubble.name}.</Text>
+              )
+            }
+            ListFooterComponent={feed.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
+            renderItem={({ item, index }) => (
+              <View style={styles.cell}>
+                {startsDay(feed.items, index) ? (
+                  <Text accessibilityRole="header" style={styles.day}>
+                    {dayLabel(item.createdAt)}
+                  </Text>
+                ) : null}
+                <ChatMessage
+                  post={item}
+                  mine={item.authorId === myId}
+                  busy={action.busy}
+                  onOpen={() => router.push({ pathname: '/post/[postId]', params: { postId: item.id } })}
+                  onToggle={(key, on) => toggle(item.id, key, on)}
+                />
+              </View>
+            )}
+          />
+          <ChatComposer bubbleId={id} bubbleName={bubble.name} onSent={() => void refresh()} />
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );
@@ -162,16 +157,26 @@ export default function Feed() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.canvas },
-  list: { padding: 20, paddingBottom: 40 },
-  header: { gap: 12, marginBottom: 16 },
-  gap: { height: 14 },
+  flex: { flex: 1 },
+  list: { padding: 16 },
+  cell: { gap: 12, paddingVertical: 5 },
+  day: {
+    alignSelf: 'center',
+    backgroundColor: colors.wash,
+    borderRadius: 12,
+    color: colors.quiet,
+    fontSize: 13,
+    fontWeight: '700',
+    marginVertical: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   spinner: { marginVertical: 24 },
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  error: { color: '#b3261e', fontSize: 15 },
-  headerLeft: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  back: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 32 },
-  titlePill: { borderColor: 'rgba(255,255,255,0.85)', borderRadius: 20, borderWidth: 1.5, maxWidth: 200 },
+  flip: { transform: [{ scaleY: -1 }] },
+  error: { color: colors.danger, fontSize: 15, paddingVertical: 8 },
+  titlePill: { borderColor: 'rgba(255,255,255,0.85)', borderRadius: 20, borderWidth: 1.5, maxWidth: 220 },
   titleText: { color: colors.ink, fontSize: 17, fontWeight: '700', paddingHorizontal: 16, paddingVertical: 6 },
-  headerLinks: { flexDirection: 'row', gap: 16 },
 });

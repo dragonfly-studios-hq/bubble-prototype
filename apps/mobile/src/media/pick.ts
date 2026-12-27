@@ -64,6 +64,11 @@ export async function pickFiles(slots: number): Promise<Picked> {
     videoExportPreset: ImagePicker.VideoExportPreset.H264_960x540,
     quality: 1,
   });
+  return prepareAll(result, slots);
+}
+
+/** Prepares what the picker or camera returned, collecting what can't be sent as messages. */
+async function prepareAll(result: ImagePicker.ImagePickerResult, slots: number): Promise<Picked> {
   if (result.canceled) return { files: [], problems: [] };
   const files: PreparedFile[] = [];
   const problems: string[] = [];
@@ -75,4 +80,12 @@ export async function pickFiles(slots: number): Promise<Picked> {
     }
   }
   return { files, problems };
+}
+
+/** Opens the camera for one photo, shrunk and re-encoded like a picked one. Throws when the camera can't be used. */
+export async function takePhoto(): Promise<Picked> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) throw new Error('Camera access was not granted.');
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+  return prepareAll(result, 1);
 }
