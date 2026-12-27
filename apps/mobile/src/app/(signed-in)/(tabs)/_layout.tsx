@@ -3,16 +3,12 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useUnreadMessages } from '@/messages/useUnreadMessages';
 import { colors } from '@/theme';
 
-/** The four places people live in. The system draws the bar, so it is Liquid Glass on iOS 26 and later. */
+/** The three places people live in. Bubbles is also the page the app opens on. The system draws the bar, so it is Liquid Glass on iOS 26 and later. */
 export default function TabsLayout() {
   const unread = useUnreadMessages();
   return (
     <NativeTabs tintColor={colors.ink}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="bubbles">
         <NativeTabs.Trigger.Label>Bubbles</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           renderingMode="template"

@@ -1,6 +1,7 @@
+import { toBubbleError } from '@bubble/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -29,6 +30,7 @@ import { useUpcomingPlans } from '@/plans/usePlans';
 import { QuestionCard } from '@/questions/QuestionCard';
 import { cardFor, nextQuestion } from '@/questions/rules';
 import { useQuestions } from '@/questions/useQuestions';
+import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { movesFor, sundayHeadline } from '@/titles/rules';
 import { useSundays } from '@/titles/useSundays';
@@ -42,12 +44,12 @@ import { useLines } from '@/ui/useLines';
 const NEWS_SHOWN = 5;
 const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
 
-/** Your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** The one main page: your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
   const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
-  const { status, home, problem: homeProblem, refresh } = useHome();
+  const { status, home, problem: homeProblem, refresh, setPins } = useHome();
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
@@ -98,7 +100,28 @@ export default function Home() {
     }
   }
 
-  const ordered = rowOrder(bubbles, home?.pins.map((pin) => pin.id) ?? [], activity, now);
+  async function togglePin(id: string, pin: boolean) {
+    try {
+      setPins(await api.setPin(id, pin));
+    } catch (error) {
+      Alert.alert(pin ? 'Couldn’t pin it' : 'Couldn’t unpin it', toBubbleError(error).message);
+      await refresh();
+    }
+  }
+
+  const pinnedIds = home?.pins.map((pin) => pin.id) ?? [];
+
+  /** Holding a bubble in the row keeps it at the front, or lets it go. */
+  function hold(id: string) {
+    const bubble = bubbles.find((b) => b.id === id);
+    if (!bubble || !home) return;
+    const pinned = pinnedIds.includes(id);
+    ActionSheetIOS.showActionSheetWithOptions({ title: bubble.name, options: [pinned ? 'Unpin' : 'Pin to the front', 'Cancel'], cancelButtonIndex: 1 }, (index) => {
+      if (index === 0) void togglePin(id, !pinned);
+    });
+  }
+
+  const ordered = rowOrder(bubbles, pinnedIds, activity, now);
   const news = sinceYouLeft(bubbles, activity);
   const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
   const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
@@ -151,6 +174,8 @@ export default function Home() {
             <BubbleRow
               activity={activity}
               bubbles={ordered}
+              pinnedIds={pinnedIds}
+              onHold={hold}
               onCreate={() => router.push('/create-bubble')}
               onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })}
             />

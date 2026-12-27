@@ -1,20 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Bubble, BubbleActivity } from '@bubble/shared';
 
-import BubblesTab from '@/app/(signed-in)/(tabs)/bubbles';
 import { activityLine, latestOf, newsCount, sectionBubbles, shortAge, sinceYouLeft } from '@/bubbles/rules';
-import { api } from '@/lib/supabase';
-
-jest.mock('@/lib/supabase', () => ({ api: { getHome: jest.fn(), setPin: jest.fn(), listBubbleActivity: jest.fn() } }));
-jest.mock('expo-router', () => {
-  const { useEffect } = jest.requireActual<typeof import('react')>('react');
-  return {
-    useRouter: () => ({ push: mockPush }),
-    useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
-  };
-});
-const mockPush = jest.fn();
-jest.mock('@/live/LiveProvider', () => ({ useLive: jest.fn() }));
 
 const B1 = '00000000-0000-4000-8000-00000000b001';
 const B2 = '00000000-0000-4000-8000-00000000b002';
@@ -22,12 +8,6 @@ const B3 = '00000000-0000-4000-8000-00000000b003';
 const bubble = (id: string, name: string, role: 'admin' | 'member' = 'member'): Bubble =>
   ({ id, name, description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, members: [{}, {}], invitations: [], referrals: [] }) as unknown as Bubble;
 const list = [bubble(B1, 'Book club', 'admin'), bubble(B2, 'Hiking'), bubble(B3, 'Chess')];
-
-const mockAccount = { bubbles: list };
-jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: mockAccount, refresh: jest.fn() }) }));
-
-const mockApi = jest.mocked(api);
-const homeWith = (pins: { id: string; name: string }[]) => ({ actions: [], actionCount: 0, unreadMessages: 0, pins, recent: [], events: [] });
 
 const entry = (bubbleId: string, unread: number, last: BubbleActivity['last']): BubbleActivity => ({ bubbleId, unread, last, chat: { unread: 0, last: null } });
 const said = (at: string, text: string, who = 'Mary', mine = false): NonNullable<BubbleActivity['last']> => ({
@@ -88,56 +68,5 @@ describe('activityLine and shortAge', () => {
     const now = Date.parse('2026-01-10T12:00:00Z');
     const ago = (ms: number) => shortAge(new Date(now - ms).toISOString(), now);
     expect([ago(20_000), ago(5 * 60_000), ago(3 * 3_600_000), ago(2 * 86_400_000)]).toEqual(['now', '5m', '3h', '2d']);
-  });
-});
-
-describe('Bubbles tab', () => {
-  beforeEach(() => {
-    mockApi.listBubbleActivity.mockResolvedValue([]);
-    mockPush.mockClear();
-  });
-
-  it('shows pinned bubbles first and opens a bubble', async () => {
-    mockApi.getHome.mockResolvedValue(homeWith([{ id: B2, name: 'Hiking' }]));
-    render(<BubblesTab />);
-    expect(await screen.findByText('Pinned')).toBeTruthy();
-    expect(screen.getByText('All bubbles')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Hiking' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
-  });
-
-  it('still heads the list All bubbles when nothing is pinned or unread', async () => {
-    mockApi.getHome.mockResolvedValue(homeWith([]));
-    render(<BubblesTab />);
-    expect(await screen.findByRole('header', { name: 'All bubbles' })).toBeTruthy();
-    expect(screen.queryByText('Pinned')).toBeNull();
-  });
-
-  it('shows what is new and the latest activity in an Unread section', async () => {
-    mockApi.getHome.mockResolvedValue(homeWith([]));
-    mockApi.listBubbleActivity.mockResolvedValue([entry(B3, 3, said(new Date().toISOString(), 'Next book picked'))]);
-    render(<BubblesTab />);
-    expect(await screen.findByText('Unread')).toBeTruthy();
-    expect(screen.getByText('3 new')).toBeTruthy();
-    expect(screen.getByText('Mary: Next book picked')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chess, 3 new' })).toBeTruthy();
-    expect(screen.getAllByText('Nothing yet')).toHaveLength(2);
-  });
-
-  it('starts a new bubble from the plus', async () => {
-    mockApi.getHome.mockResolvedValue(homeWith([]));
-    render(<BubblesTab />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create a bubble' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
-  });
-
-  it('pins a bubble with one tap', async () => {
-    mockApi.getHome.mockResolvedValue(homeWith([]));
-    mockApi.setPin.mockResolvedValue([{ id: B3, name: 'Chess' }]);
-    render(<BubblesTab />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Pin Chess' }));
-    expect(mockApi.setPin).toHaveBeenCalledWith(B3, true);
-    expect(await screen.findByRole('button', { name: 'Unpin Chess' })).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('Pinned')).toBeTruthy());
   });
 });

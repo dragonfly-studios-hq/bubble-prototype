@@ -135,7 +135,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'message':
       return '/inbox';
     case 'chat':
-      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/bubbles';
+      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/';
     case 'sunday':
       return typeof bubbleId === 'string' ? { pathname: '/sunday/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'lore':

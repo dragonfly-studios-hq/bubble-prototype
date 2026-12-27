@@ -106,7 +106,7 @@ describe('what a notification says and where it leads', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');
     expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b1' } });
-    expect(pushDestination({ kind: 'chat' })).toBe('/bubbles');
+    expect(pushDestination({ kind: 'chat' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');
     expect(pushDestination({ kind: 'surprise' })).toBeNull();

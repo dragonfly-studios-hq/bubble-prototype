@@ -453,6 +453,23 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2, tab: 'chat' } });
   });
 
+  it('pins a bubble to the front when you hold it, and lets it go again', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.setPin.mockResolvedValueOnce([{ id: B2, name: 'Hiking' }]).mockResolvedValueOnce([]);
+    render(<Landing />);
+    const order = () => screen.getAllByRole('button', { name: /^Open / }).map((b) => b.props.accessibilityLabel);
+    await waitFor(() => expect(order()).toEqual(['Open Book club', 'Open Hiking']));
+    await act(async () => {});
+    sheet.mockImplementationOnce(pickLabel('Pin to the front'));
+    await act(async () => fireEvent(screen.getByRole('button', { name: 'Open Hiking' }), 'longPress'));
+    expect(mockApi.setPin).toHaveBeenLastCalledWith(B2, true);
+    expect(order()).toEqual(['Open Hiking', 'Open Book club']);
+    sheet.mockImplementationOnce(pickLabel('Unpin'));
+    await act(async () => fireEvent(screen.getByRole('button', { name: 'Open Hiking' }), 'longPress'));
+    expect(mockApi.setPin).toHaveBeenLastCalledWith(B2, false);
+    expect(order()).toEqual(['Open Book club', 'Open Hiking']);
+  });
+
   it('shows introductions and answers them with a tick or cross', async () => {
     const person = { userId: 'u-fay', displayName: 'Fay' };
     const intro = { id: '00000000-0000-4000-8000-00000000f001', createdAt: '2030-01-01T00:00:00Z', expiresAt: '2030-01-08T00:00:00Z', why: 'You both sail', introducedBy: { userId: 'u-dan', displayName: 'Dan' }, person };
