@@ -23,9 +23,12 @@ const sizeOf = (uri: string) => {
   }
 };
 
-/** Turns one picked asset into a file that can upload, or throws a message to show the person. */
-async function prepare(asset: PickedAsset): Promise<PreparedFile> {
-  if (isVideo(asset)) {
+/**
+ * Turns one picked asset into a file that can upload, or throws a message to show the person. With `still`, a video
+ * or GIF is turned into a plain photo (its first frame) instead.
+ */
+async function prepare(asset: PickedAsset, still = false): Promise<PreparedFile> {
+  if (!still && isVideo(asset)) {
     const durationMs = Math.round(asset.duration ?? 0);
     const byteSize = asset.fileSize ?? sizeOf(asset.uri);
     // A video with no readable length can't be checked against the 30 second limit.
@@ -33,7 +36,7 @@ async function prepare(asset: PickedAsset): Promise<PreparedFile> {
     if (problem) throw new Error(problem);
     return { uri: asset.uri, contentType: 'video/mp4', byteSize, durationMs, width: asset.width, height: asset.height };
   }
-  if (isGif(asset)) {
+  if (!still && isGif(asset)) {
     const byteSize = asset.fileSize ?? sizeOf(asset.uri);
     const problem = limitProblem({ byteSize, durationMs: null });
     if (problem) throw new Error(problem);
@@ -67,14 +70,20 @@ export async function pickFiles(slots: number): Promise<Picked> {
   return prepareAll(result, slots);
 }
 
+/** Opens the photo picker for one still photo, shrunk and re-encoded as JPEG, for a plan's cover. */
+export async function pickPhoto(): Promise<Picked> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 });
+  return prepareAll(result, 1, true);
+}
+
 /** Prepares what the picker or camera returned, collecting what can't be sent as messages. */
-async function prepareAll(result: ImagePicker.ImagePickerResult, slots: number): Promise<Picked> {
+async function prepareAll(result: ImagePicker.ImagePickerResult, slots: number, still = false): Promise<Picked> {
   if (result.canceled) return { files: [], problems: [] };
   const files: PreparedFile[] = [];
   const problems: string[] = [];
   for (const asset of result.assets.slice(0, slots)) {
     try {
-      files.push(await prepare(asset));
+      files.push(await prepare(asset, still));
     } catch (error) {
       problems.push(error instanceof Error && error.message ? error.message : UNREADABLE_PROBLEM);
     }

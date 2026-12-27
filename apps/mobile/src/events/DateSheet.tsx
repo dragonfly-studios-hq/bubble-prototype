@@ -42,7 +42,7 @@ function Form({ slot, title, taken, onSave, onClose }: Omit<Props, 'slot'> & { s
           <DateRow label="Date" value={date} onChange={setDate} />
           <TimeRow label="Start time" value={time} onChange={setTime} />
         </View>
-        <BubbleMenu label="Length" icon="clock" options={durationOptions(duration === 'none' ? null : Number(duration))} value={duration} onChange={setDuration} />
+        <BubbleMenu label="Duration" caption="Duration" icon="clock" options={durationOptions(duration === 'none' ? null : Number(duration))} value={duration} onChange={setDuration} />
         {repeated ? (
           <Text accessibilityRole="alert" style={styles.error}>
             That date is already on the plan. Choose a different one.

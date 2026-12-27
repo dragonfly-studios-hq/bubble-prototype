@@ -21,11 +21,12 @@ import {
   toDateString,
   toTimeString,
 } from '@/events/rules';
-import { api, media, places } from '@/lib/supabase';
-import { pickFiles } from '@/media/pick';
+import { api, media, places, planAssist } from '@/lib/supabase';
+import { pickFiles, pickPhoto } from '@/media/pick';
 
 jest.mock('@/lib/supabase', () => ({
   places: { searchPlaces: jest.fn() },
+  planAssist: { autofill: jest.fn(), makeCovers: jest.fn() },
   api: {
     createEvent: jest.fn(),
     getEvent: jest.fn(),
@@ -42,7 +43,7 @@ jest.mock('@/lib/supabase', () => ({
   },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn() },
 }));
-jest.mock('@/media/pick', () => ({ pickFiles: jest.fn() }));
+jest.mock('@/media/pick', () => ({ pickFiles: jest.fn(), pickPhoto: jest.fn() }));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -78,6 +79,8 @@ const mockApi = jest.mocked(api);
 const mockPlaces = jest.mocked(places);
 const mockMedia = jest.mocked(media);
 const mockPick = jest.mocked(pickFiles);
+const mockPickPhoto = jest.mocked(pickPhoto);
+const mockAssist = jest.mocked(planAssist);
 
 const summary = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   id: '00000000-0000-4000-8000-00000000e001',
@@ -127,6 +130,9 @@ const option = (id: string, extra: object = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockRole = 'member';
+  mockAssist.autofill.mockResolvedValue(null);
+  mockAssist.makeCovers.mockResolvedValue(null);
+  mockMedia.signedUrls.mockResolvedValue({});
 });
 
 describe('event rules', () => {
@@ -370,6 +376,196 @@ describe('new event form', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
     expect(mockApi.createEvent.mock.calls[0]![0].reminderMinutes).toBeNull();
+  });
+
+  it('labels the reminder and duration menus so their choices make sense', () => {
+    render(<NewEvent />);
+    expect(screen.getByText('Reminder')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: /^Date option 1/ }));
+    expect(screen.getByText('Duration')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Duration: 2 hours' })).toBeTruthy();
+  });
+
+  describe('autofill', () => {
+    const found = {
+      title: 'Brunch at Tartine',
+      kind: null,
+      link: null,
+      dates: [{ date: '2030-01-05', time: '11:00', durationMinutes: 90 }],
+      places: ['Tartine Bakery'],
+      note: 'Bring a friend',
+    };
+    const fake = () => jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
+    const settle = async () => {
+      await act(async () => {
+        jest.advanceTimersByTime(1500);
+      });
+    };
+
+    it('reads the description once typing stops, with no button, and fills in what it finds', async () => {
+      fake();
+      try {
+        mockAssist.autofill.mockResolvedValue(found);
+        render(<NewEvent />);
+        expect(screen.queryByRole('button', { name: /auto-?fill/i })).toBeNull();
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
+        act(() => jest.advanceTimersByTime(1000));
+        expect(mockAssist.autofill).not.toHaveBeenCalled();
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am for 90 minutes');
+        await settle();
+        expect(mockAssist.autofill).toHaveBeenCalledTimes(1);
+        expect(mockAssist.autofill).toHaveBeenCalledWith('Brunch at Tartine Saturday 11am for 90 minutes', '2030-01-01', expect.any(String));
+        expect(await screen.findByText('Filled in title, dates, places and notes')).toBeTruthy();
+        expect(screen.getByLabelText('Title').props.value).toBe('Brunch at Tartine');
+        expect(screen.getByRole('button', { name: /^Place option 1: Tartine Bakery/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Date option 1: Sat, Jan 5 · 11:00 AM · 1½ hours/ })).toBeTruthy();
+        expect(screen.getByLabelText('Notes').props.value).toBe('Bring a friend');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('puts everything back with Undo and does not fill those parts again', async () => {
+      fake();
+      try {
+        mockAssist.autofill.mockResolvedValue(found);
+        render(<NewEvent />);
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
+        await settle();
+        fireEvent.press(await screen.findByRole('button', { name: 'Undo autofill' }));
+        expect(screen.getByLabelText('Title').props.value).toBe('');
+        expect(screen.queryByRole('button', { name: /^Place option 1/ })).toBeNull();
+        expect(screen.getByRole('button', { name: /^Date option 1: .* 6:00 PM · 2 hours/ })).toBeTruthy();
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am sharp');
+        await settle();
+        expect(mockAssist.autofill).toHaveBeenCalledTimes(2);
+        expect(screen.getByLabelText('Title').props.value).toBe('');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('never overwrites what the host entered themselves', async () => {
+      fake();
+      try {
+        mockAssist.autofill.mockResolvedValue(found);
+        render(<NewEvent />);
+        fireEvent.changeText(screen.getByLabelText('Title'), 'My own title');
+        addPlace('My place');
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
+        await settle();
+        expect(await screen.findByText('Filled in dates and notes')).toBeTruthy();
+        expect(screen.getByLabelText('Title').props.value).toBe('My own title');
+        expect(screen.getByRole('button', { name: /^Place option 1: My place/ })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Place option 2/ })).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('stays quiet when the service is not set up or fails', async () => {
+      fake();
+      try {
+        render(<NewEvent />);
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
+        await settle();
+        expect(mockAssist.autofill).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText(/Filled in|Filling in/)).toBeNull();
+        mockAssist.autofill.mockRejectedValue(new BubbleError('network', 'Wait a moment and try again.'));
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Sunday 11am');
+        await settle();
+        expect(mockAssist.autofill).toHaveBeenCalledTimes(2);
+        expect(screen.queryByText(/Filled in|Filling in|Wait a moment/)).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('waits for a real description before it reads anything', async () => {
+      fake();
+      try {
+        render(<NewEvent />);
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Pizza');
+        await settle();
+        expect(mockAssist.autofill).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  describe('cover', () => {
+    const ids = ['00000000-0000-4000-8000-0000000c0001', '00000000-0000-4000-8000-0000000c0002', '00000000-0000-4000-8000-0000000c0003'];
+    const covers = ids.map((mediaId, i) => ({ mediaId, path: `b-1/c-${i + 1}` }));
+
+    it('makes three covers on demand, lets the host pick the second, and sends it with the plan', async () => {
+      mockAssist.makeCovers.mockResolvedValue(covers);
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
+      fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine on Saturday');
+      addPlace('Tartine');
+      expect(mockAssist.makeCovers).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByRole('button', { name: 'Add a cover' }));
+      expect(await screen.findByRole('button', { name: 'Cover option 3' })).toBeTruthy();
+      expect(mockAssist.makeCovers).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000b001', 'Brunch', 'Brunch at Tartine on Saturday');
+      expect(screen.getByRole('button', { name: 'Use this cover' }).props.accessibilityState.disabled).toBe(true);
+      fireEvent.press(screen.getByRole('button', { name: 'Cover option 2' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Use this cover' }));
+      expect(await screen.findByRole('button', { name: 'Change cover' })).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+      expect(mockApi.createEvent.mock.calls[0]![0].coverId).toBe(ids[1]);
+    });
+
+    it('keeps the covers when the sheet is reopened, and makes new ones only when asked', async () => {
+      mockAssist.makeCovers.mockResolvedValue(covers);
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine on Saturday');
+      fireEvent.press(screen.getByRole('button', { name: 'Add a cover' }));
+      await screen.findByRole('button', { name: 'Cover option 1' });
+      fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Add a cover' }));
+      expect(await screen.findByRole('button', { name: 'Cover option 1' })).toBeTruthy();
+      expect(mockAssist.makeCovers).toHaveBeenCalledTimes(1);
+      fireEvent.press(screen.getByRole('button', { name: 'Make new covers' }));
+      await waitFor(() => expect(mockAssist.makeCovers).toHaveBeenCalledTimes(2));
+    });
+
+    it('offers only a photo of their own when covers are not available yet, and sends no cover if none is chosen', async () => {
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine on Saturday');
+      fireEvent.press(screen.getByRole('button', { name: 'Add a cover' }));
+      expect(await screen.findByText('Covers can’t be made yet. You can use a photo of your own.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Make (new )?covers/ })).toBeNull();
+      fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
+      addPlace('Tartine');
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+      expect(mockApi.createEvent.mock.calls[0]![0].coverId).toBeUndefined();
+    });
+
+    it('uploads the host’s own photo and uses it as the cover', async () => {
+      mockApi.beginUpload.mockResolvedValue({ mediaId: ids[0], path: 'b-1/own' } as never);
+      mockMedia.uploadFile.mockResolvedValue(undefined);
+      mockMedia.finishUpload.mockResolvedValue(undefined);
+      jest.spyOn(global, 'fetch').mockResolvedValue({ arrayBuffer: async () => new ArrayBuffer(4) } as Response);
+      mockPickPhoto.mockResolvedValue({ files: [{ uri: 'file:///a.jpg', contentType: 'image/jpeg', byteSize: 1000, durationMs: null, width: 10, height: 10 }], problems: [] });
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
+      addPlace('Tartine');
+      fireEvent.press(screen.getByRole('button', { name: 'Add a cover' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Choose your own photo' }));
+      fireEvent.press(await screen.findByRole('button', { name: 'Your photo' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Use this cover' }));
+      fireEvent.press(await screen.findByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+      expect(mockApi.beginUpload).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: '00000000-0000-4000-8000-00000000b001', contentType: 'image/jpeg' }));
+      expect(mockApi.createEvent.mock.calls[0]![0].coverId).toBe(ids[0]);
+    });
   });
 
   it('explains polls behind an info button, and keeps notes out of the way until asked for', async () => {

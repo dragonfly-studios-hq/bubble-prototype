@@ -1,3 +1,5 @@
+import type { PlanAutofill } from '@bubble/shared';
+
 import { formatClock, formatDay } from './rules';
 
 export type DurationKey = 'none' | '30' | '60' | '90' | '120' | '180' | '240' | (string & {});
@@ -119,3 +121,61 @@ export function describeSlot(slot: DateSlot) {
 
 /** A place on the form: its name or address, and where it is on the map when it was picked from a search. */
 export type PlaceSlot = { label: string; lat?: number; lng?: number };
+
+/** The parts of the form that autofill can fill in. */
+export type AutofillField = 'title' | 'dates' | 'where' | 'places' | 'link' | 'notes';
+
+export type AutofillValues = {
+  title: string;
+  slots: DateSlot[];
+  kind: 'in_person' | 'online';
+  places: PlaceSlot[];
+  link: string;
+  note: string;
+};
+
+const FIELD_WORDS: Record<AutofillField, string> = { title: 'title', dates: 'dates', where: 'where', places: 'places', link: 'link', notes: 'notes' };
+
+/**
+ * What to change on the form for what autofill found. Parts the host has edited themselves (`locked`) are never
+ * touched, and anything the description didn't mention keeps its value. A date without a time or length takes the
+ * form's first date's.
+ */
+export function autofillPatch(
+  found: PlanAutofill,
+  current: AutofillValues,
+  locked: ReadonlySet<AutofillField>,
+): { patch: Partial<AutofillValues>; filled: AutofillField[] } {
+  const patch: Partial<AutofillValues> = {};
+  const filled: AutofillField[] = [];
+  const fill = <K extends keyof AutofillValues>(field: AutofillField, key: K, value: AutofillValues[K]) => {
+    patch[key] = value;
+    filled.push(field);
+  };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const first = current.slots[0]!;
+
+  if (!locked.has('title') && found.title && found.title !== current.title) fill('title', 'title', found.title);
+  if (!locked.has('dates') && found.dates.length > 0) {
+    const slots = sortedSlots(
+      found.dates.map((d) => ({ date: d.date, time: d.time ?? first.time, duration: d.durationMinutes === null ? first.duration : durationToKey(d.durationMinutes) })),
+    );
+    if (!same(slots, current.slots)) fill('dates', 'slots', slots);
+  }
+  const kind = !locked.has('where') && found.kind ? found.kind : current.kind;
+  if (kind !== current.kind) fill('where', 'kind', kind);
+  if (kind === 'online' && !locked.has('link') && found.link && found.link !== current.link) fill('link', 'link', found.link);
+  if (kind === 'in_person' && !locked.has('places') && found.places.length > 0) {
+    const places = found.places.map((label) => ({ label }));
+    if (!same(places, current.places)) fill('places', 'places', places);
+  }
+  if (!locked.has('notes') && found.note && found.note !== current.note) fill('notes', 'note', found.note);
+  return { patch, filled };
+}
+
+/** "Filled in dates and places" */
+export function describeFilled(filled: AutofillField[]) {
+  const words = filled.map((f) => FIELD_WORDS[f]);
+  const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0];
+  return `Filled in ${list}`;
+}
