@@ -238,6 +238,17 @@ export function createApi(client: RpcClient) {
           p_repeat: v.repeat ?? null,
           p_count: v.count ?? null,
           p_choices: v.choices,
+          p_places: v.places,
+          p_poll_closes: v.pollCloses ?? null,
+          p_reminder: v.reminderMinutes,
+          p_cover: v.coverId ?? null,
+          p_description: v.description,
+          p_times: v.times ?? null,
+          p_durations: v.durations ?? null,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
+          p_places_lat: v.placeCoords ? v.placeCoords.map((c) => c?.lat ?? null) : null,
+          p_places_lng: v.placeCoords ? v.placeCoords.map((c) => c?.lng ?? null) : null,
         },
         s.eventDetail,
       );
@@ -457,7 +468,8 @@ export function createApi(client: RpcClient) {
       ),
     /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
     vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
-    /** Organizer or a bubble admin picks the winning date of a proposed gathering. */
+    /** The organizer or a bubble admin picks the winner of the date poll or the place poll, at any time, whatever the
+     *  votes say; that is how a tie or an unfinished poll is settled. */
     finalizeEvent: async (eventId: string, optionId: string, version: number) =>
       call('finalize_event', { p_event: eventId, p_option: optionId, p_version: version }, s.eventDetail),
     /** Changes this gathering only. version is the one the editor loaded. */
@@ -476,6 +488,8 @@ export function createApi(client: RpcClient) {
           p_time: v.time ?? null,
           p_duration_minutes: v.durationMinutes ?? null,
           p_version: v.version,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
         },
         s.eventDetail,
       );
@@ -581,3 +595,56 @@ export function createMediaApi(client: MediaClient) {
 
 const finished = z.object({ mediaId: z.guid(), state: z.literal('ready') });
 export type MediaApi = ReturnType<typeof createMediaApi>;
+
+/** Looking up places to put on a map, through the place-search function. */
+export function createPlaceApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to 8 matches for a name or address, best first. */
+    searchPlaces: async (query: string): Promise<s.PlaceResult[]> => {
+      const text = parseInput(s.placeQuery, query);
+      let response;
+      try {
+        response = await client.functions.invoke('place-search', { body: { query: text } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.placeSearchReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from place-search.');
+      return parsed.data.results;
+    },
+  };
+}
+export type PlaceApi = ReturnType<typeof createPlaceApi>;
+
+/**
+ * Help writing a plan, through the plan-assist function. Both calls resolve to null when the service isn't set up, so
+ * the form can carry on without it. Real failures throw.
+ */
+export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke<T extends z.ZodType>(body: Record<string, unknown>, output: T): Promise<z.output<T>> {
+    let response;
+    try {
+      response = await client.functions.invoke('plan-assist', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = output.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from plan-assist.');
+    return parsed.data;
+  }
+  return {
+    /** The details a description names: title, dates, places and so on. */
+    autofill: async (description: string, today: string, timeZone: string): Promise<s.PlanAutofill | null> => {
+      const reply = await invoke({ action: 'autofill', description, today, timeZone }, s.planAutofillReply);
+      return reply.available ? reply.autofill : null;
+    },
+    /** Three generated cover pictures, already stored and ready to choose as the plan's cover. */
+    makeCovers: async (bubbleId: string, title: string, description: string): Promise<s.PlanCover[] | null> => {
+      const reply = await invoke({ action: 'covers', bubbleId: parseInput(z.guid(), bubbleId), title, description }, s.planCoversReply);
+      return reply.available ? reply.covers : null;
+    },
+  };
+}
+export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;

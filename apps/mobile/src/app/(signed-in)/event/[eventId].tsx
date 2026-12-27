@@ -1,4 +1,4 @@
-import type { EventDetail, PollOption } from '@bubble/shared';
+import type { EventDetail, Poll, PollOption } from '@bubble/shared';
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,7 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
+import { durationOptions, reminderText } from '@/events/form';
+import { PinnedPoll } from '@/events/PinnedPoll';
+import { PlanConversation, usePlanThread } from '@/events/PlanConversation';
+import { PlanCover } from '@/events/PlanCover';
 import { optionLabel, PollView } from '@/events/PollView';
+import { PlaceMap } from '@/events/PlaceMap';
 import {
   canManage,
   canRemovePicture,
@@ -26,12 +31,14 @@ import { pickFiles } from '@/media/pick';
 import { useUploads } from '@/media/useUploads';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Backdrop, Glass } from '@/ui/Glass';
+import { Icon } from '@/ui/Icon';
 import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
 import { useRequestId } from '@/ui/useRequestId';
 import { toBubbleError } from '@bubble/shared';
 
-// Errors that mean this get-together or bubble is no longer available to the person.
+// Errors that mean this plan or bubble is no longer available to the person.
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 export default function EventScreen() {
@@ -143,16 +150,16 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
 
   const cancelEvent = (following: boolean) =>
     confirm(
-      following ? 'Cancel this and the rest of the series?' : 'Cancel this get-together?',
+      following ? 'Cancel this and the rest of the series?' : 'Cancel this plan?',
       'Members will see that it was cancelled.',
       'Cancel it',
       () => void act(() => api.cancelEvent(event.id, event.version, following)),
     );
 
-  const pickDate = (option: PollOption) => {
-    const poll = event.polls.find((p) => p.kind === 'date');
-    const label = poll ? optionLabel(poll, option, event.localTime) : '';
-    confirm('Pick this date?', `${label} will become the date for everyone.`, 'Pick it', () =>
+  const pickOption = (poll: Poll, option: PollOption) => {
+    const label = optionLabel(poll, option, event);
+    const noun = poll.kind === 'place' ? 'place' : 'date';
+    confirm(`Pick this ${noun}?`, `${label} will become the ${noun} for everyone.`, 'Pick it', () =>
       void act(() => api.finalizeEvent(event.id, option.id, event.version)),
     );
   };
@@ -183,10 +190,27 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
   const no = event.responses.filter((r) => r.response === 'no').map((r) => r.name);
   const problem = pickProblem ?? action.problem;
   const room = pictureSlots(event.attachments.length) > 0;
-  const datePoll = event.polls.find((p) => p.kind === 'date');
+  const pinned = event.polls.filter((p) => p.kind !== 'choice');
+  const questions = event.polls.filter((p) => p.kind === 'choice');
+  const { thread, refresh: refreshThread } = usePlanThread(event.postId);
+  // The host's words are the post's text; a plan without a description just repeats its title there.
+  const about = thread && thread.post.body !== event.title ? thread.post.body : '';
+  const reminder = event.reminderMinutes === null ? null : reminderText(event.reminderMinutes);
+
+  const pinnedPolls = pinned.map((poll) => (
+    <PinnedPoll
+      key={poll.id}
+      poll={poll}
+      event={event}
+      busy={action.busy}
+      onToggle={(option, on) => void act(() => api.vote(option.id, on))}
+      onPick={manager && !cancelled && !poll.closed ? (option) => pickOption(poll, option) : undefined}
+    />
+  ));
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
+    <Backdrop>
+    <SafeAreaView edges={['bottom']} style={styles.flex}>
       <Stack.Screen
         options={{
           title: event.title,
@@ -206,21 +230,27 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onReload} tintColor={colors.brand} />}>
+        {event.cover ? <PlanCover cover={event.cover} /> : null}
         <View style={styles.head}>
           <Text accessibilityRole="header" style={[styles.title, cancelled && styles.struck]}>
             {event.title}
           </Text>
-          {cancelled ? <Text style={styles.cancelled}>This get-together was cancelled.</Text> : null}
-          <Text style={styles.when}>{describeWhen(event)}</Text>
-          {event.durationMinutes ? <Text style={styles.line}>{event.durationMinutes} minutes</Text> : null}
-          {where ? <Text style={styles.line}>{where}</Text> : null}
-          {event.link ? (
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(event.link!)}>
-              <Text style={styles.link}>{event.link}</Text>
-            </Pressable>
-          ) : null}
-          {series ? <Text style={styles.line}>{series}</Text> : null}
-          <Text style={styles.line}>Organized by {event.organizerName}</Text>
+          {cancelled ? <Text style={styles.cancelled}>This plan was cancelled.</Text> : null}
+          <Glass style={styles.facts}>
+            <Fact icon="calendar" text={describeWhen(event)} strong />
+            {event.durationMinutes ? <Fact icon="clock" text={durationOptions(event.durationMinutes).find((o) => o.key === String(event.durationMinutes))?.label ?? `${event.durationMinutes} min`} /> : null}
+            {where ? <Fact icon="mappin.and.ellipse" text={where} /> : null}
+            {event.link ? (
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(event.link!)}>
+                <Fact icon="link" text={event.link} link />
+              </Pressable>
+            ) : null}
+            {series ? <Fact icon="repeat" text={series} /> : null}
+            {reminder && !cancelled ? <Fact icon="bell" text={`Reminder: ${reminder}`} /> : null}
+            <Fact icon="person" text={`Hosted by ${event.organizerName}`} />
+          </Glass>
+          {event.placeLat != null && event.placeLng != null && event.place ? <PlaceMap label={event.place} lat={event.placeLat} lng={event.placeLng} /> : null}
+          {about ? <Text style={styles.about}>{about}</Text> : null}
           {event.note ? <Text style={styles.note}>{event.note}</Text> : null}
         </View>
 
@@ -245,18 +275,15 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
           </Section>
         ) : null}
 
-        {event.polls.map((poll) => (
-          <Section
-            key={poll.id}
-            title={poll.kind === 'date' ? 'Which dates work?' : 'Vote'}
-            hint={poll.kind === 'date' ? (poll.closed ? 'The date has been chosen.' : 'Pick every date you could make.') : poll.closed ? 'Voting is closed.' : 'Choose one.'}>
-            <PollView
-              poll={poll}
-              event={event}
-              busy={action.busy}
-              onToggle={(option, on) => void act(() => api.vote(option.id, on))}
-              onPick={manager && !cancelled && poll.kind === 'date' && poll === datePoll ? pickDate : undefined}
-            />
+        {thread && session ? (
+          <PlanConversation thread={thread} userId={userId} isAdmin={isAdmin} refresh={refreshThread} pinned={pinnedPolls} />
+        ) : (
+          pinnedPolls
+        )}
+
+        {questions.map((poll) => (
+          <Section key={poll.id} title="Vote" hint={poll.closed ? 'Voting is closed.' : 'Choose one.'}>
+            <PollView poll={poll} event={event} busy={action.busy} onToggle={(option, on) => void act(() => api.vote(option.id, on))} />
           </Section>
         ))}
 
@@ -300,28 +327,43 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
               variant="quiet"
               onPress={() => router.push({ pathname: '/edit-event/[eventId]', params: { eventId: event.id } })}
             />
-            <Button label="Cancel this get-together" variant="danger" disabled={action.busy} onPress={() => cancelEvent(false)} />
+            <Button label="Cancel this plan" variant="danger" disabled={action.busy} onPress={() => cancelEvent(false)} />
             {event.series ? <Button label="Cancel this and later ones" variant="danger" disabled={action.busy} onPress={() => cancelEvent(true)} /> : null}
           </Section>
         ) : null}
       </ScrollView>
     </SafeAreaView>
+    </Backdrop>
+  );
+}
+
+function Fact({ icon, text, strong, link }: { icon: string; text: string; strong?: boolean; link?: boolean }) {
+  return (
+    <View style={styles.fact}>
+      <Icon name={icon} size={16} color={colors.ink} />
+      <Text style={[styles.factText, strong && styles.factStrong, link && styles.link]}>{text}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   close: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+  flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   body: { gap: 24, padding: 20, paddingBottom: 40 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  head: { gap: 6 },
-  title: { color: colors.ink, fontSize: 26, fontWeight: '700' },
+  head: { gap: 12 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '800' },
   struck: { textDecorationLine: 'line-through' },
   cancelled: { color: '#b3261e', fontSize: 16, fontWeight: '600' },
-  when: { color: colors.brand, fontSize: 17, fontWeight: '600' },
+  facts: { gap: 10, padding: 16 },
+  fact: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  factText: { color: colors.quiet, flex: 1, fontSize: 16 },
+  factStrong: { color: colors.ink, fontWeight: '700' },
   line: { color: colors.quiet, fontSize: 16 },
-  link: { color: colors.brand, fontSize: 16, textDecorationLine: 'underline' },
-  note: { color: colors.ink, fontSize: 17, lineHeight: 24, marginTop: 6 },
+  link: { color: colors.ink, textDecorationLine: 'underline' },
+  about: { color: colors.ink, fontSize: 17, lineHeight: 24 },
+  note: { color: colors.quiet, fontSize: 16, lineHeight: 23 },
   error: { color: '#b3261e', fontSize: 15 },
 });
