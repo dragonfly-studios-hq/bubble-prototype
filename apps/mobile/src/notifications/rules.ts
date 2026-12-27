@@ -60,6 +60,12 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: [bubbleName(n), n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)].filter(Boolean).join(' · '),
         href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
       };
+    case 'event_updated':
+      return {
+        title: n.detail === 'poll' ? `${who(n)} reopened voting on ${n.event?.title ?? 'a plan'}` : `${who(n)} updated ${n.event?.title ?? 'a plan'}`,
+        detail: [bubbleName(n), n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)].filter(Boolean).join(' · '),
+        href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
+      };
     case 'reminder': {
       const title = n.event?.title ?? 'A plan';
       return {
@@ -86,6 +92,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'reaction':
     case 'member_joined':
     case 'event_created':
+    case 'event_updated':
     case 'reminder':
       return '/notifications';
     default:

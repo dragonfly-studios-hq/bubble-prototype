@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { BubbleError, type EventDetail, type EventSummary } from '@bubble/shared';
 
@@ -36,6 +36,7 @@ jest.mock('@/lib/supabase', () => ({
     vote: jest.fn(),
     finalizeEvent: jest.fn(),
     editEvent: jest.fn(),
+    editPlan: jest.fn(),
     cancelEvent: jest.fn(),
     addEventMedia: jest.fn(),
     removeEventMedia: jest.fn(),
@@ -767,32 +768,45 @@ describe('edit event form', () => {
 
   it('saves changes with the version it loaded', async () => {
     mockApi.getEvent.mockResolvedValue(detail({ title: 'Brunch' }));
-    mockApi.editEvent.mockResolvedValue(detail({ title: 'Late brunch' }));
+    mockApi.editPlan.mockResolvedValue(detail({ title: 'Late brunch' }));
     render(<EditEvent />);
     fireEvent.changeText(await screen.findByLabelText('Title'), 'Late brunch');
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ eventId: EVENT_ID, title: 'Late brunch', date: '2030-03-02', time: '18:30', durationMinutes: 120, place: 'The Café', placeCoord: null, version: 3 });
+    expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({
+      eventId: EVENT_ID,
+      title: 'Late brunch',
+      version: 3,
+      dates: [{ id: null, date: '2030-03-02', time: '18:30', durationMinutes: 120 }],
+      dateSelected: 0,
+      places: [{ id: null, label: 'The Café', coord: null }],
+      placeSelected: 0,
+      resendDates: false,
+      resendPlaces: false,
+      pollCloses: null,
+    });
   });
 
-  it('shows the date and place as rows, like the new plan form, with no In person or Online choice', async () => {
+  it('shows the date and place as rows with a green check, and no In person or Online choice', async () => {
     mockApi.getEvent.mockResolvedValue(detail({ placeLat: 37.76, placeLng: -122.42 }));
     render(<EditEvent />);
-    expect(await screen.findByRole('button', { name: /^Date: .*6:30 PM · 2 hours/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Place: The Café/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Date option 1: .*6:30 PM · 2 hours/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Place option 1: The Café/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Choose Date option 1/, selected: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Choose Place option 1/, selected: true })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Online' })).toBeNull();
-    expect(screen.queryByText('How long')).toBeNull();
+    expect(screen.queryByText('Send poll again')).toBeNull();
   });
 
   it('changes the length in the date sheet, and sends it with the date and time', async () => {
     mockApi.getEvent.mockResolvedValue(detail());
-    mockApi.editEvent.mockResolvedValue(detail());
+    mockApi.editPlan.mockResolvedValue(detail());
     render(<EditEvent />);
-    fireEvent.press(await screen.findByRole('button', { name: /^Date: / }));
+    fireEvent.press(await screen.findByRole('button', { name: /^Date option 1: / }));
     expect(screen.getByRole('button', { name: 'Duration: 2 hours' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ date: '2030-03-02', time: '18:30', durationMinutes: 120 });
+    expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ dates: [{ date: '2030-03-02', time: '18:30', durationMinutes: 120 }] });
   });
 
   it('searches for another place in the sheet and sends its pin', async () => {
@@ -801,47 +815,172 @@ describe('edit event form', () => {
       const tartine = { name: 'Tartine Bakery', address: '600 Guerrero Street', label: 'Tartine Bakery, 600 Guerrero Street', lat: 37.76, lng: -122.42 };
       mockPlaces.searchPlaces.mockResolvedValue([tartine]);
       mockApi.getEvent.mockResolvedValue(detail());
-      mockApi.editEvent.mockResolvedValue(detail());
+      mockApi.editPlan.mockResolvedValue(detail());
       render(<EditEvent />);
-      fireEvent.press(await screen.findByRole('button', { name: /^Place: The Café/ }));
+      fireEvent.press(await screen.findByRole('button', { name: /^Place option 1: The Café/ }));
       fireEvent.changeText(screen.getByLabelText('Search for a place'), 'tartine');
       act(() => jest.advanceTimersByTime(800));
       fireEvent.press(await screen.findByRole('radio', { name: tartine.label }));
       fireEvent.press(screen.getByRole('button', { name: 'Use this place' }));
-      expect(screen.getByRole('button', { name: new RegExp(`^Place: ${tartine.label}`) })).toBeTruthy();
+      expect(screen.getByRole('button', { name: new RegExp(`^Place option 1: ${tartine.label}`) })).toBeTruthy();
       await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
-      expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ place: tartine.label, placeCoord: { lat: 37.76, lng: -122.42 } });
+      expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ places: [{ label: tartine.label, coord: { lat: 37.76, lng: -122.42 } }], placeSelected: 0 });
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it('keeps a place that is still being voted on open unless one is added', async () => {
+  describe('with polls', () => {
+    const dateOption = (id: string, day: string, extra: object = {}) =>
+      option(id, { startsAt: `${day}T18:30:00Z`, localDate: day, durationMinutes: 120, ...extra });
+    const placeOption = (id: string, label: string, extra: object = {}) => option(id, { label, ...extra });
+    const [D1, D2, P1, P2] = ['d1', 'd2', 'a1', 'a2'].map((n) => `00000000-0000-4000-8000-0000000000${n}`) as [string, string, string, string];
+    const polled = (closed: boolean, chosen: string | null = D1) =>
+      detail({
+        polls: [
+          {
+            id: '00000000-0000-4000-8000-0000000000b1',
+            kind: 'date',
+            closed,
+            closesAt: null,
+            options: [dateOption(D1, '2030-03-02', { chosen: chosen === D1, votes: 2 }), dateOption(D2, '2030-03-03', { chosen: chosen === D2, votes: 1 })],
+          },
+          {
+            id: '00000000-0000-4000-8000-0000000000b2',
+            kind: 'place',
+            closed,
+            closesAt: null,
+            options: [placeOption(P1, 'The Café', { chosen: true }), placeOption(P2, 'Thai House')],
+          },
+        ],
+      });
+
+    it('lists every option, with a green check on the chosen one and its votes', async () => {
+      mockApi.getEvent.mockResolvedValue(polled(true));
+      render(<EditEvent />);
+      expect(await screen.findByRole('radio', { name: /^Choose Date option 1/, selected: true })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /^Choose Date option 2/, selected: false })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /^Choose Place option 1: The Café/, selected: true })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /^Choose Place option 2: Thai House/, selected: false })).toBeTruthy();
+      expect(screen.getByText('2 votes')).toBeTruthy();
+      expect(screen.getByText('1 vote')).toBeTruthy();
+    });
+
+    it('lets the host override the chosen date and place, keeping every option and its id', async () => {
+      mockApi.getEvent.mockResolvedValue(polled(true));
+      mockApi.editPlan.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent.press(await screen.findByRole('radio', { name: /^Choose Date option 2/ }));
+      fireEvent.press(screen.getByRole('radio', { name: /^Choose Place option 2/ }));
+      expect(screen.getByRole('radio', { name: /^Choose Date option 2/, selected: true })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /^Choose Date option 1/, selected: false })).toBeTruthy();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+      expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({
+        dates: [{ id: D1 }, { id: D2 }],
+        dateSelected: 1,
+        places: [{ id: P1 }, { id: P2 }],
+        placeSelected: 1,
+        resendDates: false,
+        resendPlaces: false,
+      });
+    });
+
+    it('leaves nothing selected when the chosen one is tapped again', async () => {
+      mockApi.getEvent.mockResolvedValue(polled(false));
+      mockApi.editPlan.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent.press(await screen.findByRole('radio', { name: /^Choose Date option 1/ }));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+      expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ dateSelected: null, placeSelected: 0 });
+    });
+
+    it('sends the poll again with a deadline when a date is added to a closed poll, and keeps the votes by id', async () => {
+      mockApi.getEvent.mockResolvedValue(polled(true));
+      mockApi.editPlan.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent.press(await screen.findByRole('button', { name: 'Add another date' }));
+      expect(screen.getByText('Add a date')).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.getByRole('button', { name: /^Date option 3/ })).toBeTruthy();
+      expect(screen.getByText('Voting closes')).toBeTruthy();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save and send poll' })));
+      const sent = mockApi.editPlan.mock.calls[0]![0];
+      expect(sent).toMatchObject({ dates: [{ id: D1 }, { id: D2 }, { id: null, date: '2030-03-04' }], dateSelected: 0, resendDates: true, resendPlaces: false });
+      expect(sent.pollCloses).toEqual(expect.any(String));
+    });
+
+    it('keeps an open poll as it is when a date is added, unless the host sends it again', async () => {
+      mockApi.getEvent.mockResolvedValue(polled(false, null));
+      mockApi.editPlan.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent.press(await screen.findByRole('button', { name: 'Add another date' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.queryByText('Voting closes')).toBeNull();
+      fireEvent.press(within(screen.getByLabelText('Date poll')).getByRole('radio', { name: 'Send poll again' }));
+      expect(screen.getByText('Voting closes')).toBeTruthy();
+      fireEvent.press(within(screen.getByLabelText('Date poll')).getByRole('radio', { name: 'Keep voting as is' }));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+      expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ resendDates: false, pollCloses: null });
+    });
+
+    it('asks before deleting an option with votes, and says they are lost', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockApi.getEvent.mockResolvedValue(polled(true));
+      mockApi.editPlan.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent(await screen.findByRole('button', { name: /^Date option 1/ }), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+      expect(alert).toHaveBeenCalledWith('Delete this date?', '2 votes for it will be lost.', expect.any(Array));
+      expect(screen.getByRole('button', { name: /^Date option 1/ })).toBeTruthy();
+      const buttons = alert.mock.calls[0]![2]!;
+      act(() => buttons.find((b) => b.text === 'Delete')!.onPress!());
+      expect(screen.queryByText('2 votes')).toBeNull();
+      // One date is left, so it is the selected one.
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+      expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ dates: [{ id: D2 }], dateSelected: 0 });
+      alert.mockRestore();
+    });
+
+    it('deletes an option nobody voted for without asking', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockApi.getEvent.mockResolvedValue(
+        detail({
+          polls: [
+            { id: '00000000-0000-4000-8000-0000000000b2', kind: 'place', closed: true, closesAt: null, options: [placeOption(P1, 'The Café', { chosen: true }), placeOption(P2, 'Thai House')] },
+          ],
+        }),
+      );
+      render(<EditEvent />);
+      fireEvent(await screen.findByRole('button', { name: /^Place option 2/ }), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+      expect(alert).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /^Place option 2/ })).toBeNull();
+      alert.mockRestore();
+    });
+  });
+
+  it('can not save a plan with no place', async () => {
     mockApi.getEvent.mockResolvedValue(detail({ place: null, placeOpen: true }));
-    mockApi.editEvent.mockResolvedValue(detail());
     render(<EditEvent />);
     fireEvent.press(await screen.findByRole('button', { name: 'Add a place' }));
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ place: null, placeOpen: true });
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a place for the event.');
+    expect(mockApi.editPlan).not.toHaveBeenCalled();
   });
 
-  it('leaves out the date for a plan still waiting on one, and keeps its length', async () => {
-    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null, durationMinutes: 90 }));
-    mockApi.editEvent.mockResolvedValue(detail());
+  it('keeps one date and one place for a repeating plan', async () => {
+    mockApi.getEvent.mockResolvedValue(detail({ series: { id: 's', frequency: 'weekly', number: 2, count: 4 } }));
     render(<EditEvent />);
-    await screen.findByLabelText('Title');
-    expect(screen.queryByRole('button', { name: /^Date: / })).toBeNull();
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ date: null, time: null, durationMinutes: 90 });
+    await screen.findByRole('button', { name: /^Date option 1/ });
+    expect(screen.queryByRole('button', { name: 'Add another date' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add another place' })).toBeNull();
   });
 
   it('still lets an existing online plan change its link', async () => {
     mockApi.getEvent.mockResolvedValue(detail({ locationKind: 'online', place: null, link: 'https://meet.example.test/x' }));
-    mockApi.editEvent.mockResolvedValue(detail());
+    mockApi.editPlan.mockResolvedValue(detail());
     render(<EditEvent />);
     fireEvent.changeText(await screen.findByLabelText('Link'), 'https://meet.example.test/y');
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ locationKind: 'online', place: null, link: 'https://meet.example.test/y' });
+    expect(mockApi.editPlan.mock.calls[0]![0]).toMatchObject({ locationKind: 'online', places: [], link: 'https://meet.example.test/y' });
   });
 });

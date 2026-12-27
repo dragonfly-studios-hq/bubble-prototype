@@ -495,6 +495,36 @@ export function createApi(client: RpcClient) {
         s.eventDetail,
       );
     },
+    /** The edit form: the plan's whole list of dates and places, which of them is selected, and whether to send the poll
+     *  again. Options named by id keep their votes; options left out are deleted with theirs. */
+    editPlan: async (input: s.EditPlanInput) => {
+      const v = parseInput(s.editPlanInput, input);
+      return call(
+        'edit_plan',
+        {
+          p_event: v.eventId,
+          p_version: v.version,
+          p_title: v.title,
+          p_note: v.note,
+          p_location_kind: v.locationKind,
+          p_link: v.link || null,
+          p_dates: v.dates.map((d) => d.date),
+          p_times: v.dates.map((d) => d.time),
+          p_durations: v.dates.map((d) => d.durationMinutes ?? null),
+          p_date_ids: v.dates.map((d) => d.id ?? null),
+          p_date_selected: v.dateSelected == null ? null : v.dateSelected + 1,
+          p_places: v.places.map((p) => p.label),
+          p_places_lat: v.places.map((p) => p.coord?.lat ?? null),
+          p_places_lng: v.places.map((p) => p.coord?.lng ?? null),
+          p_place_ids: v.places.map((p) => p.id ?? null),
+          p_place_selected: v.placeSelected == null ? null : v.placeSelected + 1,
+          p_resend_dates: v.resendDates,
+          p_resend_places: v.resendPlaces,
+          p_poll_closes: v.pollCloses ?? null,
+        },
+        s.eventDetail,
+      );
+    },
     /** With following, this gathering and every later one in its series are cancelled. */
     cancelEvent: async (eventId: string, version: number, following = false) =>
       call('cancel_event', { p_event: eventId, p_version: version, p_following: following }, s.eventDetail),

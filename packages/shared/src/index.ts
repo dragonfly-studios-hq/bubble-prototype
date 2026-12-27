@@ -21,6 +21,7 @@ export type {
   CreateBubbleInput,
   CreateEventInput,
   EditEventInput,
+  EditPlanInput,
   EventCursor,
   EventDetail,
   EventLocationKind,

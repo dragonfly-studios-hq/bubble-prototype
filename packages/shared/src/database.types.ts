@@ -98,6 +98,9 @@ export type Database = {
 "edit_event":
 { Args: { "p_date": string,"p_duration_minutes": number,"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place": string,"p_place_lat"?: number,"p_place_lng"?: number,"p_time": string,"p_title": string,"p_version": number }; Returns: Json
                            },
+"edit_plan":
+{ Args: { "p_date_ids": (string)[],"p_date_selected": number,"p_dates": (string)[],"p_durations": (number)[],"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place_ids": (string)[],"p_place_selected": number,"p_places": (string)[],"p_places_lat": (number)[],"p_places_lng": (number)[],"p_poll_closes"?: string,"p_resend_dates"?: boolean,"p_resend_places"?: boolean,"p_times": (string)[],"p_title": string,"p_version": number }; Returns: Json
+                           },
 "edit_post":
 { Args: { "p_body": string,"p_post": string,"p_version": number }; Returns: Json
                            },

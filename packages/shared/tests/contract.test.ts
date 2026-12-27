@@ -758,6 +758,19 @@ describe('notifications against the real migration', () => {
     expect(planned[0]).toMatchObject({ event: { id: picnic.id, title: 'Picnic' }, actor: { userId: uid(2) } });
     expect((await bob.listNotifications()).items.filter((n) => n.kind === 'event_created')).toHaveLength(0);
 
+    const edited = await bob.editPlan({
+      eventId: picnic.id, version: picnic.version, title: 'Picnic', locationKind: 'in_person',
+      dates: [{ date, time: '18:30' }, { date: new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10), time: '10:00' }],
+      dateSelected: 0, places: [{ label: 'The park' }], resendDates: true,
+      pollCloses: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(edited.polls[0]).toMatchObject({ kind: 'date', closed: false });
+    expect(edited.polls[0]!.options.map((o) => [o.chosen, o.durationMinutes])).toEqual([[true, null], [false, null]]);
+    const updated = (await cara.listNotifications()).items.filter((n) => n.kind === 'event_updated');
+    expect(updated).toHaveLength(1);
+    expect(updated[0]).toMatchObject({ detail: 'poll', event: { id: picnic.id }, actor: { userId: uid(2) } });
+    expect((await bob.listNotifications()).items.filter((n) => n.kind === 'event_updated')).toHaveLength(0);
+
     const joined = (await cara.listNotifications()).items.filter((n) => n.kind === 'member_joined');
     expect(joined).toHaveLength(1);
     expect(joined[0]).toMatchObject({ actor: { userId: uid(2) }, bubble: { id: club } });
