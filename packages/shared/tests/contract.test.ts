@@ -175,13 +175,28 @@ describe('feed against the real migration', () => {
     const ramen = await bob.createPost({
       bubbleId, kind: 'activity', body: '', requestId: asked(30), activity: { type: 'ate', title: ' Marufuku Ramen ' },
     });
-    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null, rating: null });
+    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null, rating: null, links: [] });
     expect((await bob.listRecommendations(bubbleId)).items).toEqual([]);
 
     const book = await bob.createPost({
       bubbleId, kind: 'activity', body: 'Loved it', requestId: asked(31),
       activity: { type: 'read', title: 'Project Hail Mary', rating: 5 },
     });
+    const linked = await bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(32),
+      activity: {
+        type: 'read', title: 'I am reading Dune at Dolores Park',
+        links: [
+          { kind: 'book', text: 'Dune', url: 'https://openlibrary.org/works/OL893415W' },
+          { kind: 'place', text: 'Dolores Park', lat: 37.76, lng: -122.43 },
+        ],
+      },
+    });
+    expect(linked.activity?.links).toHaveLength(2);
+    expect(await code(bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(33),
+      activity: { type: 'read', title: 'Dune', links: [{ kind: 'place', text: 'Elsewhere', lat: 1, lng: 1 }] },
+    }))).toBe('invalid_input');
     const rated = await bob.setRating(ramen.id, 3, ramen.version);
     expect(rated).toMatchObject({ version: 2, activity: { verdict: 'mixed', rating: 3 } });
     expect(await code(bob.setRating(ramen.id, 1, 1))).toBe('version_conflict');

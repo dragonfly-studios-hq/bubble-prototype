@@ -130,6 +130,7 @@ export function createApi(client: RpcClient) {
           p_rating: activity?.rating ?? null,
           p_media: mediaIds,
           p_crosspost: input.crosspostId ? parseInput(z.guid(), input.crosspostId) : null,
+          p_links: activity?.links ?? [],
         },
         s.post,
       );
@@ -616,6 +617,27 @@ export function createPlaceApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type PlaceApi = ReturnType<typeof createPlaceApi>;
+
+/** Looking up books for a title, through the book-search function (backed by Open Library). */
+export function createBookApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to 5 matches, best first, each with its Open Library page. */
+    searchBooks: async (query: string): Promise<s.BookResult[]> => {
+      const text = parseInput(s.bookQuery, query);
+      let response;
+      try {
+        response = await client.functions.invoke('book-search', { body: { query: text } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.bookSearchReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from book-search.');
+      return parsed.data.results;
+    },
+  };
+}
+export type BookApi = ReturnType<typeof createBookApi>;
 
 /**
  * Help writing a plan, through the plan-assist function. Both calls resolve to null when the service isn't set up, so

@@ -34,9 +34,21 @@ export const rating = z.number().int().min(1, 'Choose 1 to 5 stars.').max(5, 'Ch
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
 export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
+/** Words in a title that link somewhere: a book to its Open Library page, a place to the map. */
+const linkText = z.string().min(1).max(120);
+export const titleLink = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('book'), text: linkText, url: z.string().regex(/^https:\/\/openlibrary\.org\/(works|books)\/OL\d+[WM]$/) }),
+  z.object({ kind: z.literal('place'), text: linkText, lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+]);
+export const TITLE_LINKS_MAX = 3;
 // An activity's commentary is optional, so it may be empty; plain posts use postBody.
 export const activityComment = z.string().trim().max(2000, 'Use up to 2000 characters for a comment.');
-export const activityInput = z.object({ type: activityType, title: activityTitle, rating: rating.nullish() });
+export const activityInput = z.object({
+  type: activityType,
+  title: activityTitle,
+  rating: rating.nullish(),
+  links: z.array(titleLink).max(TITLE_LINKS_MAX).optional(),
+});
 export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
@@ -73,6 +85,14 @@ const placeResult = z.object({
   lng: z.number().min(-180).max(180),
 });
 export const placeSearchReply = z.object({ results: z.array(placeResult).max(8) });
+/** What to look up as a book: a title, or a title and an author. */
+export const bookQuery = z.string().trim().min(2, 'Enter at least 2 characters to search for.').max(120, 'Use up to 120 characters to search for.');
+const bookResult = z.object({
+  title: z.string().min(1).max(120),
+  author: z.string().max(120),
+  url: z.string().regex(/^https:\/\/openlibrary\.org\/works\/OL\d+W$/),
+});
+export const bookSearchReply = z.object({ results: z.array(bookResult).max(5) });
 
 /** What the plan-assist function reads out of a description. Every field may be missing. */
 export const planAutofill = z.object({
@@ -263,6 +283,7 @@ export const activity = z.object({
   title: z.string(),
   verdict: verdict.nullable(),
   rating: rating.nullable(),
+  links: z.array(titleLink).default([]),
 });
 export const attachment = z.object({
   id,
@@ -698,6 +719,8 @@ export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
 export type PlaceResult = z.infer<typeof placeResult>;
+export type BookResult = z.infer<typeof bookResult>;
+export type TitleLink = z.infer<typeof titleLink>;
 export type PlanAutofill = z.infer<typeof planAutofill>;
 export type PlanCover = z.infer<typeof coverOption>;
 export type PollOption = z.infer<typeof pollOption>;

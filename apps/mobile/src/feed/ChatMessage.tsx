@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { describeWhen, describeWhere } from '@/events/rules';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
-import { activityHeadline, clockTime, kindLabel, postSummary, ratingLabel, REACTIONS, starsOf } from './rules';
+import { Headline } from './Headline';
+import { clockTime, kindLabel, postSummary, ratingLabel, REACTIONS, starsOf } from './rules';
 
 type Props = {
   post: Post;
@@ -19,7 +20,6 @@ type Props = {
 export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
   const major = post.kind === 'major_update';
   const plan = post.plan;
-  const headline = activityHeadline(post);
   const rating = post.activity?.rating ?? null;
   const reactions = REACTIONS.flatMap((r) => {
     const found = post.reactions.find((x) => x.reaction === r.key);
@@ -46,7 +46,7 @@ export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
             {plan.status === 'cancelled' ? <Text style={styles.planLine}>Cancelled</Text> : null}
           </>
         ) : null}
-        {headline ? <Text style={styles.headline}>{headline}</Text> : null}
+        {post.activity ? <Headline activity={post.activity} style={styles.headline} /> : null}
         {rating ? (
           <Text style={styles.verdict}>
             {starsOf(rating)} {ratingLabel(rating)}
