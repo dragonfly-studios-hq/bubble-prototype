@@ -11,6 +11,7 @@ import { PinnedPoll } from '@/events/PinnedPoll';
 import { PlanConversation, usePlanThread } from '@/events/PlanConversation';
 import { PlanCover } from '@/events/PlanCover';
 import { optionLabel, PollView } from '@/events/PollView';
+import { PlaceMap } from '@/events/PlaceMap';
 import {
   canManage,
   canRemovePicture,
@@ -156,7 +157,7 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
     );
 
   const pickOption = (poll: Poll, option: PollOption) => {
-    const label = optionLabel(poll, option, event.localTime);
+    const label = optionLabel(poll, option, event);
     const noun = poll.kind === 'place' ? 'place' : 'date';
     confirm(`Pick this ${noun}?`, `${label} will become the ${noun} for everyone.`, 'Pick it', () =>
       void act(() => api.finalizeEvent(event.id, option.id, event.version)),
@@ -248,6 +249,7 @@ function Details({ event, isAdmin, refreshing, onReload, onChange, onGone, reloa
             {reminder && !cancelled ? <Fact icon="bell" text={`Reminder: ${reminder}`} /> : null}
             <Fact icon="person" text={`Hosted by ${event.organizerName}`} />
           </Glass>
+          {event.placeLat != null && event.placeLng != null && event.place ? <PlaceMap label={event.place} lat={event.placeLat} lng={event.placeLng} /> : null}
           {about ? <Text style={styles.about}>{about}</Text> : null}
           {event.note ? <Text style={styles.note}>{event.note}</Text> : null}
         </View>

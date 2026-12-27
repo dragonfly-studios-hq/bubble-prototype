@@ -1,6 +1,6 @@
 import type { Poll } from '@bubble/shared';
 
-import { pollDeadline, reminderText, titleFromDescription, zonedInstant } from '@/events/form';
+import { describeSlot, pollDeadline, reminderText, slotsDeadline, sortedSlots, titleFromDescription, zonedInstant } from '@/events/form';
 import { describeWhere, leaders, pollNote, votingOpen } from '@/events/rules';
 
 const poll = (votes: number[], extra: Partial<Poll> = {}) =>
@@ -28,6 +28,25 @@ describe('plan form helpers', () => {
     expect(pollDeadline('week', dates, '18:00', 'UTC', NOW)).toBeNull();
     expect(pollDeadline('day-before', ['2030-03-02'], '09:00', 'UTC', NOW)).toBeNull();
     expect(pollDeadline('week', [], '18:00', 'UTC', NOW)).toBeNull();
+  });
+
+  it('measures the deadline from whichever date starts first when each has its own time', () => {
+    const slots = [
+      { date: '2030-03-05', time: '20:00' },
+      { date: '2030-03-06', time: '09:00' },
+    ];
+    expect(slotsDeadline('day-before', slots, 'UTC', NOW)?.toISOString()).toBe('2030-03-04T20:00:00.000Z');
+    expect(slotsDeadline('day-before', [{ date: '2030-03-02', time: '09:00' }], 'UTC', NOW)).toBeNull();
+  });
+
+  it('describes a date with its time and, when set, its length, and keeps them in order', () => {
+    expect(describeSlot({ date: '2030-03-05', time: '18:00', duration: '120' })).toBe('Tue, Mar 5 · 6:00 PM · 2 hours');
+    expect(describeSlot({ date: '2030-03-05', time: '09:30', duration: 'none' })).toBe('Tue, Mar 5 · 9:30 AM');
+    const sorted = sortedSlots([
+      { date: '2030-03-06', time: '09:00', duration: 'none' },
+      { date: '2030-03-05', time: '20:00', duration: '60' },
+    ]);
+    expect(sorted.map((s) => s.date)).toEqual(['2030-03-05', '2030-03-06']);
   });
 
   it('words reminders in whole units', () => {

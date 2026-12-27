@@ -8,17 +8,21 @@ import {
   cleanChoices,
   DEADLINES,
   DEFAULT_REMINDER,
-  durationOptions,
+  describeSlot,
   durationToMinutes,
-  pollDeadline,
   REMINDERS,
   reminderToMinutes,
+  slotsDeadline,
+  sortedSlots,
   titleFromDescription,
+  type DateSlot,
   type DeadlineKey,
-  type DurationKey,
+  type PlaceSlot,
   type ReminderKey,
 } from '@/events/form';
-import { DateRow, TimeRow, tomorrow } from '@/events/PickerRows';
+import { DateSheet } from '@/events/DateSheet';
+import { tomorrow } from '@/events/PickerRows';
+import { PlaceSheet } from '@/events/PlaceSheet';
 import { addDays, COMMON_ZONES, deviceTimeZone, formatDeadline } from '@/events/rules';
 import { Chips } from '@/feed/Chips';
 import { api } from '@/lib/supabase';
@@ -29,6 +33,7 @@ import { Field } from '@/ui/Field';
 import { Backdrop, Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { InfoButton } from '@/ui/InfoButton';
+import { SwipeRow } from '@/ui/SwipeRow';
 import { useAction } from '@/ui/useAction';
 import { useRequestId } from '@/ui/useRequestId';
 
@@ -51,6 +56,20 @@ function Section({ icon, title, info, children }: { icon: string; title: string;
 
 const Divider = () => <View style={styles.divider} />;
 
+/** The "+" row that opens a sheet to add another. */
+function AddRow({ label, onPress }: { label: string; onPress(): void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.add}>
+      <Icon name="plus.circle.fill" size={22} color={colors.ink} />
+      <Text style={styles.addText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// null index: adding a new one; otherwise changing the one at that position.
+type DateEdit = { index: number | null; slot: DateSlot };
+type PlaceEdit = { index: number | null; place: PlaceSlot | null };
+
 export default function NewPlan() {
   const { bubbleId } = useLocalSearchParams<{ bubbleId: string }>();
   const router = useRouter();
@@ -61,11 +80,11 @@ export default function NewPlan() {
   const [note, setNote] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [kind, setKind] = useState<'in_person' | 'online'>('in_person');
-  const [places, setPlaces] = useState<string[]>(['']);
+  const [places, setPlaces] = useState<PlaceSlot[]>([]);
+  const [placeEdit, setPlaceEdit] = useState<PlaceEdit | null>(null);
   const [link, setLink] = useState('');
-  const [duration, setDuration] = useState<DurationKey>('120');
-  const [dates, setDates] = useState<string[]>(() => [tomorrow()]);
-  const [time, setTime] = useState('18:00');
+  const [slots, setSlots] = useState<DateSlot[]>(() => [{ date: tomorrow(), time: '18:00', duration: '120' }]);
+  const [dateEdit, setDateEdit] = useState<DateEdit | null>(null);
   const [zone, setZone] = useState(deviceTimeZone);
   const [zoneOpen, setZoneOpen] = useState(false);
   const [deadlineKey, setDeadlineKey] = useState<DeadlineKey>('day-before');
@@ -80,29 +99,56 @@ export default function NewPlan() {
   };
   const touch = (change: () => void) => changed(change)(undefined);
 
-  const typedPlaces = places.map((p) => p.trim()).filter(Boolean);
-  const placePoll = kind === 'in_person' && typedPlaces.length > 1;
-  const datePoll = dates.length > 1;
+  const placePoll = kind === 'in_person' && places.length > 1;
+  const datePoll = slots.length > 1;
   const polling = datePoll || placePoll;
-  const deadlines = DEADLINES.filter((d) => pollDeadline(d.key, dates, time, zone));
+  const deadlines = DEADLINES.filter((d) => slotsDeadline(d.key, slots, zone));
   const deadline = deadlines.find((d) => d.key === deadlineKey) ?? deadlines[0];
-  const closes = deadline ? pollDeadline(deadline.key, dates, time, zone) : null;
+  const closes = deadline ? slotsDeadline(deadline.key, slots, zone) : null;
   const zones = COMMON_ZONES.includes(zone) ? COMMON_ZONES : [zone, ...COMMON_ZONES];
 
+  // A new date starts out the day after the last one, with the same time and length, skipping any day already taken.
+  function nextSlot(): DateSlot {
+    const last = slots[slots.length - 1]!;
+    let date = addDays(last.date, 1);
+    while (slots.some((s) => s.date === date)) date = addDays(date, 1);
+    return { ...last, date };
+  }
+
+  function saveDate(slot: DateSlot) {
+    if (!dateEdit) return;
+    touch(() =>
+      setSlots((all) => sortedSlots(dateEdit.index === null ? [...all, slot] : all.map((s, i) => (i === dateEdit.index ? slot : s)))),
+    );
+    setDateEdit(null);
+  }
+
+  function savePlace(place: PlaceSlot) {
+    if (!placeEdit) return;
+    touch(() => setPlaces((all) => (placeEdit.index === null ? [...all, place] : all.map((p, i) => (i === placeEdit.index ? place : p)))));
+    setPlaceEdit(null);
+  }
+
   async function submit() {
+    const pins = places.map((p) => (p.lat !== undefined && p.lng !== undefined ? { lat: p.lat, lng: p.lng } : null));
+    const inPerson = kind === 'in_person';
     const input = {
       bubbleId,
       title: title.trim() || titleFromDescription(description),
       description,
       note,
       locationKind: kind,
-      place: kind === 'in_person' && typedPlaces.length === 1 ? typedPlaces[0] : null,
-      places: placePoll ? typedPlaces : [],
+      place: inPerson && places.length === 1 ? places[0]!.label : null,
+      placeCoord: inPerson && places.length === 1 ? pins[0] : null,
+      places: placePoll ? places.map((p) => p.label) : [],
+      placeCoords: placePoll ? pins : undefined,
       link: kind === 'online' ? link : null,
-      durationMinutes: durationToMinutes(duration),
+      durationMinutes: null,
       timeZone: zone,
-      time,
-      dates,
+      time: slots[0]!.time,
+      dates: slots.map((s) => s.date),
+      times: slots.map((s) => s.time),
+      durations: slots.map((s) => durationToMinutes(s.duration)),
       pollCloses: polling && closes ? closes.toISOString() : null,
       reminderMinutes: reminderToMinutes(reminder),
       choices: cleanChoices(choices),
@@ -147,25 +193,20 @@ export default function NewPlan() {
               <Section
                 icon="calendar"
                 title={datePoll ? 'Dates to vote on' : 'When'}
-                info="Add more than one date and everyone votes. The poll is pinned in the plan’s replies.">
-                {dates.map((date, index) => (
-                  <DateRow
-                    key={index}
-                    label={datePoll ? `Date option ${index + 1}` : 'Date'}
-                    value={date}
-                    onChange={changed((value: string) => setDates((all) => all.map((d, i) => (i === index ? value : d))))}
-                    onRemove={datePoll ? () => touch(() => setDates((all) => all.filter((_, i) => i !== index))) : undefined}
-                  />
+                info="Add more than one date and everyone votes. Swipe a date left to delete it. The poll is pinned in the plan’s replies.">
+                {slots.map((slot, index) => (
+                  <SwipeRow
+                    key={slot.date}
+                    label={`Date option ${index + 1}: ${describeSlot(slot)}`}
+                    onPress={() => setDateEdit({ index, slot })}
+                    onDelete={datePoll ? () => touch(() => setSlots((all) => all.filter((_, i) => i !== index))) : undefined}>
+                    <Icon name="calendar" size={18} color={colors.ink} />
+                    <Text style={styles.rowText}>{describeSlot(slot)}</Text>
+                    <Icon name="chevron.right" size={12} color={colors.quiet} />
+                  </SwipeRow>
                 ))}
-                <TimeRow label="Start time" value={time} onChange={changed(setTime)} />
+                {slots.length < maxDates ? <AddRow label="Add another date" onPress={() => setDateEdit({ index: null, slot: nextSlot() })} /> : null}
                 <View style={styles.links}>
-                  {dates.length < maxDates ? (
-                    <Button
-                      label="Add another date"
-                      variant="quiet"
-                      onPress={() => touch(() => setDates((all) => [...all, addDays(all[all.length - 1]!, 1)]))}
-                    />
-                  ) : null}
                   <Button label={zone.replace(/_/g, ' ')} variant="quiet" onPress={() => setZoneOpen((open) => !open)} />
                 </View>
                 {zoneOpen ? (
@@ -190,32 +231,21 @@ export default function NewPlan() {
                 {kind === 'in_person' ? (
                   <>
                     {places.map((place, index) => (
-                      <View key={index} style={styles.optionRow}>
-                        <View style={styles.flex}>
-                          <Field
-                            label={places.length > 1 ? `Place option ${index + 1}` : 'Place'}
-                            maxLength={200}
-                            onChangeText={changed((value: string) => setPlaces((all) => all.map((p, i) => (i === index ? value : p))))}
-                            placeholder="Café name or address"
-                            value={place}
-                          />
-                        </View>
-                        {places.length > 1 ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Remove place option ${index + 1}`}
-                            hitSlop={8}
-                            onPress={() => touch(() => setPlaces((all) => all.filter((_, i) => i !== index)))}
-                            style={styles.remove}>
-                            <Text style={styles.removeMark}>✕</Text>
-                          </Pressable>
-                        ) : null}
-                      </View>
+                      <SwipeRow
+                        key={`${place.label}-${index}`}
+                        label={`Place option ${index + 1}: ${place.label}`}
+                        onPress={() => setPlaceEdit({ index, place })}
+                        onDelete={() => touch(() => setPlaces((all) => all.filter((_, i) => i !== index)))}>
+                        <Icon name="mappin.and.ellipse" size={18} color={colors.ink} />
+                        <Text numberOfLines={2} style={styles.rowText}>
+                          {place.label}
+                        </Text>
+                        {place.lat !== undefined ? <Icon name="map" size={14} color={colors.quiet} /> : null}
+                        <Icon name="chevron.right" size={12} color={colors.quiet} />
+                      </SwipeRow>
                     ))}
                     {places.length < maxPlaces ? (
-                      <View style={styles.links}>
-                        <Button label="Add another place" variant="quiet" onPress={() => touch(() => setPlaces((all) => [...all, '']))} />
-                      </View>
+                      <AddRow label={places.length === 0 ? 'Add a place' : 'Add another place'} onPress={() => setPlaceEdit({ index: null, place: null })} />
                     ) : null}
                   </>
                 ) : (
@@ -258,7 +288,6 @@ export default function NewPlan() {
 
               <Divider />
               <View style={styles.menus}>
-                <BubbleMenu label="How long" icon="clock" options={durationOptions()} value={duration} onChange={changed<DurationKey>(setDuration)} />
                 <BubbleMenu label="Reminder" icon="bell" options={REMINDERS} value={reminder} onChange={changed<ReminderKey>(setReminder)} />
               </View>
 
@@ -302,6 +331,14 @@ export default function NewPlan() {
             <Button label={polling ? 'Create plan and start polls' : 'Create plan'} busy={action.busy} onPress={submit} />
           </ScrollView>
         </KeyboardAvoidingView>
+        <DateSheet
+          slot={dateEdit?.slot ?? null}
+          title={dateEdit?.index === null ? 'Add a date' : 'Change date'}
+          taken={slots.filter((_, i) => i !== dateEdit?.index).map((s) => s.date)}
+          onSave={saveDate}
+          onClose={() => setDateEdit(null)}
+        />
+        <PlaceSheet open={placeEdit !== null} initial={placeEdit?.place ?? null} onSave={savePlace} onClose={() => setPlaceEdit(null)} />
       </SafeAreaView>
     </Backdrop>
   );
@@ -319,8 +356,8 @@ const styles = StyleSheet.create({
   description: { minHeight: 88 },
   menus: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  optionRow: { alignItems: 'flex-end', flexDirection: 'row', gap: 8 },
-  remove: { alignItems: 'center', height: 52, justifyContent: 'center', width: 32 },
-  removeMark: { color: colors.quiet, fontSize: 18 },
+  rowText: { color: colors.ink, flex: 1, fontSize: 16 },
+  add: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44, paddingHorizontal: 4 },
+  addText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 15 },
 });
