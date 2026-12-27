@@ -1,5 +1,5 @@
 import { schemas, toBubbleError, type PostThread, type Reply, type ReportTarget } from '@bubble/shared';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -101,6 +101,7 @@ export default function PostThreadScreen() {
   }
 
   const { post, replies } = load.thread;
+  if (post.plan) return <Redirect href={{ pathname: '/event/[eventId]', params: { eventId: post.plan.id } }} />;
   const isAdmin = account?.bubbles.find((b) => b.id === post.bubbleId)?.role === 'admin';
   const update = (work: () => Promise<void>) =>
     action.run(work, (error) => {

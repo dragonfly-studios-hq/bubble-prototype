@@ -131,13 +131,13 @@ delete from bubble_private.notifications where kind = 'member_joined';
 
 -- Reminders ----------------------------------------------------------------------------------------------
 insert into bubble_private.event_occurrences (id, bubble_id, organizer_id, title, location_kind, link, time_zone, local_time, local_date,
-    starts_at, duration_minutes, status, created_at)
+    starts_at, duration_minutes, status, created_at, reminder_minutes)
   values ('e0000000-0000-4000-8000-000000000001', tests.get('bubble'), tests.uid(1), 'Brunch', 'online', 'https://example.test/m',
-    'UTC', '10:00', current_date + 1, now() + interval '23 hours', 60, 'confirmed', now() - interval '3 days'),
+    'UTC', '10:00', current_date + 1, now() + interval '23 hours', 60, 'confirmed', now() - interval '3 days', 1440),
   ('e0000000-0000-4000-8000-000000000002', tests.get('bubble'), tests.uid(1), 'Spur of the moment', 'online', 'https://example.test/m',
-    'UTC', '10:00', current_date + 1, now() + interval '23 hours', 60, 'confirmed', now()),
+    'UTC', '10:00', current_date + 1, now() + interval '23 hours', 60, 'confirmed', now(), 1440),
   ('e0000000-0000-4000-8000-000000000003', tests.get('bubble'), tests.uid(1), 'Next month', 'online', 'https://example.test/m',
-    'UTC', '10:00', current_date + 30, now() + interval '30 days', 60, 'confirmed', now() - interval '3 days');
+    'UTC', '10:00', current_date + 30, now() + interval '30 days', 60, 'confirmed', now() - interval '3 days', 1440);
 delete from bubble_private.notifications where kind = 'event_created';
 select tests.act_as(3);
 select public.set_rsvp('e0000000-0000-4000-8000-000000000001', 'no');
@@ -327,7 +327,7 @@ reset role;
 select is(tests.kinds(1), 'event_created', 'the bubble hears about a new gathering');
 select is(tests.kinds(3), 'event_created', 'every other member does');
 select is(tests.kinds(2), '', 'the organizer does not');
-select is(public.claim_push_jobs(20)::text ~ 'A new get-together was planned.', true, 'its push text is generic');
+select is(public.claim_push_jobs(20)::text ~ 'A new plan was made.', true, 'its push text is generic');
 select tests.act_as(2);
 select public.cancel_event(tests.get('hevent'), (public.get_event(tests.get('hevent'))->>'version')::int);
 reset role;

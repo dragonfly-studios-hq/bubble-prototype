@@ -103,3 +103,36 @@ export function formatWhen(iso: string, now = Date.now()): string {
   if (age < 7 * 24 * 60 * MINUTE) return `${Math.floor(age / (24 * 60 * MINUTE))}d ago`;
   return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
+
+const DAY = 24 * 60 * MINUTE;
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** "Today", "Yesterday", a weekday within the last week, then "Mar 3" (with the year once it isn't this year). */
+export function dayLabel(iso: string, now = Date.now()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const today = new Date(now);
+  const days = Math.round((startOfDay(today) - startOfDay(date)) / DAY);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' });
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return date.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/** "3:42 PM": the time a message was sent, in the viewer's own time zone. */
+export const clockTime = (iso: string): string => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+};
+
+/**
+ * Whether this message is the first of its day. `items` run newest first, so the first of a day is the one whose
+ * older neighbour (the next entry) is from another day, or that has none.
+ */
+export function startsDay(items: { createdAt: string }[], index: number): boolean {
+  const older = items[index + 1];
+  const item = items[index];
+  if (!item) return false;
+  return !older || startOfDay(new Date(older.createdAt)) !== startOfDay(new Date(item.createdAt));
+}
