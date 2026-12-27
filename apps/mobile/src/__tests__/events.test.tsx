@@ -247,16 +247,18 @@ describe('new event form', () => {
     expect(mockApi.createEvent.mock.calls[0]![0]).not.toHaveProperty('repeat');
   });
 
-  it('creates an online plan with a link and no place, then opens it', async () => {
+  it('offers no In person or Online choice, and always makes an in-person plan', async () => {
     mockApi.createEvent.mockResolvedValue(detail());
     render(<NewEvent />);
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Call');
-    fireEvent.press(screen.getByRole('radio', { name: 'Online' }));
-    fireEvent.changeText(screen.getByLabelText('Link'), 'https://meet.example.test/x');
+    expect(screen.queryByRole('radio', { name: 'Online' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'In person' })).toBeNull();
+    expect(screen.queryByLabelText('Link')).toBeNull();
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
+    addPlace('Luigi’s');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: '00000000-0000-4000-8000-00000000e001' } }));
     const sent = mockApi.createEvent.mock.calls[0]![0];
-    expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Call', locationKind: 'online', place: null, link: 'https://meet.example.test/x', choices: [], time: '18:00' });
+    expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Dinner', locationKind: 'in_person', place: 'Luigi’s', link: null, choices: [], time: '18:00' });
     expect(sent.dates).toHaveLength(1);
   });
 
@@ -458,6 +460,21 @@ describe('new event form', () => {
         expect(screen.getByLabelText('Title').props.value).toBe('My own title');
         expect(screen.getByRole('button', { name: /^Place option 1: My place/ })).toBeTruthy();
         expect(screen.queryByRole('button', { name: /^Place option 2/ })).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps the plan in person even when the description sounds online', async () => {
+      fake();
+      try {
+        mockAssist.autofill.mockResolvedValue({ ...found, kind: 'online', link: 'https://meet.example.test/x' });
+        render(<NewEvent />);
+        fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch on Zoom Saturday 11am');
+        await settle();
+        expect(await screen.findByText('Filled in title, dates, places and notes')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Place option 1: Tartine Bakery/ })).toBeTruthy();
+        expect(screen.queryByLabelText('Link')).toBeNull();
       } finally {
         jest.useRealTimers();
       }
@@ -746,6 +763,8 @@ describe('event screen', () => {
 });
 
 describe('edit event form', () => {
+  const EVENT_ID = '00000000-0000-4000-8000-00000000e001';
+
   it('saves changes with the version it loaded', async () => {
     mockApi.getEvent.mockResolvedValue(detail({ title: 'Brunch' }));
     mockApi.editEvent.mockResolvedValue(detail({ title: 'Late brunch' }));
@@ -753,6 +772,76 @@ describe('edit event form', () => {
     fireEvent.changeText(await screen.findByLabelText('Title'), 'Late brunch');
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ eventId: '00000000-0000-4000-8000-00000000e001', title: 'Late brunch', date: '2030-03-02', time: '18:30', version: 3 });
+    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ eventId: EVENT_ID, title: 'Late brunch', date: '2030-03-02', time: '18:30', durationMinutes: 120, place: 'The Café', placeCoord: null, version: 3 });
+  });
+
+  it('shows the date and place as rows, like the new plan form, with no In person or Online choice', async () => {
+    mockApi.getEvent.mockResolvedValue(detail({ placeLat: 37.76, placeLng: -122.42 }));
+    render(<EditEvent />);
+    expect(await screen.findByRole('button', { name: /^Date: .*6:30 PM · 2 hours/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Place: The Café/ })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Online' })).toBeNull();
+    expect(screen.queryByText('How long')).toBeNull();
+  });
+
+  it('changes the length in the date sheet, and sends it with the date and time', async () => {
+    mockApi.getEvent.mockResolvedValue(detail());
+    mockApi.editEvent.mockResolvedValue(detail());
+    render(<EditEvent />);
+    fireEvent.press(await screen.findByRole('button', { name: /^Date: / }));
+    expect(screen.getByRole('button', { name: 'Duration: 2 hours' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ date: '2030-03-02', time: '18:30', durationMinutes: 120 });
+  });
+
+  it('searches for another place in the sheet and sends its pin', async () => {
+    jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
+    try {
+      const tartine = { name: 'Tartine Bakery', address: '600 Guerrero Street', label: 'Tartine Bakery, 600 Guerrero Street', lat: 37.76, lng: -122.42 };
+      mockPlaces.searchPlaces.mockResolvedValue([tartine]);
+      mockApi.getEvent.mockResolvedValue(detail());
+      mockApi.editEvent.mockResolvedValue(detail());
+      render(<EditEvent />);
+      fireEvent.press(await screen.findByRole('button', { name: /^Place: The Café/ }));
+      fireEvent.changeText(screen.getByLabelText('Search for a place'), 'tartine');
+      act(() => jest.advanceTimersByTime(800));
+      fireEvent.press(await screen.findByRole('radio', { name: tartine.label }));
+      fireEvent.press(screen.getByRole('button', { name: 'Use this place' }));
+      expect(screen.getByRole('button', { name: new RegExp(`^Place: ${tartine.label}`) })).toBeTruthy();
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+      expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ place: tartine.label, placeCoord: { lat: 37.76, lng: -122.42 } });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps a place that is still being voted on open unless one is added', async () => {
+    mockApi.getEvent.mockResolvedValue(detail({ place: null, placeOpen: true }));
+    mockApi.editEvent.mockResolvedValue(detail());
+    render(<EditEvent />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Add a place' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ place: null, placeOpen: true });
+  });
+
+  it('leaves out the date for a plan still waiting on one, and keeps its length', async () => {
+    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null, durationMinutes: 90 }));
+    mockApi.editEvent.mockResolvedValue(detail());
+    render(<EditEvent />);
+    await screen.findByLabelText('Title');
+    expect(screen.queryByRole('button', { name: /^Date: / })).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ date: null, time: null, durationMinutes: 90 });
+  });
+
+  it('still lets an existing online plan change its link', async () => {
+    mockApi.getEvent.mockResolvedValue(detail({ locationKind: 'online', place: null, link: 'https://meet.example.test/x' }));
+    mockApi.editEvent.mockResolvedValue(detail());
+    render(<EditEvent />);
+    fireEvent.changeText(await screen.findByLabelText('Link'), 'https://meet.example.test/y');
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Save changes' })));
+    expect(mockApi.editEvent.mock.calls[0]![0]).toMatchObject({ locationKind: 'online', place: null, link: 'https://meet.example.test/y' });
   });
 });

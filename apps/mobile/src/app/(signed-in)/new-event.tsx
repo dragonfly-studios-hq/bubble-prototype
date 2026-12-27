@@ -1,6 +1,6 @@
 import { schemas, type PlanCover } from '@bubble/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import {
   cleanChoices,
   DEADLINES,
   DEFAULT_REMINDER,
+  ONLINE_PLANS,
   describeFilled,
   describeSlot,
   durationToMinutes,
@@ -25,6 +26,7 @@ import {
 } from '@/events/form';
 import { CoverSheet, CoverTile } from '@/events/CoverSheet';
 import { DateSheet } from '@/events/DateSheet';
+import { AddRow, Divider, Section } from '@/events/FormParts';
 import { tomorrow } from '@/events/PickerRows';
 import { PlaceSheet } from '@/events/PlaceSheet';
 import { addDays, COMMON_ZONES, deviceTimeZone, formatDeadline } from '@/events/rules';
@@ -38,39 +40,11 @@ import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Backdrop, Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
-import { InfoButton } from '@/ui/InfoButton';
 import { SwipeRow } from '@/ui/SwipeRow';
 import { useAction } from '@/ui/useAction';
 import { useRequestId } from '@/ui/useRequestId';
 
 const { maxDates, maxPlaces, maxChoices } = schemas.EVENT_LIMITS;
-
-function Section({ icon, title, info, children }: { icon: string; title: string; info?: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <Icon name={icon} size={18} color={colors.ink} />
-        <Text accessibilityRole="header" style={styles.sectionTitle}>
-          {title}
-        </Text>
-        {info ? <InfoButton title={title} message={info} /> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-const Divider = () => <View style={styles.divider} />;
-
-/** The "+" row that opens a sheet to add another. */
-function AddRow({ label, onPress }: { label: string; onPress(): void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.add}>
-      <Icon name="plus.circle.fill" size={22} color={colors.ink} />
-      <Text style={styles.addText}>{label}</Text>
-    </Pressable>
-  );
-}
 
 // null index: adding a new one; otherwise changing the one at that position.
 type DateEdit = { index: number | null; slot: DateSlot };
@@ -287,15 +261,17 @@ export default function NewPlan() {
                 icon="mappin.and.ellipse"
                 title={placePoll ? 'Places to vote on' : 'Where'}
                 info="Add more than one place and everyone votes. The poll is pinned in the plan’s replies.">
-                <Chips
-                  label="Where"
-                  options={[
-                    { key: 'in_person', label: 'In person' },
-                    { key: 'online', label: 'Online' },
-                  ]}
-                  value={kind}
-                  onChange={edits<'in_person' | 'online'>('where', setKind)}
-                />
+                {ONLINE_PLANS ? (
+                  <Chips
+                    label="Where"
+                    options={[
+                      { key: 'in_person', label: 'In person' },
+                      { key: 'online', label: 'Online' },
+                    ]}
+                    value={kind}
+                    onChange={edits<'in_person' | 'online'>('where', setKind)}
+                  />
+                ) : null}
                 {kind === 'in_person' ? (
                   <>
                     {places.map((place, index) => (
@@ -430,10 +406,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { gap: 16, padding: 20, paddingBottom: 40 },
   card: { gap: 14, padding: 16 },
-  section: { gap: 10 },
-  sectionHead: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
-  divider: { backgroundColor: colors.edge, height: StyleSheet.hairlineWidth },
   quiet: { color: colors.quiet, fontSize: 14 },
   description: { minHeight: 88 },
   status: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: -6 },
@@ -444,7 +416,5 @@ const styles = StyleSheet.create({
   menus: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   rowText: { color: colors.ink, flex: 1, fontSize: 16 },
-  add: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44, paddingHorizontal: 4 },
-  addText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 15 },
 });

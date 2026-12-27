@@ -57,7 +57,7 @@ function Gate() {
           name="edit-event/[eventId]"
           options={({ navigation }) => ({
             headerShown: true,
-            title: 'Edit get-together',
+            title: 'Edit plan',
             headerBackTitle: 'Cancel',
             // Opened from the plan frame, which has no back button of its own to show.
             headerLeft: () => (
