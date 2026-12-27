@@ -34,7 +34,7 @@ insert into bubble_private.members (bubble_id, user_id, role) values
 -- Creating ------------------------------------------------------------------------------------------
 select tests.act_as(2);
 insert into tests.kv select 'ramen', (public.create_post(tests.get('bubble'), 'activity', '', tests.req(1), 'ate', '  Marufuku Ramen ', null))->>'id';
-select is(public.get_post(tests.get('ramen'))->'post'->'activity', '{"type":"ate","title":"Marufuku Ramen","verdict":null,"rating":null}'::jsonb,
+select is(public.get_post(tests.get('ramen'))->'post'->'activity', '{"type":"ate","title":"Marufuku Ramen","verdict":null,"rating":null,"links":[]}'::jsonb,
   'an activity without a verdict is just sharing');
 select is(public.get_post(tests.get('ramen'))->'post'->>'body', '', 'commentary is optional on an activity');
 select is(public.get_post(tests.get('ramen'))->'post'->>'kind', 'activity', 'the post kind is activity');
@@ -133,6 +133,27 @@ begin
   perform set_config('tests.seen', seen, true);
 end $$;
 select is(current_setting('tests.seen'), '2,2,1,', 'keyset paging visits every entry once');
+reset role;
+
+-- Links in titles ---------------------------------------------------------------------------------------
+select tests.act_as(1);
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(50), 'did', 'I am reading The Kite Runner at Blue Bottle', null, '{}', null,
+  '[{"kind":"book","text":"The Kite Runner","url":"https://openlibrary.org/works/OL45883W","junk":1},{"kind":"place","text":"Blue Bottle","lat":37.7,"lng":-122.4}]')
+  -> 'activity' -> 'links',
+  '[{"kind":"book","text":"The Kite Runner","url":"https://openlibrary.org/works/OL45883W"},{"kind":"place","text":"Blue Bottle","lat":37.7,"lng":-122.4}]'::jsonb,
+  'a post keeps its links in order and drops anything unknown');
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(51), 'did', 'I ran 10k', null)->'activity'->'links', '[]'::jsonb, 'no links by default');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(52), 'did', 'I ran 10k', null, '{}', null,
+  '[{"kind":"place","text":"Dolores Park","lat":37.7,"lng":-122.4}]')$$, '%Check the links%', 'a link must name words in the title');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(53), 'did', 'I read Dune', null, '{}', null,
+  '[{"kind":"book","text":"Dune","url":"https://evil.example/works/OL1W"}]')$$, '%Check the links%', 'a book can only link to Open Library');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(54), 'did', 'I ran at the park', null, '{}', null,
+  '[{"kind":"place","text":"the park","lat":99,"lng":0}]')$$, '%Check the links%', 'a place needs real coordinates');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(55), 'did', 'a b c d', null, '{}', null,
+  '[{"kind":"place","text":"a","lat":1,"lng":1},{"kind":"place","text":"b","lat":1,"lng":1},{"kind":"place","text":"c","lat":1,"lng":1},{"kind":"place","text":"d","lat":1,"lng":1}]')$$,
+  '%Check the links%', 'a title carries at most 3 links');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'update', 'Hi', tests.req(56), null, null, null, '{}', null,
+  '[{"kind":"place","text":"Hi","lat":1,"lng":1}]')$$, '%Choose a post type%', 'a plain post has no links');
 reset role;
 
 -- Boundaries ----------------------------------------------------------------------------------------

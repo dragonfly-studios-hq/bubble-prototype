@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { BubbleError, type Post, type Reply } from '@bubble/shared';
 
 import NewPost from '@/app/(signed-in)/new-post';
 import PostThreadScreen from '@/app/(signed-in)/post/[postId]';
+import { Headline, splitTitle } from '@/feed/Headline';
 import { appendPage, canDelete, canEdit, formatWhen, postSummary, refreshWindow, threadReplies } from '@/feed/rules';
 import { api } from '@/lib/supabase';
 
@@ -94,12 +95,12 @@ describe('feed rules', () => {
   });
 
   it('describes activities for screen readers and leaves plain posts as they were', () => {
-    const activity = { type: 'ate', title: 'Marufuku Ramen', verdict: 'highly_recommend', rating: 5 } as const;
+    const activity: NonNullable<Post['activity']> = { type: 'ate', title: 'Marufuku Ramen', verdict: 'highly_recommend', rating: 5, links: [] };
     expect(postSummary(post({ body: 'Hello' }))).toBe('Hello');
     expect(postSummary(post({ kind: 'activity', body: '', activity: { ...activity, verdict: null, rating: null } }))).toBe('I ate Marufuku Ramen');
     expect(postSummary(post({ kind: 'activity', body: 'Great broth', activity }))).toBe('I ate Marufuku Ramen. 5 stars, Love it. Great broth');
     // A free-text title is the whole sentence, with no "I did" in front.
-    expect(postSummary(post({ kind: 'activity', body: '', activity: { type: 'did', title: 'I ran 10k', verdict: null, rating: null } }))).toBe('I ran 10k');
+    expect(postSummary(post({ kind: 'activity', body: '', activity: { type: 'did', title: 'I ran 10k', verdict: null, rating: null, links: [] } }))).toBe('I ran 10k');
   });
 
   it('puts each answer under its reply', () => {
@@ -170,7 +171,7 @@ describe('new post', () => {
     expect(screen.queryByRole('checkbox', { name: 'Share my recommendation' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
-    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'ask', title: 'Which dress looks better, the best one?', rating: null });
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'ask', title: 'Which dress looks better, the best one?', rating: null, links: [] });
   });
 
   it('offers the recommendation tick only when the words recommend something, and starts the stars from them', async () => {
@@ -191,7 +192,7 @@ describe('new post', () => {
     fireEvent.press(screen.getByRole('radio', { name: '4 stars, Really good' }));
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
-    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'did', title: 'I read Dune and loved it', rating: 4 });
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'did', title: 'I read Dune and loved it', rating: 4, links: [] });
   });
 
   it('shares no rating unless the tick is chosen', async () => {
@@ -289,7 +290,7 @@ describe('post thread', () => {
         kind: 'activity',
         body: '',
         authorId,
-        activity: { type: 'ate', title: 'Marufuku Ramen', verdict: rating ? 'mixed' : null, rating },
+        activity: { type: 'ate', title: 'Marufuku Ramen', verdict: rating ? 'mixed' : null, rating, links: [] },
       });
     mockApi.getPost.mockResolvedValue({ post: dinner(null, 'u-other'), replies: [] });
     const view = render(<PostThreadScreen />);
@@ -309,7 +310,7 @@ describe('post thread', () => {
 
   it('offers no rating on a question', async () => {
     mockApi.getPost.mockResolvedValue({
-      post: post({ kind: 'activity', body: '', authorId: mockUser.id, activity: { type: 'ask', title: 'Which dress?', verdict: null, rating: null } }),
+      post: post({ kind: 'activity', body: '', authorId: mockUser.id, activity: { type: 'ask', title: 'Which dress?', verdict: null, rating: null, links: [] } }),
       replies: [],
     });
     render(<PostThreadScreen />);
@@ -318,7 +319,7 @@ describe('post thread', () => {
   });
 
   it('lets an activity comment be emptied but not a plain post', async () => {
-    const activityPost = post({ kind: 'activity', body: 'Great', authorId: mockUser.id, activity: { type: 'read', title: 'Dune', verdict: null, rating: null } });
+    const activityPost = post({ kind: 'activity', body: 'Great', authorId: mockUser.id, activity: { type: 'read', title: 'Dune', verdict: null, rating: null, links: [] } });
     mockApi.getPost.mockResolvedValue({ post: activityPost, replies: [] });
     mockApi.editPost.mockResolvedValue({ ...activityPost, body: '' });
     const view = render(<PostThreadScreen />);
@@ -348,5 +349,29 @@ describe('post thread', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Delete reply by Grace' }));
     expect(alert).toHaveBeenCalledWith('Delete this reply?', undefined, expect.any(Array));
     await waitFor(() => expect(mockApi.deleteReply).toHaveBeenCalledWith('r-1'));
+  });
+});
+
+describe('headline links', () => {
+  const dolores = { kind: 'place', text: 'Dolores Park', lat: 37.76, lng: -122.43 } as const;
+  const dune = { kind: 'book', text: 'Dune', url: 'https://openlibrary.org/works/OL893415W' } as const;
+
+  it('splits a title around its links, in the order they appear, and skips one whose words are gone', () => {
+    expect(splitTitle('I read Dune at Dolores Park', [dolores, dune])).toEqual(['I read ', dune, ' at ', dolores]);
+    expect(splitTitle('I ran 10k', [dolores])).toEqual(['I ran 10k']);
+  });
+
+  it('opens the book page, and the place in Maps with a pin in front', () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    render(<Headline style={{}} activity={{ type: 'did', title: 'I read Dune at Dolores Park', links: [dune, dolores] }} />);
+    fireEvent.press(screen.getByText('Dune'));
+    expect(open).toHaveBeenLastCalledWith('https://openlibrary.org/works/OL893415W');
+    fireEvent.press(screen.getByText('📍 Dolores Park'));
+    expect(open).toHaveBeenLastCalledWith('https://maps.apple.com/?ll=37.76,-122.43&q=Dolores%20Park');
+  });
+
+  it('reads an older activity as before, with its type in front', () => {
+    render(<Headline style={{}} activity={{ type: 'ate', title: 'Marufuku Ramen', links: [] }} />);
+    expect(screen.getByText('I ate Marufuku Ramen')).toBeTruthy();
   });
 });

@@ -4,12 +4,15 @@ import { BubbleError, type Post } from '@bubble/shared';
 import NewPost from '@/app/(signed-in)/new-post';
 import { MAX_DESTINATIONS, selectablePeople, summarize, withToggled, type Destination } from '@/compose/rules';
 import { ratingCue, titleType } from '@/compose/title';
-import { api, media } from '@/lib/supabase';
+import { applySuggestion, findTrigger } from '@/compose/typeahead';
+import { api, books, media, places } from '@/lib/supabase';
 import { pickFiles, takePhoto } from '@/media/pick';
 
 jest.mock('@/lib/supabase', () => ({
   api: { createPost: jest.fn(), sendDm: jest.fn(), listContacts: jest.fn(), beginUpload: jest.fn(), beginDmUpload: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn() },
+  books: { searchBooks: jest.fn() },
+  places: { searchPlaces: jest.fn() },
 }));
 jest.mock('@/media/pick', () => ({ pickFiles: jest.fn(), takePhoto: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }), useLocalSearchParams: () => ({}) }));
@@ -29,6 +32,8 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${S
 
 const mockApi = jest.mocked(api);
 const mockMedia = jest.mocked(media);
+const mockBooks = jest.mocked(books);
+const mockPlaces = jest.mocked(places);
 const mockPick = jest.mocked(pickFiles);
 const mockTake = jest.mocked(takePhoto);
 
@@ -55,6 +60,46 @@ describe('compose rules', () => {
     expect(ratingCue('Not bad at all')).toBe(3);
     expect(ratingCue('Loved the food, awful service')).toBe(3);
     expect(ratingCue('I read a book on Sunday')).toBeNull();
+  });
+
+  it('finishes a verb after a lead-in, in the form the sentence needs', () => {
+    const options = (title: string) => {
+      const trigger = findTrigger(title, []);
+      return trigger?.kind === 'verb' ? trigger.options : null;
+    };
+    expect(options('I am re')).toEqual(['reading']);
+    expect(options('I re')).toEqual(['read']);
+    expect(options('I have ea')).toEqual(['eaten']);
+    expect(options('I’m wa')).toEqual(['watching', 'walking']);
+    expect(options('I finally ra')).toEqual(['ran']);
+    expect(options('The re')).toBeNull();
+    expect(options('I am r')).toBeNull();
+    expect(options('I am reading ')).toBeNull();
+  });
+
+  it('finds a book or a place being typed, and leaves everything else alone', () => {
+    expect(findTrigger('I am reading Kit', [])).toMatchObject({ kind: 'book', query: 'Kit' });
+    expect(findTrigger('I went to the par', [])).toMatchObject({ kind: 'place', query: 'par', start: 10 });
+    expect(findTrigger('I ate at Blue Bottle on Sunday', [])).toMatchObject({ kind: 'place', query: 'Blue Bottle' });
+    expect(findTrigger('I read Dune at Dolores Park', [])).toMatchObject({ kind: 'place', query: 'Dolores Park' });
+    expect(findTrigger('I ran in March', [])).toBeNull();
+    expect(findTrigger('I ran in the morning', [])).toBeNull();
+    expect(findTrigger('I read Dune ', [])).toBeNull();
+    const links = [1, 2, 3].map((n) => ({ kind: 'place' as const, text: `Spot ${n}`, lat: 1, lng: 1 }));
+    expect(findTrigger('I read Dune', links)).toBeNull();
+  });
+
+  it('puts a pick in the title and keeps the rest of the sentence', () => {
+    const park = { key: 'p', label: 'Dolores Park', text: 'Dolores Park', link: { kind: 'place' as const, text: 'Dolores Park', lat: 1, lng: 2 } };
+    const where = findTrigger('I went to the par', [])!;
+    expect(applySuggestion('I went to the par', where, park, [])).toEqual({ title: 'I went to Dolores Park', links: [park.link] });
+
+    const dune = { key: 'd', label: 'Dune', text: 'Dune', link: { kind: 'book' as const, text: 'Dune', url: 'https://openlibrary.org/works/OL893415W' } };
+    const sentence = 'I read Dune and loved it';
+    const result = applySuggestion(sentence, findTrigger(sentence, [])!, dune, []);
+    expect(result).toEqual({ title: sentence, links: [dune.link] });
+    // A linked name is not offered again.
+    expect(findTrigger(sentence, result.links)).toBeNull();
   });
 
   it('names the chosen places', () => {
@@ -165,6 +210,77 @@ describe('composing to several places', () => {
     render(<NewPost />);
     fireEvent.press(screen.getByRole('button', { name: 'Take a photo' }));
     expect(await screen.findByText(/couldn’t open the camera/)).toBeTruthy();
+  });
+
+  it('suggests a verb as the title is typed', async () => {
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I am re');
+    fireEvent.press(await screen.findByRole('button', { name: 'reading' }));
+    expect(screen.getByLabelText('Title').props.value).toBe('I am reading ');
+  });
+
+  it('links a book picked from the suggestions, and sends the link', async () => {
+    mockBooks.searchBooks.mockResolvedValue([
+      { title: 'The Kite Runner', author: 'Khaled Hosseini', url: 'https://openlibrary.org/works/OL3140822W' },
+    ]);
+    render(<NewPost />);
+    tick('Post to Book Club');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I am reading Kite');
+    fireEvent.press(await screen.findByRole('button', { name: 'The Kite Runner, Khaled Hosseini' }, { timeout: 3000 }));
+    expect(mockBooks.searchBooks).toHaveBeenCalledWith('Kite');
+    expect(screen.getByLabelText('Title').props.value).toBe('I am reading The Kite Runner');
+    expect(screen.getByRole('button', { name: 'Remove link from The Kite Runner' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApi.createPost.mock.calls[0]![0].activity?.links).toEqual([
+      { kind: 'book', text: 'The Kite Runner', url: 'https://openlibrary.org/works/OL3140822W' },
+    ]);
+  });
+
+  it('links a place, and lets the member take a link off', async () => {
+    mockPlaces.searchPlaces.mockResolvedValue([
+      { name: 'Dolores Park', address: 'Mission, San Francisco', label: 'Dolores Park, Mission, San Francisco', lat: 37.76, lng: -122.43 },
+    ]);
+    render(<NewPost />);
+    tick('Post to Book Club');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the dolo');
+    fireEvent.press(await screen.findByRole('button', { name: 'Dolores Park, Mission, San Francisco' }, { timeout: 3000 }));
+    expect(screen.getByLabelText('Title').props.value).toBe('I went to Dolores Park');
+
+    fireEvent.press(screen.getByRole('button', { name: 'Remove link from Dolores Park' }));
+    expect(screen.queryByRole('button', { name: 'Remove link from Dolores Park' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApi.createPost.mock.calls[0]![0].activity?.links).toEqual([]);
+  });
+
+  it('drops a link when its words are edited out of the title', async () => {
+    mockPlaces.searchPlaces.mockResolvedValue([{ name: 'Dolores Park', address: '', label: 'Dolores Park', lat: 1, lng: 2 }]);
+    render(<NewPost />);
+    tick('Post to Book Club');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the dolo');
+    fireEvent.press(await screen.findByRole('button', { name: 'Dolores Park' }, { timeout: 3000 }));
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the park');
+    expect(screen.queryByRole('button', { name: 'Remove link from Dolores Park' })).toBeNull();
+  });
+
+  it('hides loose matches that do not contain what was typed', async () => {
+    mockPlaces.searchPlaces.mockResolvedValue([
+      { name: 'Calle Dolores', address: 'Bollullos', label: 'Calle Dolores, Bollullos', lat: 1, lng: 2 },
+      { name: 'Dolores Park', address: 'Mission', label: 'Dolores Park, Mission', lat: 3, lng: 4 },
+    ]);
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to Dolores Park');
+    expect(await screen.findByRole('button', { name: 'Dolores Park, Mission' }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Calle Dolores/ })).toBeNull();
+  });
+
+  it('shows nothing when a lookup fails', async () => {
+    mockBooks.searchBooks.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I am reading Kite');
+    await waitFor(() => expect(mockBooks.searchBooks).toHaveBeenCalled(), { timeout: 3000 });
+    expect(screen.queryByLabelText('Suggestions')).toBeNull();
   });
 
   it('does not offer a rating when the post only goes to a person', async () => {

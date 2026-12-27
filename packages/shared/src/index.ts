@@ -48,6 +48,8 @@ export type {
   Poll,
   PollOption,
   PlaceResult,
+  BookResult,
+  TitleLink,
   PlanAutofill,
   PlanCover,
   Post,

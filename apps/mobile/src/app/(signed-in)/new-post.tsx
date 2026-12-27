@@ -1,7 +1,7 @@
-import { schemas, toBubbleError } from '@bubble/shared';
+import { schemas, toBubbleError, type TitleLink } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +9,9 @@ import { useAccount } from '@/account/AccountProvider';
 import { DestinationPicker } from '@/compose/DestinationPicker';
 import { bubbleDestination, bubblesOf, peopleOf, summarize, withToggled, type Destination } from '@/compose/rules';
 import { ratingCue, titleType } from '@/compose/title';
+import { LinkChips, TitleSuggestions } from '@/compose/TitleSuggestions';
+import { applySuggestion, type Suggestion } from '@/compose/typeahead';
+import { useTitleSuggestions } from '@/compose/useTitleSuggestions';
 import { RatingPicker } from '@/feed/RatingPicker';
 import { api } from '@/lib/supabase';
 import { AttachmentTray } from '@/media/AttachmentTray';
@@ -23,7 +26,7 @@ import { InfoButton } from '@/ui/InfoButton';
 const DONE = 'done';
 
 const TITLE_HELP =
-  'Say what you did, like “I ran 10k on Sunday”, or ask something, like “Which dress looks better?”. Questions are shown as questions and can’t be rated.';
+  'Say what you did, like “I ran 10k on Sunday”, or ask something, like “Which dress looks better?”. Questions are shown as questions and can’t be rated. Pick a suggested book or place to link it.';
 const RATING_HELP = 'It shows when your words recommend or warn about something. We start from what you wrote; change the stars to match how you feel.';
 
 /** Write a post once and send it to any of your bubbles and people. */
@@ -40,6 +43,7 @@ export default function NewPost() {
   });
   const [picking, setPicking] = useState(chosen.length === 0);
   const [title, setTitle] = useState('');
+  const [links, setLinks] = useState<TitleLink[]>([]);
   const [body, setBody] = useState('');
   // The member's own choice about sharing a recommendation; the stars follow the wording until they pick one.
   const [share, setShare] = useState(false);
@@ -62,6 +66,9 @@ export default function NewPost() {
   const people = peopleOf(chosen);
   const places = bubblesOf(chosen);
   const type = titleType(title);
+  // A link only lasts while its words are still in the title.
+  const activeLinks = useMemo(() => links.filter((link) => title.includes(link.text)), [links, title]);
+  const { trigger, suggestions } = useTitleSuggestions(title, activeLinks, !locked);
   const cue = type === 'did' ? ratingCue(`${title} ${body}`) : null;
   // People get a message, which has no stars, so the tick is only for posts that go to a bubble.
   const showTick = type === 'did' && places.length > 0 && (cue !== null || share);
@@ -75,6 +82,13 @@ export default function NewPost() {
       ids.current.clear();
       setResults({});
     };
+
+  function pick(suggestion: Suggestion) {
+    if (!trigger) return;
+    const next = applySuggestion(title, trigger, suggestion, activeLinks);
+    changed(setTitle)(next.title);
+    setLinks(next.links);
+  }
 
   async function attach(source: 'library' | 'camera') {
     setPickProblem(null);
@@ -94,7 +108,7 @@ export default function NewPost() {
 
   async function submit() {
     const parsedBody = schemas.activityComment.safeParse(body);
-    const parsedActivity = schemas.activityInput.safeParse({ type, title, rating });
+    const parsedActivity = schemas.activityInput.safeParse({ type, title, rating, links: activeLinks });
     // Report the title first: it's the first field on the form.
     const invalid = (!parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
     if (chosen.length === 0) {
@@ -170,6 +184,12 @@ export default function NewPost() {
               <InfoButton title="Title" message={TITLE_HELP} />
             </View>
           </View>
+          <TitleSuggestions suggestions={suggestions} onPick={pick} />
+          <LinkChips
+            links={places.length > 0 ? activeLinks : []}
+            disabled={locked}
+            onRemove={(link) => changed(setLinks)(links.filter((item) => item !== link))}
+          />
           <Field
             label="More details (optional)"
             editable={!locked}
