@@ -93,9 +93,10 @@ describe('composer with files', () => {
     render(<NewPost />);
     fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
     await screen.findByLabelText('photo 1, ready');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Look at this');
   }
 
-  it('uploads a picked photo when you post, and posts it without any text', async () => {
+  it('uploads a picked photo when you post, and posts it without any details', async () => {
     mockApi.createPost.mockResolvedValue({} as Post);
     await addPhoto();
     expect(mockMedia.uploadFile).not.toHaveBeenCalled();

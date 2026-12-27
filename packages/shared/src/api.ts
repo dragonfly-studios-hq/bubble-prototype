@@ -102,7 +102,7 @@ export function createApi(client: RpcClient) {
         s.feedPage,
       ),
     /** Pass the same requestId when retrying the same draft; the server then returns the original post.
-     *  An activity post carries `activity`; leave its verdict out to just share it (kept out of history). */
+     *  An activity post carries `activity`; leave its rating out to just share it (kept out of history). */
     createPost: async (input: {
       bubbleId: string;
       kind: s.PostKind;
@@ -127,7 +127,7 @@ export function createApi(client: RpcClient) {
           p_request: parseInput(s.requestId, input.requestId),
           p_activity_type: activity?.type ?? null,
           p_title: activity?.title ?? null,
-          p_verdict: activity?.verdict ?? null,
+          p_rating: activity?.rating ?? null,
           p_media: mediaIds,
           p_crosspost: input.crosspostId ? parseInput(z.guid(), input.crosspostId) : null,
         },
@@ -163,11 +163,11 @@ export function createApi(client: RpcClient) {
      *  Plain posts can't be emptied; the server enforces that, activity comments may be empty. */
     editPost: async (postId: string, body: string, version: number) =>
       call('edit_post', { p_post: postId, p_body: parseInput(s.activityComment, body), p_version: version }, s.post),
-    /** Adds, changes (or with null clears) the author's recommendation on an activity post. */
-    setVerdict: async (postId: string, verdict: s.Verdict | null, version: number) =>
+    /** Adds, changes (or with null clears) the author's star rating on an activity post. */
+    setRating: async (postId: string, rating: number | null, version: number) =>
       call(
-        'set_verdict',
-        { p_post: postId, p_verdict: verdict === null ? null : parseInput(s.verdict, verdict), p_version: version },
+        'set_rating',
+        { p_post: postId, p_rating: rating === null ? null : parseInput(s.rating, rating), p_version: version },
         s.post,
       ),
     /** Recommendation history, newest first, optionally for one activity type. Same paging as listFeed. */

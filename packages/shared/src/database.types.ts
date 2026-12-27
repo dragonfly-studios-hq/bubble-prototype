@@ -81,7 +81,7 @@ export type Database = {
 { Args: { "p_bubble": string }; Returns: Json
                            },
 "create_post":
-{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_crosspost"?: string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
+{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_crosspost"?: string,"p_kind": string,"p_media"?: (string)[],"p_rating"?: number,"p_request": string,"p_title"?: string }; Returns: Json
                            },
 "decline_invite":
 { Args: { "p_invitation": string,"p_reason"?: string }; Returns: undefined
@@ -266,8 +266,8 @@ export type Database = {
 "set_rsvp":
 { Args: { "p_event": string,"p_response": string }; Returns: Json
                            },
-"set_verdict":
-{ Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
+"set_rating":
+{ Args: { "p_post": string,"p_rating": number,"p_version": number }; Returns: Json
                            },
 "stale_media":
 { Args: { "p_limit"?: number }; Returns: Json

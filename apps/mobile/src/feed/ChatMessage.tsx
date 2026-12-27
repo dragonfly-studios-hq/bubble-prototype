@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { describeWhen, describeWhere } from '@/events/rules';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
-import { activityHeadline, clockTime, kindLabel, postSummary, REACTIONS, VERDICTS } from './rules';
+import { activityHeadline, clockTime, kindLabel, postSummary, ratingLabel, REACTIONS, starsOf } from './rules';
 
 type Props = {
   post: Post;
@@ -20,7 +20,7 @@ export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
   const major = post.kind === 'major_update';
   const plan = post.plan;
   const headline = activityHeadline(post);
-  const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
+  const rating = post.activity?.rating ?? null;
   const reactions = REACTIONS.flatMap((r) => {
     const found = post.reactions.find((x) => x.reaction === r.key);
     return found && found.count > 0 ? [{ ...r, count: found.count, mine: found.mine }] : [];
@@ -47,9 +47,9 @@ export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
           </>
         ) : null}
         {headline ? <Text style={styles.headline}>{headline}</Text> : null}
-        {verdict ? (
+        {rating ? (
           <Text style={styles.verdict}>
-            {verdict.mark} {verdict.label}
+            {starsOf(rating)} {ratingLabel(rating)}
           </Text>
         ) : null}
         {post.attachments.length > 0 ? <MediaGrid attachments={post.attachments} /> : null}

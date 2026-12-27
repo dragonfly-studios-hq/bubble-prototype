@@ -27,6 +27,7 @@ const entry = (overrides: Partial<Recommendation> = {}): Recommendation => ({
   activityType: 'ate',
   title: 'Marufuku Ramen',
   verdict: 'highly_recommend',
+  rating: 5,
   authorId: 'u-1',
   authorName: 'Grace',
   createdAt: new Date().toISOString(),
@@ -39,7 +40,7 @@ describe('recommendation history', () => {
   it('lists entries, filters by activity type and opens the original thread', async () => {
     mockApi.listRecommendations.mockResolvedValue({ items: [entry()], nextCursor: null });
     render(<Recommendations />);
-    const row = await screen.findByRole('button', { name: 'Highly recommend: I ate Marufuku Ramen, by Grace' });
+    const row = await screen.findByRole('button', { name: '5 stars, Love it: I ate Marufuku Ramen, by Grace' });
 
     fireEvent.press(row);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p-1' } });
@@ -53,6 +54,6 @@ describe('recommendation history', () => {
   it('explains how to start the history when it is empty', async () => {
     mockApi.listRecommendations.mockResolvedValue({ items: [], nextCursor: null });
     render(<Recommendations />);
-    expect(await screen.findByText(/No recommendations yet\. Add a recommendation/)).toBeTruthy();
+    expect(await screen.findByText(/No recommendations yet\. Share a recommendation/)).toBeTruthy();
   });
 });

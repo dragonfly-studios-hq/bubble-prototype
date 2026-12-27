@@ -1,4 +1,4 @@
-import type { ActivityType, FeedCursor, Post, ReactionKey, Reply, Verdict } from '@bubble/shared';
+import type { ActivityType, FeedCursor, Post, ReactionKey, Reply } from '@bubble/shared';
 
 import { describeAttachments } from '@/media/rules';
 
@@ -32,24 +32,35 @@ export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; pla
   { key: 'live_music', label: 'I saw a show', prompt: 'Who did you see?', placeholder: 'The Fillmore' },
 ];
 
-export const VERDICTS: { key: Verdict; label: string; mark: string }[] = [
-  { key: 'highly_recommend', label: 'Highly recommend', mark: '✦' },
-  { key: 'mixed', label: 'Mixed', mark: '≈' },
-  { key: 'would_skip', label: 'Would skip', mark: '−' },
+/** What each star means, so a rating says the same thing whoever gives it. */
+export const RATINGS: { value: number; label: string; meaning: string }[] = [
+  { value: 1, label: 'Skip it', meaning: 'Not worth your time or money.' },
+  { value: 2, label: 'Meh', meaning: 'Had its moments, but I wouldn’t go back.' },
+  { value: 3, label: 'Decent', meaning: 'Fine. Good for some people, not a must.' },
+  { value: 4, label: 'Really good', meaning: 'I’d happily do it again.' },
+  { value: 5, label: 'Love it', meaning: 'Go. I’d tell everyone about it.' },
 ];
 
+export const ratingLabel = (rating: number) => RATINGS.find((r) => r.value === rating)?.label ?? '';
+/** "★★★★☆" for 4. */
+export const starsOf = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
+/** "4 stars, Really good", for screen readers and tests. */
+export const ratingSummary = (rating: number) => `${rating} ${rating === 1 ? 'star' : 'stars'}, ${ratingLabel(rating)}`;
+
 export const activityLabel = (type: ActivityType) => ACTIVITIES.find((a) => a.key === type)?.label ?? 'I did';
-export const verdictLabel = (verdict: Verdict) => VERDICTS.find((v) => v.key === verdict)?.label ?? '';
+
+/** The title is the whole sentence for a free-text post ("I ran 10k on Sunday"); older types read "I ate" + title. */
+export const activityText = (activity: { type: ActivityType; title: string }) =>
+  activity.type === 'did' || activity.type === 'ask' ? activity.title : `${activityLabel(activity.type)} ${activity.title}`;
 
 /** "I ate Marufuku Ramen", or null for a post that isn't an activity. */
-export const activityHeadline = (post: Pick<Post, 'activity'>) =>
-  post.activity ? `${activityLabel(post.activity.type)} ${post.activity.title}` : null;
+export const activityHeadline = (post: Pick<Post, 'activity'>) => (post.activity ? activityText(post.activity) : null);
 
-/** One readable line for screen readers and tests: the headline (activity), verdict and text. */
+/** One readable line for screen readers and tests: the headline (activity), stars and text. */
 export function postSummary(post: Pick<Post, 'activity' | 'body' | 'attachments'>): string {
   const parts = [
     activityHeadline(post),
-    post.activity?.verdict ? verdictLabel(post.activity.verdict) : null,
+    post.activity?.rating ? ratingSummary(post.activity.rating) : null,
     post.body,
     describeAttachments(post.attachments),
   ];

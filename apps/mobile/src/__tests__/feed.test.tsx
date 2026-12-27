@@ -17,7 +17,7 @@ jest.mock('@/lib/supabase', () => ({
     deleteReply: jest.fn(),
     addReply: jest.fn(),
     setReaction: jest.fn(),
-    setVerdict: jest.fn(),
+    setRating: jest.fn(),
   },
 }));
 const mockApi = jest.mocked(api);
@@ -94,10 +94,12 @@ describe('feed rules', () => {
   });
 
   it('describes activities for screen readers and leaves plain posts as they were', () => {
-    const activity = { type: 'ate', title: 'Marufuku Ramen', verdict: 'highly_recommend' } as const;
+    const activity = { type: 'ate', title: 'Marufuku Ramen', verdict: 'highly_recommend', rating: 5 } as const;
     expect(postSummary(post({ body: 'Hello' }))).toBe('Hello');
-    expect(postSummary(post({ kind: 'activity', body: '', activity: { ...activity, verdict: null } }))).toBe('I ate Marufuku Ramen');
-    expect(postSummary(post({ kind: 'activity', body: 'Great broth', activity }))).toBe('I ate Marufuku Ramen. Highly recommend. Great broth');
+    expect(postSummary(post({ kind: 'activity', body: '', activity: { ...activity, verdict: null, rating: null } }))).toBe('I ate Marufuku Ramen');
+    expect(postSummary(post({ kind: 'activity', body: 'Great broth', activity }))).toBe('I ate Marufuku Ramen. 5 stars, Love it. Great broth');
+    // A free-text title is the whole sentence, with no "I did" in front.
+    expect(postSummary(post({ kind: 'activity', body: '', activity: { type: 'did', title: 'I ran 10k', verdict: null, rating: null } }))).toBe('I ran 10k');
   });
 
   it('puts each answer under its reply', () => {
@@ -121,7 +123,7 @@ describe('new post', () => {
   it('keeps one request id across a retry, and gets a new one once the text changes', async () => {
     mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.')).mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Big day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await screen.findByText('Could not reach bubbled.');
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -133,58 +135,72 @@ describe('new post', () => {
     screen.unmount();
     mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Big day');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await screen.findByText('Could not reach bubbled.');
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day!');
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Big day!');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(4));
     expect(mockApi.createPost.mock.calls[3]![0].requestId).not.toBe(mockApi.createPost.mock.calls[2]![0].requestId);
   });
 
-  it('sends the chosen post type and refuses an empty post', async () => {
+  it('sends every post as an activity with its title, and refuses a post with no title', async () => {
     mockApi.createPost.mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Use 1–2000 characters for a post.')).toBeTruthy();
-    expect(mockApi.createPost).not.toHaveBeenCalled();
-
-    fireEvent.press(screen.getByRole('radio', { name: 'Major life update' }));
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'We moved!');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
-    expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({ bubbleId: 'b-1', kind: 'major_update', body: 'We moved!' });
-  });
-
-  it('shares an activity as just sharing unless a recommendation is chosen', async () => {
-    mockApi.createPost.mockResolvedValue(post());
-    render(<NewPost />);
-    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByText('Use 1–120 characters for what you did.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
-    expect(screen.getByRole('radio', { name: 'Just sharing' }).props.accessibilityState.selected).toBe(true);
 
-    fireEvent.press(screen.getByRole('radio', { name: 'I watched' }));
-    fireEvent.changeText(screen.getByLabelText('What did you watch?'), ' Dune 3 ');
+    fireEvent.changeText(screen.getByLabelText('Title'), ' I watched Dune 3 ');
+    fireEvent.changeText(screen.getByLabelText('More details (optional)'), 'Long, but worth it');
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
     expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({
+      bubbleId: 'b-1',
       kind: 'activity',
-      body: '',
-      activity: { type: 'watched', title: 'Dune 3', verdict: null },
+      body: 'Long, but worth it',
+      activity: { type: 'did', title: 'I watched Dune 3' },
     });
+  });
 
-    // The first post went out, which closes the screen; start another with a recommendation.
-    screen.unmount();
+  it('sends a question as an ask and never offers a rating for it', async () => {
+    mockApi.createPost.mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
-    fireEvent.changeText(screen.getByLabelText('Where did you eat?'), 'Ramen');
-    fireEvent.press(screen.getByRole('radio', { name: 'Highly recommend' }));
+    fireEvent.changeText(screen.getByLabelText('Title'), 'Which dress looks better, the best one?');
+    expect(screen.queryByRole('checkbox', { name: 'Share my recommendation' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
-    expect(mockApi.createPost.mock.calls[1]![0].activity).toMatchObject({ verdict: 'highly_recommend' });
-    expect(mockApi.createPost.mock.calls[1]![0].requestId).not.toBe(mockApi.createPost.mock.calls[0]![0].requestId);
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'ask', title: 'Which dress looks better, the best one?', rating: null });
+  });
+
+  it('offers the recommendation tick only when the words recommend something, and starts the stars from them', async () => {
+    mockApi.createPost.mockResolvedValue(post());
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I read Dune');
+    expect(screen.queryByRole('checkbox', { name: 'Share my recommendation' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Rating' })).toBeNull();
+
+    fireEvent.changeText(screen.getByLabelText('Title'), 'I read Dune and loved it');
+    const tick = screen.getByRole('checkbox', { name: 'Share my recommendation' });
+    expect(tick.props.accessibilityState.checked).toBe(false);
+    expect(screen.queryByLabelText('Rating')).toBeNull();
+    fireEvent.press(tick);
+    expect(screen.getByRole('radio', { name: '5 stars, Love it' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText(/Go\. I’d tell everyone about it\./)).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('radio', { name: '4 stars, Really good' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toEqual({ type: 'did', title: 'I read Dune and loved it', rating: 4 });
+  });
+
+  it('shares no rating unless the tick is chosen', async () => {
+    mockApi.createPost.mockResolvedValue(post());
+    render(<NewPost />);
+    fireEvent.changeText(screen.getByLabelText('Title'), 'The ramen was terrible');
+    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toMatchObject({ rating: null });
   });
 });
 
@@ -268,26 +284,41 @@ describe('post thread', () => {
   });
 
   it('lets only the author add, change or clear a recommendation', async () => {
-    const dinner = (verdict: 'mixed' | null, authorId: string) =>
-      post({ kind: 'activity', body: '', authorId, activity: { type: 'ate', title: 'Marufuku Ramen', verdict } });
+    const dinner = (rating: 3 | null, authorId: string) =>
+      post({
+        kind: 'activity',
+        body: '',
+        authorId,
+        activity: { type: 'ate', title: 'Marufuku Ramen', verdict: rating ? 'mixed' : null, rating },
+      });
     mockApi.getPost.mockResolvedValue({ post: dinner(null, 'u-other'), replies: [] });
     const view = render(<PostThreadScreen />);
     await screen.findByText('I ate Marufuku Ramen');
-    expect(screen.queryByRole('button', { name: 'Add recommendation' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a rating' })).toBeNull();
     view.unmount();
 
     mockApi.getPost.mockResolvedValue({ post: dinner(null, mockUser.id), replies: [] });
-    mockApi.setVerdict.mockResolvedValue(dinner('mixed', mockUser.id));
+    mockApi.setRating.mockResolvedValue(dinner(3, mockUser.id));
     render(<PostThreadScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Add recommendation' }));
-    fireEvent.press(screen.getByRole('radio', { name: 'Mixed' }));
-    await waitFor(() => expect(mockApi.setVerdict).toHaveBeenCalledWith('p-1', 'mixed', 1));
-    expect(await screen.findByRole('button', { name: 'Change recommendation' })).toBeTruthy();
-    expect(screen.getByText(/Mixed/)).toBeTruthy();
+    fireEvent.press(await screen.findByRole('button', { name: 'Add a rating' }));
+    fireEvent.press(screen.getByRole('radio', { name: '3 stars, Decent' }));
+    await waitFor(() => expect(mockApi.setRating).toHaveBeenCalledWith('p-1', 3, 1));
+    expect(await screen.findByRole('button', { name: 'Change rating' })).toBeTruthy();
+    expect(screen.getByText(/★★★☆☆ Decent/)).toBeTruthy();
+  });
+
+  it('offers no rating on a question', async () => {
+    mockApi.getPost.mockResolvedValue({
+      post: post({ kind: 'activity', body: '', authorId: mockUser.id, activity: { type: 'ask', title: 'Which dress?', verdict: null, rating: null } }),
+      replies: [],
+    });
+    render(<PostThreadScreen />);
+    await screen.findByText('Which dress?');
+    expect(screen.queryByRole('button', { name: 'Add a rating' })).toBeNull();
   });
 
   it('lets an activity comment be emptied but not a plain post', async () => {
-    const activityPost = post({ kind: 'activity', body: 'Great', authorId: mockUser.id, activity: { type: 'read', title: 'Dune', verdict: null } });
+    const activityPost = post({ kind: 'activity', body: 'Great', authorId: mockUser.id, activity: { type: 'read', title: 'Dune', verdict: null, rating: null } });
     mockApi.getPost.mockResolvedValue({ post: activityPost, replies: [] });
     mockApi.editPost.mockResolvedValue({ ...activityPost, body: '' });
     const view = render(<PostThreadScreen />);

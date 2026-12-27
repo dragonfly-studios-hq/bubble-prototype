@@ -25,14 +25,18 @@ export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image
 export const mediaIds = z.array(z.guid()).max(MEDIA_LIMITS.maxFiles, 'Use up to 4 files in a post.');
 export const activityType = z.enum([
   'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music',
+  // The composer's free-text titles: something you did, or a question you are asking.
+  'did', 'ask',
 ]);
+// The three-way verdict is derived from the stars on the server (4–5 high, 3 mixed, 1–2 skip).
 export const verdict = z.enum(['highly_recommend', 'mixed', 'would_skip']);
+export const rating = z.number().int().min(1, 'Choose 1 to 5 stars.').max(5, 'Choose 1 to 5 stars.');
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
 export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
 // An activity's commentary is optional, so it may be empty; plain posts use postBody.
 export const activityComment = z.string().trim().max(2000, 'Use up to 2000 characters for a comment.');
-export const activityInput = z.object({ type: activityType, title: activityTitle, verdict: verdict.nullish() });
+export const activityInput = z.object({ type: activityType, title: activityTitle, rating: rating.nullish() });
 export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
@@ -254,7 +258,12 @@ export const referralReview = z.union([issuedInvitation, z.object({ status: z.li
 
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
-export const activity = z.object({ type: activityType, title: z.string(), verdict: verdict.nullable() });
+export const activity = z.object({
+  type: activityType,
+  title: z.string(),
+  verdict: verdict.nullable(),
+  rating: rating.nullable(),
+});
 export const attachment = z.object({
   id,
   path: z.string(),
@@ -330,6 +339,7 @@ export const recommendation = z.object({
   activityType,
   title: z.string(),
   verdict,
+  rating,
   authorId: id,
   authorName: z.string(),
   createdAt: timestamp,
