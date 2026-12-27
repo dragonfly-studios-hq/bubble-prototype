@@ -362,6 +362,24 @@ describe('events against the real migration', () => {
     expect(decided.polls[1]).toMatchObject({ closed: true });
   });
 
+  it('gives each date its own time and length, and each place a pin', async () => {
+    const plan = await bob.createEvent({
+      ...base, bubbleId, title: 'Hangout', place: null, dates: [day(16), day(15)], times: ['09:00', '19:30'], durations: [null, 90],
+      places: ['Luigi\'s', 'Corner Cafe'], placeCoords: [{ lat: 37.77, lng: -122.42 }, null], pollCloses: soon(), requestId: asked(24),
+    });
+    const [early, late] = plan.polls[0]!.options;
+    expect([early!.durationMinutes, late!.durationMinutes]).toEqual([90, null]);
+    expect(plan.polls[1]!.options.map((o) => [o.latitude, o.longitude])).toEqual([[37.77, -122.42], [null, null]]);
+    const dated = await bob.finalizeEvent(plan.id, early!.id, 1);
+    expect(dated).toMatchObject({ status: 'confirmed', localTime: '19:30', durationMinutes: 90 });
+    const placed = await bob.finalizeEvent(plan.id, plan.polls[1]!.options[0]!.id, 2);
+    expect(placed).toMatchObject({ place: 'Luigi\'s', placeLat: 37.77, placeLng: -122.42 });
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Bad', dates: [day(16)], times: ['09:00', '10:00'], requestId: asked(25) })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Bad', dates: [day(16)], placeCoord: { lat: 120, lng: 0 }, requestId: asked(26) })))
+      .toBe('invalid_input');
+  });
+
   it('refuses a poll without a deadline, and a reminder out of range', async () => {
     const poll = { ...base, bubbleId, dates: [day(30), day(31)], requestId: asked(21) };
     expect(await code(bob.createEvent({ ...poll, title: 'No deadline' }))).toBe('invalid_input');

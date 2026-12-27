@@ -9,7 +9,7 @@ export const pollTitle = (poll: Poll) => (poll.kind === 'date' ? 'Which dates wo
 
 type Props = {
   poll: Poll;
-  event: Pick<EventDetail, 'localTime' | 'status'>;
+  event: Pick<EventDetail, 'localTime' | 'status' | 'timeZone'>;
   busy: boolean;
   onToggle(option: PollOption, on: boolean): void;
   onPick?: (option: PollOption) => void;

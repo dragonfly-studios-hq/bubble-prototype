@@ -47,6 +47,7 @@ export type {
   MediaType,
   Poll,
   PollOption,
+  PlaceResult,
   Post,
   PostKind,
   PostThread,

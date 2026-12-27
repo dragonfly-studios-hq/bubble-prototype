@@ -1,3 +1,5 @@
+import { formatClock, formatDay } from './rules';
+
 export type DurationKey = 'none' | '30' | '60' | '90' | '120' | '180' | '240' | (string & {});
 
 const BASE: { key: DurationKey; label: string }[] = [
@@ -89,10 +91,31 @@ const DAY = 86_400_000;
  * which the server would refuse.
  */
 export function pollDeadline(key: DeadlineKey, dates: string[], time: string, zone: string, now = new Date()) {
-  const earliest = dates
-    .map((date) => zonedInstant(date, time, zone))
-    .sort((a, b) => a.getTime() - b.getTime())[0];
+  return slotsDeadline(key, dates.map((date) => ({ date, time })), zone, now);
+}
+
+/** The same, when each date has its own start time. */
+export function slotsDeadline(key: DeadlineKey, slots: { date: string; time: string }[], zone: string, now = new Date()) {
+  const earliest = slots.map((s) => zonedInstant(s.date, s.time, zone)).sort((a, b) => a.getTime() - b.getTime())[0];
   if (!earliest) return null;
   const at = key === 'day-before' ? new Date(earliest.getTime() - DAY) : new Date(now.getTime() + 7 * DAY);
   return at.getTime() > now.getTime() && at.getTime() < earliest.getTime() ? at : null;
 }
+
+/** One date a plan could happen on, with its own start time and optional length. */
+export type DateSlot = { date: string; time: string; duration: DurationKey };
+
+const slotOrder = (a: DateSlot, b: DateSlot) => (a.date + a.time).localeCompare(b.date + b.time);
+
+/** The slots in the order they happen, which is the order the server stores them. */
+export const sortedSlots = (slots: DateSlot[]) => [...slots].sort(slotOrder);
+
+/** 'Sat, Mar 7 · 6:00 PM · 2 hours' */
+export function describeSlot(slot: DateSlot) {
+  const minutes = durationToMinutes(slot.duration);
+  const length = minutes === null ? null : durationOptions(minutes).find((o) => o.key === slot.duration)?.label;
+  return [`${formatDay(slot.date)} · ${formatClock(slot.time)}`, length].filter(Boolean).join(' · ');
+}
+
+/** A place on the form: its name or address, and where it is on the map when it was picked from a search. */
+export type PlaceSlot = { label: string; lat?: number; lng?: number };

@@ -21,10 +21,11 @@ import {
   toDateString,
   toTimeString,
 } from '@/events/rules';
-import { api, media } from '@/lib/supabase';
+import { api, media, places } from '@/lib/supabase';
 import { pickFiles } from '@/media/pick';
 
 jest.mock('@/lib/supabase', () => ({
+  places: { searchPlaces: jest.fn() },
   api: {
     createEvent: jest.fn(),
     getEvent: jest.fn(),
@@ -43,6 +44,15 @@ jest.mock('@/lib/supabase', () => ({
 }));
 jest.mock('@/media/pick', () => ({ pickFiles: jest.fn() }));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
+jest.mock('react-native-maps', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  return {
+    __esModule: true,
+    default: (props: object) => createElement(View, props),
+    Marker: ({ title }: { title: string }) => createElement(View, { accessibilityLabel: `Pin: ${title}` }),
+  };
+});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -65,6 +75,7 @@ jest.mock('@/account/AccountProvider', () => ({
 }));
 
 const mockApi = jest.mocked(api);
+const mockPlaces = jest.mocked(places);
 const mockMedia = jest.mocked(media);
 const mockPick = jest.mocked(pickFiles);
 
@@ -188,6 +199,13 @@ describe('events list', () => {
 });
 
 describe('new event form', () => {
+  // Opens the place sheet and keeps what was typed, without a map pin.
+  function addPlace(label: string, button = 'Add a place') {
+    fireEvent.press(screen.getByRole('button', { name: button }));
+    fireEvent.changeText(screen.getByLabelText('Search for a place'), label);
+    fireEvent.press(screen.getByRole('button', { name: `Use ${label} without a map pin` }));
+  }
+
   it('asks for a title before it contacts the server', async () => {
     render(<NewEvent />);
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
@@ -206,14 +224,17 @@ describe('new event form', () => {
     mockApi.createEvent.mockResolvedValue(detail());
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Pizza night at mine.\nBring a topping!');
-    fireEvent.changeText(screen.getByLabelText('Place'), 'Mine');
+    addPlace('Mine');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
     expect(mockApi.createEvent.mock.calls[0]![0]).toMatchObject({
       title: 'Pizza night at mine',
       description: 'Pizza night at mine.\nBring a topping!',
       place: 'Mine',
+      placeCoord: null,
       places: [],
+      times: ['18:00'],
+      durations: [120],
       pollCloses: null,
       reminderMinutes: 120,
     });
@@ -233,41 +254,106 @@ describe('new event form', () => {
     expect(sent.dates).toHaveLength(1);
   });
 
-  it('turns more than one date or place into polls, and doesn’t offer repeating', () => {
+  it('adds alternate dates as rows through a sheet, and deletes one with its swipe action', () => {
     render(<NewEvent />);
     expect(screen.queryByRole('radio', { name: 'Weekly' })).toBeNull();
     expect(screen.queryByText('Voting closes')).toBeNull();
+    // The only date can't be deleted, so it has no swipe action.
+    expect(screen.getByRole('button', { name: /^Date option 1/ }).props.accessibilityActions).toBeUndefined();
     fireEvent.press(screen.getByRole('button', { name: 'Add another date' }));
+    expect(screen.getByText('Add a date')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    const second = screen.getByRole('button', { name: /^Date option 2/ });
     expect(screen.getByRole('button', { name: 'Create plan and start polls' })).toBeTruthy();
     expect(screen.getByText('Voting closes')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Remove Date option 2' }));
+    fireEvent(second, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    expect(screen.queryByRole('button', { name: /^Date option 2/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
-    expect(screen.getByLabelText('Place option 2')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Place option 1'), 'Thai');
-    fireEvent.changeText(screen.getByLabelText('Place option 2'), 'Pizza');
-    expect(screen.getByRole('button', { name: 'Create plan and start polls' })).toBeTruthy();
   });
 
-  it('sends several places as a poll that closes a day before, and only the filled-in questions', async () => {
+  it('turns a second place into a poll, and lets a place be cancelled out of the sheet', () => {
+    render(<NewEvent />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a place' }));
+    expect(screen.getByText('Choose a place')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('button', { name: /^Place option 1/ })).toBeNull();
+    addPlace('Thai');
+    expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
+    addPlace('Pizza', 'Add another place');
+    expect(screen.getByRole('button', { name: /^Place option 2/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create plan and start polls' })).toBeTruthy();
+    fireEvent(screen.getByRole('button', { name: /^Place option 1/ }), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    expect(screen.getByRole('button', { name: 'Create plan' })).toBeTruthy();
+  });
+
+  it('searches for a place, shows it on the map and sends its pin', async () => {
+    jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
+    try {
+      const tartine = { name: 'Tartine Bakery', address: '600 Guerrero Street', label: 'Tartine Bakery, 600 Guerrero Street', lat: 37.76, lng: -122.42 };
+      mockPlaces.searchPlaces.mockResolvedValue([tartine]);
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
+      fireEvent.press(screen.getByRole('button', { name: 'Add a place' }));
+      fireEvent.changeText(screen.getByLabelText('Search for a place'), 'tartine');
+      expect(mockPlaces.searchPlaces).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(800));
+      expect(mockPlaces.searchPlaces).toHaveBeenCalledWith('tartine');
+      expect(screen.getByRole('button', { name: 'Use this place' }).props.accessibilityState.disabled).toBe(true);
+      fireEvent.press(await screen.findByRole('radio', { name: tartine.label }));
+      expect(screen.getByLabelText(`Pin: ${tartine.label}`)).toBeTruthy();
+      expect(mockPlaces.searchPlaces).toHaveBeenCalledTimes(1);
+      fireEvent.press(screen.getByRole('button', { name: 'Use this place' }));
+      expect(screen.getByRole('button', { name: new RegExp(`^Place option 1: ${tartine.label}`) })).toBeTruthy();
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
+      expect(mockApi.createEvent.mock.calls[0]![0]).toMatchObject({ place: tartine.label, placeCoord: { lat: 37.76, lng: -122.42 } });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('says so when place search fails', async () => {
+    jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
+    try {
+      mockPlaces.searchPlaces.mockRejectedValue(new BubbleError('network', 'Place search isn’t available right now. Try again.'));
+      render(<NewEvent />);
+      fireEvent.press(screen.getByRole('button', { name: 'Add a place' }));
+      fireEvent.changeText(screen.getByLabelText('Search for a place'), 'tartine');
+      act(() => jest.advanceTimersByTime(800));
+      expect(await screen.findByText('Place search isn’t available right now. Try again.')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('sends each date’s own time and length, and several places as a poll that closes a day before', async () => {
     jest.useFakeTimers({ now: new Date('2030-01-01T12:00:00Z'), advanceTimers: true });
     try {
       mockApi.createEvent.mockResolvedValue(detail());
       render(<NewEvent />);
       fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
-      fireEvent.changeText(screen.getByLabelText('Place'), 'Thai');
-      fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
-      fireEvent.changeText(screen.getByLabelText('Place option 2'), 'Pizza');
-      fireEvent.press(screen.getByRole('button', { name: 'Add another place' }));
+      addPlace('Thai');
+      addPlace('Pizza', 'Add another place');
+      fireEvent.press(screen.getByRole('button', { name: 'Add another date' }));
+      fireEvent.press(screen.getByRole('button', { name: 'Save' }));
       fireEvent.press(screen.getByRole('button', { name: 'Add a question' }));
       fireEvent.changeText(screen.getByLabelText('Option 1'), 'Codenames');
       fireEvent.changeText(screen.getByLabelText('Option 2'), 'Catan');
       fireEvent.press(screen.getByRole('button', { name: 'Create plan and start polls' }));
       await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
       const sent = mockApi.createEvent.mock.calls[0]![0];
-      expect(sent).toMatchObject({ place: null, places: ['Thai', 'Pizza'], choices: ['Codenames', 'Catan'] });
-      expect(new Date(sent.pollCloses!).getTime()).toBe(zonedInstant(sent.dates[0]!, '18:00', deviceTimeZone()).getTime() - 86_400_000);
+      expect(sent).toMatchObject({
+        place: null,
+        places: ['Thai', 'Pizza'],
+        placeCoords: [null, null],
+        choices: ['Codenames', 'Catan'],
+        times: ['18:00', '18:00'],
+        durations: [120, 120],
+        durationMinutes: null,
+      });
+      expect(sent.dates).toEqual(['2030-01-02', '2030-01-03']);
+      expect(new Date(sent.pollCloses!).getTime()).toBe(zonedInstant('2030-01-02', '18:00', deviceTimeZone()).getTime() - 86_400_000);
     } finally {
       jest.useRealTimers();
     }
@@ -277,7 +363,7 @@ describe('new event form', () => {
     mockApi.createEvent.mockResolvedValue(detail());
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Walk');
-    fireEvent.changeText(screen.getByLabelText('Place'), 'Park');
+    addPlace('Park');
     fireEvent.press(screen.getByRole('button', { name: 'Reminder: 2 hours before' }));
     fireEvent.press(screen.getByRole('menuitem', { name: 'No reminder' }));
     expect(screen.getByRole('button', { name: 'Reminder: No reminder' })).toBeTruthy();
@@ -296,7 +382,7 @@ describe('new event form', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Add notes' }));
     fireEvent.changeText(screen.getByLabelText('Notes'), 'Park on Pine');
     fireEvent.changeText(screen.getByLabelText('Title'), 'Walk');
-    fireEvent.changeText(screen.getByLabelText('Place'), 'Park');
+    addPlace('Park');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalled());
     expect(mockApi.createEvent.mock.calls[0]![0].note).toBe('Park on Pine');
@@ -306,7 +392,7 @@ describe('new event form', () => {
     mockApi.createEvent.mockRejectedValueOnce(new BubbleError('network', 'Check your connection.')).mockResolvedValue(detail());
     render(<NewEvent />);
     fireEvent.changeText(screen.getByLabelText('Title'), 'Brunch');
-    fireEvent.changeText(screen.getByLabelText('Place'), 'Café');
+    addPlace('Café');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     expect(await screen.findByText('Check your connection.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
@@ -338,6 +424,25 @@ describe('event screen', () => {
     render(<EventScreen />);
     expect(await screen.findByText('Date to be decided')).toBeTruthy();
     expect(screen.queryByText('Are you coming?')).toBeNull();
+  });
+
+  it('shows each date option’s own start and length, and a map for a pinned place', async () => {
+    const polls = [
+      {
+        id: 'p-1',
+        kind: 'date' as const,
+        closed: false,
+        options: [
+          option('o-1', { startsAt: '2030-03-02T18:30:00Z', localDate: '2030-03-02', durationMinutes: 120 }),
+          option('o-2', { startsAt: '2030-03-03T10:00:00Z', localDate: '2030-03-03' }),
+        ],
+      },
+    ];
+    mockApi.getEvent.mockResolvedValue(detail({ polls, placeLat: 37.76, placeLng: -122.42 }));
+    render(<EventScreen />);
+    expect(await screen.findByRole('checkbox', { name: /Sat, Mar 2 · 6:30 PM · 2 hours/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Sun, Mar 3 · 10:00 AM,/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open The Café in Maps' })).toBeTruthy();
   });
 
   it('votes on a date and lets only managers pick one', async () => {

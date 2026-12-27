@@ -2,19 +2,25 @@ import type { EventDetail, Poll, PollOption } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
-import { formatClock, formatDay, pollNote, votingOpen } from './rules';
+import { durationOptions } from './form';
+import { formatClock, formatDay, localTimeIn, pollNote, votingOpen } from './rules';
 
 type Props = {
   poll: Poll;
-  event: Pick<EventDetail, 'localTime' | 'status'>;
+  event: Pick<EventDetail, 'localTime' | 'status' | 'timeZone'>;
   busy: boolean;
   onToggle(option: PollOption, on: boolean): void;
   /** Set for the host or an admin looking at an undecided date or place poll. They can decide at any time. */
   onPick?: (option: PollOption) => void;
 };
 
-export const optionLabel = (poll: Poll, option: PollOption, localTime: string) =>
-  poll.kind === 'date' && option.localDate ? `${formatDay(option.localDate)} · ${formatClock(localTime)}` : (option.label ?? '');
+/** A date option reads 'Sat, Mar 7 · 6:00 PM · 2 hours': its own start, and its own length when it has one. */
+export function optionLabel(poll: Poll, option: PollOption, event: Pick<EventDetail, 'localTime' | 'timeZone'>) {
+  if (poll.kind !== 'date' || !option.localDate) return option.label ?? '';
+  const time = option.startsAt ? localTimeIn(option.startsAt, event.timeZone) : event.localTime;
+  const length = option.durationMinutes ? durationOptions(option.durationMinutes).find((o) => o.key === String(option.durationMinutes))?.label : null;
+  return [`${formatDay(option.localDate)} · ${formatClock(time)}`, length].filter(Boolean).join(' · ');
+}
 
 const plural = (n: number) => `${n} ${n === 1 ? 'vote' : 'votes'}`;
 
@@ -28,7 +34,7 @@ export function PollView({ poll, event, busy, onToggle, onPick }: Props) {
   return (
     <View accessibilityRole={multi ? undefined : 'radiogroup'} style={styles.poll}>
       {poll.options.map((option) => {
-        const label = optionLabel(poll, option, event.localTime);
+        const label = optionLabel(poll, option, event);
         const names = option.voters.map((v) => v.name).join(', ');
         return (
           <View key={option.id} style={styles.item}>

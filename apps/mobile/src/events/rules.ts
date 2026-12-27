@@ -42,6 +42,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const toDateString = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 /** 'HH:MM' for the wall-clock time a picker shows. */
 export const toTimeString = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** 'HH:MM' for the wall-clock time an instant has in a time zone. */
+export function localTimeIn(instant: string, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(instant));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return `${get('hour')}:${get('minute')}`;
+}
 /** Noon on that day, so a daylight-saving shift can never move it to another date. */
 export const fromDateString = (value: string) => {
   const [y, m, d] = value.split('-').map(Number);
