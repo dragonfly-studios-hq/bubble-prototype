@@ -20,7 +20,7 @@ const who = (n: Notification) => n.actor?.displayName ?? 'Someone';
 export function describeNotification(n: Notification): NotificationLine {
   switch (n.kind) {
     case 'invitation':
-      return { title: `${who(n)} invited you to ${bubbleName(n)}`, detail: null, href: '/' };
+      return { title: `${who(n)} invited you to ${bubbleName(n)}`, detail: null, href: '/join' };
     case 'message':
       return {
         title: `${who(n)} sent you a message`,
@@ -73,7 +73,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'message':
       return '/inbox';
     case 'invitation':
-      return '/';
+      return '/join';
     case 'reply':
     case 'reaction':
     case 'member_joined':

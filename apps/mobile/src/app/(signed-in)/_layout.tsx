@@ -43,6 +43,7 @@ function Gate() {
       </Stack.Protected>
       <Stack.Protected guard={!needsName}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="join" options={{ headerShown: true, title: 'Join a bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="invites" options={{ headerShown: true, title: 'Invitations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="bubble/[id]" options={{ headerShown: true, title: 'Bubble info', headerBackTitle: 'Back' }} />
@@ -50,7 +51,7 @@ function Gate() {
         <Stack.Screen name="feed/[id]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
-        <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="plans" options={{ headerShown: true, title: 'Events', headerBackTitle: 'Back' }} />
         <Stack.Screen name="event/[eventId]" options={{ headerShown: true, title: 'Get-together', headerBackTitle: 'Back', presentation: 'modal' }} />
         <Stack.Screen
           name="edit-event/[eventId]"
