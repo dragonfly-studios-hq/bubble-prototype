@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
 import { ReactionBar } from './ReactionBar';
-import { activityHeadline, formatWhen, kindLabel, postSummary, VERDICTS } from './rules';
+import { activityHeadline, formatWhen, kindLabel, postSummary, ratingLabel, starsOf } from './rules';
 
 type Props = {
   post: Post;
@@ -21,7 +21,7 @@ type Props = {
 export function PostCard({ post, onOpen, onToggle, onReplyPrivately, onReport, busy }: Props) {
   const major = post.kind === 'major_update';
   const headline = activityHeadline(post);
-  const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
+  const rating = post.activity?.rating ?? null;
   const replies = `${post.replyCount} ${post.replyCount === 1 ? 'reply' : 'replies'}`;
   return (
     <View style={[styles.card, major && styles.major]}>
@@ -40,9 +40,9 @@ export function PostCard({ post, onOpen, onToggle, onReplyPrivately, onReport, b
         </View>
         {major ? <Text style={styles.badge}>{kindLabel(post.kind)}</Text> : null}
         {headline ? <Text style={styles.headline}>{headline}</Text> : null}
-        {verdict ? (
+        {rating ? (
           <Text style={styles.verdict}>
-            {verdict.mark} {verdict.label}
+            {starsOf(rating)} {ratingLabel(rating)}
           </Text>
         ) : null}
         {post.body ? <Text style={styles.body}>{post.body}</Text> : null}

@@ -8,23 +8,27 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { DestinationPicker } from '@/compose/DestinationPicker';
 import { bubbleDestination, bubblesOf, peopleOf, summarize, withToggled, type Destination } from '@/compose/rules';
-import { Chips } from '@/feed/Chips';
-import { ACTIVITIES, POST_KINDS } from '@/feed/rules';
-import { VerdictPicker } from '@/feed/VerdictPicker';
+import { ratingCue, titleType } from '@/compose/title';
+import { RatingPicker } from '@/feed/RatingPicker';
 import { api } from '@/lib/supabase';
 import { AttachmentTray } from '@/media/AttachmentTray';
-import { pickFiles } from '@/media/pick';
+import { pickFiles, takePhoto } from '@/media/pick';
 import { remainingSlots } from '@/media/rules';
 import { FileFailure, useDraftFiles } from '@/media/useDraftFiles';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
+import { InfoButton } from '@/ui/InfoButton';
 
 const DONE = 'done';
 
+const TITLE_HELP =
+  'Say what you did, like “I ran 10k on Sunday”, or ask something, like “Which dress looks better?”. Questions are shown as questions and can’t be rated.';
+const RATING_HELP = 'It shows when your words recommend or warn about something. We start from what you wrote; change the stars to match how you feel.';
+
 /** Write a post once and send it to any of your bubbles and people. */
 export default function NewPost() {
-  const { bubbleId, kind: startKind } = useLocalSearchParams<{ bubbleId?: string; kind?: string }>();
+  const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
   const router = useRouter();
   const { account } = useAccount();
   const bubbles = account?.bubbles ?? [];
@@ -35,11 +39,11 @@ export default function NewPost() {
     return start ? [bubbleDestination(start)] : [];
   });
   const [picking, setPicking] = useState(chosen.length === 0);
-  const [kind, setKind] = useState<schemas.PostKind>(startKind === 'major_update' || startKind === 'activity' ? startKind : 'update');
-  const [body, setBody] = useState('');
-  const [activityType, setActivityType] = useState<schemas.ActivityType>('ate');
   const [title, setTitle] = useState('');
-  const [verdict, setVerdict] = useState<schemas.Verdict | null>(null);
+  const [body, setBody] = useState('');
+  // The member's own choice about sharing a recommendation; the stars follow the wording until they pick one.
+  const [share, setShare] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   // Per place: 'done', or why it did not go through.
@@ -55,10 +59,13 @@ export default function NewPost() {
 
   // Once something has been sent the draft is frozen, so every place gets the same thing.
   const locked = Object.values(results).includes(DONE);
-  const isActivity = kind === 'activity';
-  const activity = ACTIVITIES.find((a) => a.key === activityType) ?? ACTIVITIES[0]!;
   const people = peopleOf(chosen);
   const places = bubblesOf(chosen);
+  const type = titleType(title);
+  const cue = type === 'did' ? ratingCue(`${title} ${body}`) : null;
+  // People get a message, which has no stars, so the tick is only for posts that go to a bubble.
+  const showTick = type === 'did' && places.length > 0 && (cue !== null || share);
+  const rating = showTick && share ? (picked ?? cue ?? 3) : null;
 
   const changed =
     <T,>(set: (value: T) => void) =>
@@ -69,28 +76,32 @@ export default function NewPost() {
       setResults({});
     };
 
-  async function choose() {
+  async function attach(source: 'library' | 'camera') {
     setPickProblem(null);
     try {
-      const picked = await pickFiles(remainingSlots(files.files.length));
-      changed(files.add)(picked.files);
-      setPickProblem(picked.problems[0] ?? null);
+      const slots = remainingSlots(files.files.length);
+      const result = source === 'library' ? await pickFiles(slots) : await takePhoto();
+      changed(files.add)(result.files.slice(0, slots));
+      setPickProblem(result.problems[0] ?? null);
     } catch {
-      setPickProblem('We couldn’t open your photos. Check that bubbled can access them in Settings.');
+      setPickProblem(
+        source === 'library'
+          ? 'We couldn’t open your photos. Check that bubbled can access them in Settings.'
+          : 'We couldn’t open the camera. Check that bubbled can access it in Settings.',
+      );
     }
   }
 
   async function submit() {
-    const textOptional = isActivity || files.files.length > 0;
-    const parsedBody = (textOptional ? schemas.activityComment : schemas.postBody).safeParse(body);
-    const parsedActivity = isActivity ? schemas.activityInput.safeParse({ type: activityType, title, verdict }) : null;
-    // Report the title first: it's the first field an activity form asks for.
-    const invalid = (parsedActivity && !parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
+    const parsedBody = schemas.activityComment.safeParse(body);
+    const parsedActivity = schemas.activityInput.safeParse({ type, title, rating });
+    // Report the title first: it's the first field on the form.
+    const invalid = (!parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
     if (chosen.length === 0) {
       setFieldProblem('Choose where to post.');
       return;
     }
-    if (invalid || !parsedBody.success) {
+    if (invalid || !parsedBody.success || !parsedActivity.success) {
       setFieldProblem(invalid?.issues[0]?.message ?? 'Check your post and try again.');
       return;
     }
@@ -98,6 +109,8 @@ export default function NewPost() {
     setBusy(true);
     const next = { ...results };
     const crosspostId = places.length > 1 ? idFor('crosspost') : null;
+    // A message has no title, so the title leads the text.
+    const message = [parsedActivity.data.title, parsedBody.data].filter(Boolean).join('\n\n');
     for (const place of chosen) {
       if (next[place.key] === DONE) continue;
       try {
@@ -105,15 +118,15 @@ export default function NewPost() {
         if (place.kind === 'bubble') {
           await api.createPost({
             bubbleId: place.id,
-            kind,
+            kind: 'activity',
             body: parsedBody.data,
             mediaIds,
             requestId: idFor(place.key),
-            activity: parsedActivity?.success ? parsedActivity.data : undefined,
+            activity: parsedActivity.data,
             crosspostId,
           });
         } else {
-          await api.sendDm({ recipientId: place.id, body: parsedBody.data, mediaIds, requestId: idFor(place.key) });
+          await api.sendDm({ recipientId: place.id, body: message, mediaIds, requestId: idFor(place.key) });
         }
         next[place.key] = DONE;
       } catch (error) {
@@ -143,89 +156,56 @@ export default function NewPost() {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-          <View style={styles.to}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Choose places, now ${summarize(chosen)}`}
-              disabled={locked || busy}
-              onPress={() => setPicking((open) => !open)}
-              style={styles.toRow}>
-              <View style={styles.flex}>
-                <Text style={styles.toLabel}>Posting to</Text>
-                <Text style={styles.toValue}>{summarize(chosen)}</Text>
-              </View>
-              {locked ? null : <Text style={styles.toChange}>{picking ? 'Done' : 'Change'}</Text>}
-            </Pressable>
-            {picking && !locked ? (
-              <DestinationPicker
-                bubbles={bubbles}
-                chosen={chosen}
-                disabled={busy}
-                onToggle={(place) => changed(setChosen)(withToggled(chosen, place))}
-                peopleLocked={kind !== 'update'}
-              />
-            ) : null}
+          <View style={styles.titleField}>
+            <Field
+              label="Title"
+              autoFocus
+              editable={!locked}
+              maxLength={120}
+              onChangeText={changed(setTitle)}
+              placeholder="I finished a 10k on Sunday"
+              value={title}
+            />
+            <View style={styles.info}>
+              <InfoButton title="Title" message={TITLE_HELP} />
+            </View>
           </View>
-          <View accessibilityRole="radiogroup" style={styles.kinds}>
-            {POST_KINDS.map((option) => {
-              const off = locked || (people.length > 0 && option.key !== 'update');
-              return (
-                <Pressable
-                  key={option.key}
-                  accessibilityRole="radio"
-                  accessibilityLabel={option.label}
-                  accessibilityState={{ selected: kind === option.key, disabled: off }}
-                  disabled={off}
-                  onPress={() => changed(setKind)(option.key)}
-                  style={[styles.kind, kind === option.key && styles.kindOn, off && kind !== option.key && styles.dim]}>
-                  <Text style={[styles.kindLabel, kind === option.key && styles.kindLabelOn]}>{option.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={styles.hint}>
-            {people.length > 0 ? 'People get this as a message, so it goes out as a plain update.' : POST_KINDS.find((o) => o.key === kind)?.hint}
-          </Text>
-          {isActivity ? (
-            <>
-              <Chips
-                label="What did you do?"
-                options={ACTIVITIES}
-                value={activityType}
-                disabled={locked}
-                onChange={changed<schemas.ActivityType>(setActivityType)}
-              />
-              <Field
-                label={activity.prompt}
-                editable={!locked}
-                maxLength={120}
-                onChangeText={changed(setTitle)}
-                placeholder={activity.placeholder}
-                value={title}
-              />
-            </>
-          ) : null}
           <Field
-            label={isActivity ? 'Comment (optional)' : 'Your post'}
+            label="More details (optional)"
             editable={!locked}
             maxLength={2000}
             multiline
             onChangeText={changed(setBody)}
-            placeholder={isActivity ? 'Anything to add?' : 'What’s happening?'}
+            placeholder="Anything to add?"
             value={body}
           />
           <AttachmentTray
             items={files.files.map((draft) => ({ ...draft, status: 'ready' as const }))}
-            onPick={choose}
+            onPick={() => void attach('library')}
             onRemove={(key) => {
               setFieldProblem(null);
               changed(files.remove)(key);
             }}
           />
-          {isActivity ? (
-            <View style={styles.verdict}>
-              <Text style={styles.verdictLabel}>Recommendation</Text>
-              <VerdictPicker value={verdict} onChange={changed(setVerdict)} disabled={locked} />
+          {remainingSlots(files.files.length) > 0 && !locked ? (
+            <Button label="Take a photo" variant="quiet" onPress={() => void attach('camera')} />
+          ) : null}
+          {showTick ? (
+            <View style={styles.rating}>
+              <View style={styles.tickRow}>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="Share my recommendation"
+                  accessibilityState={{ checked: share, disabled: locked }}
+                  disabled={locked}
+                  onPress={() => changed(setShare)(!share)}
+                  style={styles.tick}>
+                  <View style={[styles.box, share && styles.boxOn]}>{share ? <Text style={styles.check}>✓</Text> : null}</View>
+                  <Text style={styles.tickLabel}>Share my recommendation</Text>
+                </Pressable>
+                <InfoButton title="Recommendation" message={RATING_HELP} />
+              </View>
+              {share ? <RatingPicker value={rating ?? 3} onChange={changed(setPicked)} disabled={locked} /> : null}
             </View>
           ) : null}
           {sentTo.length > 0 ? <Text style={styles.hint}>{peopleOnly ? 'Sent' : 'Posted'} to {summarize(sentTo)}.</Text> : null}
@@ -240,6 +220,23 @@ export default function NewPost() {
               {problem}
             </Text>
           ) : null}
+          <View style={styles.to}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Choose places, now ${summarize(chosen)}`}
+              disabled={locked || busy}
+              onPress={() => setPicking((open) => !open)}
+              style={styles.toRow}>
+              <View style={styles.flex}>
+                <Text style={styles.toLabel}>Posting to</Text>
+                <Text style={styles.toValue}>{summarize(chosen)}</Text>
+              </View>
+              {locked ? null : <Text style={styles.toChange}>{picking ? 'Done' : '▾'}</Text>}
+            </Pressable>
+            {picking && !locked ? (
+              <DestinationPicker bubbles={bubbles} chosen={chosen} disabled={busy} onToggle={(place) => changed(setChosen)(withToggled(chosen, place))} />
+            ) : null}
+          </View>
           <Button label={failures.length > 0 ? 'Try again' : peopleOnly ? 'Send' : 'Post'} busy={busy} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -256,14 +253,15 @@ const styles = StyleSheet.create({
   toLabel: { color: colors.quiet, fontSize: 13, fontWeight: '600' },
   toValue: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   toChange: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kind: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, flexGrow: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
-  dim: { opacity: 0.4 },
-  verdict: { gap: 8 },
-  verdictLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
-  kindOn: { backgroundColor: colors.wash, borderColor: colors.brand },
-  kindLabel: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  kindLabelOn: { color: colors.brand },
+  titleField: { position: 'relative' },
+  info: { position: 'absolute', right: 4, top: 0 },
+  rating: { gap: 8 },
+  tickRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  tick: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 44 },
+  tickLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  box: { alignItems: 'center', borderColor: colors.edge, borderRadius: 11, borderWidth: 2, height: 24, justifyContent: 'center', width: 24 },
+  boxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  check: { color: '#fff', fontSize: 14, fontWeight: '800' },
   hint: { color: colors.quiet, fontSize: 15 },
   error: { color: colors.danger, fontSize: 15 },
 });
