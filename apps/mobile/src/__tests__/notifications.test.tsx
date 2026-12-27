@@ -76,6 +76,8 @@ describe('what a notification says and where it leads', () => {
       href: { pathname: '/event/[eventId]', params: { eventId: 'e1' } },
     });
     expect(describeNotification(note({ kind: 'reminder', detail: '24h', event, actor: null })).title).toBe('Picnic is tomorrow');
+    expect(describeNotification(note({ kind: 'reminder', detail: '120m', event, actor: null })).title).toBe('Picnic starts in 2 hours');
+    expect(describeNotification(note({ kind: 'reminder', detail: '15m', event, actor: null })).title).toBe('Picnic starts in 15 minutes');
   });
 
   it('describes reactions, newcomers and new gatherings', () => {

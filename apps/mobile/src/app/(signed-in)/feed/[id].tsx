@@ -142,7 +142,11 @@ export default function Feed() {
                   post={item}
                   mine={item.authorId === myId}
                   busy={action.busy}
-                  onOpen={() => router.push({ pathname: '/post/[postId]', params: { postId: item.id } })}
+                  onOpen={() =>
+                    item.plan
+                      ? router.push({ pathname: '/event/[eventId]', params: { eventId: item.plan.id } })
+                      : router.push({ pathname: '/post/[postId]', params: { postId: item.id } })
+                  }
                   onToggle={(key, on) => toggle(item.id, key, on)}
                 />
               </View>

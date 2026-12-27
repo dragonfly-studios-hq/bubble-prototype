@@ -1,6 +1,7 @@
 import type { Post, ReactionKey } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { describeWhen, describeWhere } from '@/events/rules';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
 import { activityHeadline, clockTime, kindLabel, postSummary, REACTIONS, VERDICTS } from './rules';
@@ -8,7 +9,7 @@ import { activityHeadline, clockTime, kindLabel, postSummary, REACTIONS, VERDICT
 type Props = {
   post: Post;
   mine: boolean;
-  /** Opens the replies, and the full set of reactions. */
+  /** Opens the replies, and the full set of reactions. For a plan, opens the plan. */
   onOpen(): void;
   onToggle(key: ReactionKey, on: boolean): void;
   busy?: boolean;
@@ -17,6 +18,7 @@ type Props = {
 /** One post drawn as a chat message: yours on the right, everyone else's on the left under their name. */
 export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
   const major = post.kind === 'major_update';
+  const plan = post.plan;
   const headline = activityHeadline(post);
   const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
   const reactions = REACTIONS.flatMap((r) => {
@@ -24,15 +26,26 @@ export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
     return found && found.count > 0 ? [{ ...r, count: found.count, mine: found.mine }] : [];
   });
   const replies = `${post.replyCount} ${post.replyCount === 1 ? 'reply' : 'replies'}`;
+  const planLine = plan ? [describeWhen(plan), describeWhere(plan)].filter(Boolean).join(' · ') : '';
+  const summary = plan ? `Plan: ${plan.title}. ${planLine}` : postSummary(post);
   return (
     <View style={[styles.row, mine ? styles.mine : styles.theirs]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${mine ? 'You' : post.authorName}, ${clockTime(post.createdAt)}: ${postSummary(post)}. ${post.replyCount === 0 ? 'Reply' : `${replies}. Open replies`}`}
+        accessibilityLabel={`${mine ? 'You' : post.authorName}, ${clockTime(post.createdAt)}: ${summary}. ${plan ? 'Open plan' : post.replyCount === 0 ? 'Reply' : `${replies}. Open replies`}`}
         onPress={onOpen}
-        style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs, major && styles.major]}>
+        style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs, major && styles.major, plan && styles.plan]}>
         {!mine ? <Text style={styles.author}>{post.authorName}</Text> : null}
         {major ? <Text style={styles.badge}>{kindLabel(post.kind)}</Text> : null}
+        {plan ? (
+          <>
+            <Text style={styles.badge}>Plan</Text>
+            <Text style={styles.headline}>{plan.title}</Text>
+            {planLine ? <Text style={styles.planLine}>{planLine}</Text> : null}
+            {plan.status === 'proposed' ? <Text style={styles.planLine}>Voting is open</Text> : null}
+            {plan.status === 'cancelled' ? <Text style={styles.planLine}>Cancelled</Text> : null}
+          </>
+        ) : null}
         {headline ? <Text style={styles.headline}>{headline}</Text> : null}
         {verdict ? (
           <Text style={styles.verdict}>
@@ -40,7 +53,7 @@ export function ChatMessage({ post, mine, onOpen, onToggle, busy }: Props) {
           </Text>
         ) : null}
         {post.attachments.length > 0 ? <MediaGrid attachments={post.attachments} /> : null}
-        {post.body ? <Text style={styles.body}>{post.body}</Text> : null}
+        {post.body && !(plan && post.body === plan.title) ? <Text style={styles.body}>{post.body}</Text> : null}
         <Text style={styles.when}>
           {post.editedAt ? 'Edited · ' : ''}
           {clockTime(post.createdAt)}
@@ -77,6 +90,8 @@ const styles = StyleSheet.create({
   bubbleMine: { backgroundColor: colors.wash, borderTopRightRadius: 6 },
   bubbleTheirs: { backgroundColor: '#fff', borderColor: colors.edge, borderTopLeftRadius: 6, borderWidth: 1 },
   major: { borderColor: colors.ink, borderWidth: 1.5 },
+  plan: { borderColor: colors.ink, borderWidth: 1 },
+  planLine: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
   author: { color: colors.quiet, fontSize: 13, fontWeight: '700' },
   badge: { alignSelf: 'flex-start', color: colors.ink, fontSize: 12, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
   headline: { color: colors.ink, fontSize: 18, fontWeight: '700' },

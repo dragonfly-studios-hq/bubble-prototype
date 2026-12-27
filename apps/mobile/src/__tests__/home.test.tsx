@@ -53,6 +53,7 @@ const event = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   durationMinutes: 120,
   locationKind: 'in_person',
   place: 'The Café',
+  placeOpen: false,
   organizerId: 'u-other',
   organizerName: 'Grace',
   series: null,
