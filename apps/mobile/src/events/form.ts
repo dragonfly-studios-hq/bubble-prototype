@@ -2,6 +2,9 @@ import type { PlanAutofill } from '@bubble/shared';
 
 import { formatClock, formatDay } from './rules';
 
+/** Plans are in person only for now. Turn this on to offer online plans (a link instead of a place) again. */
+export const ONLINE_PLANS = false;
+
 export type DurationKey = 'none' | '30' | '60' | '90' | '120' | '180' | '240' | (string & {});
 
 const BASE: { key: DurationKey; label: string }[] = [
@@ -162,7 +165,7 @@ export function autofillPatch(
     );
     if (!same(slots, current.slots)) fill('dates', 'slots', slots);
   }
-  const kind = !locked.has('where') && found.kind ? found.kind : current.kind;
+  const kind = ONLINE_PLANS && !locked.has('where') && found.kind ? found.kind : current.kind;
   if (kind !== current.kind) fill('where', 'kind', kind);
   if (kind === 'online' && !locked.has('link') && found.link && found.link !== current.link) fill('link', 'link', found.link);
   if (kind === 'in_person' && !locked.has('places') && found.places.length > 0) {
