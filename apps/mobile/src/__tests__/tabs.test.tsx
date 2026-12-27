@@ -128,11 +128,11 @@ describe('Bubbles tab', () => {
     expect(await screen.findByRole('button', { name: 'Join a bubble, 2 pending' })).toBeTruthy();
   });
 
-  it('opens Events and Notifications from the top right', async () => {
+  it('opens Plans and Notifications from the top right', async () => {
     mockApi.getHome.mockResolvedValue(homeWith([]));
     mockApi.notificationCount.mockResolvedValue(3);
     render(<BubblesTab />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Events' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Plans' }));
     expect(mockPush).toHaveBeenLastCalledWith('/plans');
     fireEvent.press(await screen.findByRole('button', { name: /^Notifications, / }));
     expect(mockPush).toHaveBeenLastCalledWith('/notifications');

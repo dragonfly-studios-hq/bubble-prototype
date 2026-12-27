@@ -24,26 +24,26 @@ beforeEach(() => {
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
 });
 
-describe('Events page', () => {
-  it('needs a bubble before an event can be planned', async () => {
+describe('Plans page', () => {
+  it('needs a bubble before a plan can be made', async () => {
     mockAccount.bubbles = [];
     render(<Events />);
     expect(await screen.findByText('Join or create a bubble to plan something.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Create event' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('plans straight away in the only bubble', async () => {
     mockAccount.bubbles = [{ id: B1, name: 'Book club' }];
     render(<Events />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create event' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Create plan' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B1 } });
   });
 
   it('asks which bubble when there are several', async () => {
     mockAccount.bubbles = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
     render(<Events />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create event' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Create plan' }));
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Plan in Hiking' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });
