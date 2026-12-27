@@ -48,6 +48,8 @@ export type {
   Poll,
   PollOption,
   PlaceResult,
+  PlanAutofill,
+  PlanCover,
   Post,
   PostKind,
   PostThread,

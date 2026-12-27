@@ -69,6 +69,25 @@ const placeResult = z.object({
   lng: z.number().min(-180).max(180),
 });
 export const placeSearchReply = z.object({ results: z.array(placeResult).max(8) });
+
+/** What the plan-assist function reads out of a description. Every field may be missing. */
+export const planAutofill = z.object({
+  title: z.string().nullable(),
+  kind: z.enum(['in_person', 'online']).nullable(),
+  link: z.string().nullable(),
+  dates: z.array(z.object({ date: eventDate, time: eventTime.nullable(), durationMinutes: eventLength.nullable() })).max(EVENT_LIMITS.maxDates),
+  places: z.array(z.string()).max(EVENT_LIMITS.maxPlaces),
+  note: z.string().nullable(),
+});
+export const planAutofillReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), autofill: planAutofill }),
+]);
+const coverOption = z.object({ mediaId: z.guid(), path: z.string().min(1) });
+export const planCoversReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), covers: z.array(coverOption).min(1).max(3) }),
+]);
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
@@ -669,6 +688,8 @@ export type Home = z.infer<typeof home>;
 export type EventCursor = z.infer<typeof eventCursor>;
 export type Poll = z.infer<typeof poll>;
 export type PlaceResult = z.infer<typeof placeResult>;
+export type PlanAutofill = z.infer<typeof planAutofill>;
+export type PlanCover = z.infer<typeof coverOption>;
 export type PollOption = z.infer<typeof pollOption>;
 export type CreateEventInput = z.input<typeof createEventInput>;
 export type EditEventInput = z.input<typeof editEventInput>;

@@ -616,3 +616,35 @@ export function createPlaceApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type PlaceApi = ReturnType<typeof createPlaceApi>;
+
+/**
+ * Help writing a plan, through the plan-assist function. Both calls resolve to null when the service isn't set up, so
+ * the form can carry on without it. Real failures throw.
+ */
+export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke<T extends z.ZodType>(body: Record<string, unknown>, output: T): Promise<z.output<T>> {
+    let response;
+    try {
+      response = await client.functions.invoke('plan-assist', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = output.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from plan-assist.');
+    return parsed.data;
+  }
+  return {
+    /** The details a description names: title, dates, places and so on. */
+    autofill: async (description: string, today: string, timeZone: string): Promise<s.PlanAutofill | null> => {
+      const reply = await invoke({ action: 'autofill', description, today, timeZone }, s.planAutofillReply);
+      return reply.available ? reply.autofill : null;
+    },
+    /** Three generated cover pictures, already stored and ready to choose as the plan's cover. */
+    makeCovers: async (bubbleId: string, title: string, description: string): Promise<s.PlanCover[] | null> => {
+      const reply = await invoke({ action: 'covers', bubbleId: parseInput(z.guid(), bubbleId), title, description }, s.planCoversReply);
+      return reply.available ? reply.covers : null;
+    },
+  };
+}
+export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;

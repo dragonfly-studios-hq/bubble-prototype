@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPlaceApi } from '../src/api';
 import { cleanQuery, parseNominatim } from '../../../supabase/functions/_shared/places';
 
-const apiWith = (invoke: ReturnType<typeof vi.fn>) => createPlaceApi({ functions: { invoke } });
+const apiWith = (invoke: ReturnType<typeof vi.fn>) => createPlaceApi({ functions: { invoke: invoke as never } });
 
 describe('searchPlaces', () => {
   const found = { name: 'Dolores Park', address: 'Mission', label: 'Dolores Park, Mission', lat: 37.76, lng: -122.43 };

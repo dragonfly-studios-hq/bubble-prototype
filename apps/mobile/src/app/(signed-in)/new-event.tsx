@@ -1,13 +1,14 @@
-import { schemas } from '@bubble/shared';
+import { schemas, type PlanCover } from '@bubble/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   cleanChoices,
   DEADLINES,
   DEFAULT_REMINDER,
+  describeFilled,
   describeSlot,
   durationToMinutes,
   REMINDERS,
@@ -15,15 +16,20 @@ import {
   slotsDeadline,
   sortedSlots,
   titleFromDescription,
+  type AutofillField,
+  type AutofillValues,
   type DateSlot,
   type DeadlineKey,
   type PlaceSlot,
   type ReminderKey,
 } from '@/events/form';
+import { CoverSheet, CoverTile } from '@/events/CoverSheet';
 import { DateSheet } from '@/events/DateSheet';
 import { tomorrow } from '@/events/PickerRows';
 import { PlaceSheet } from '@/events/PlaceSheet';
 import { addDays, COMMON_ZONES, deviceTimeZone, formatDeadline } from '@/events/rules';
+import { MIN_DESCRIPTION, useAutofill } from '@/events/useAutofill';
+import { useCovers } from '@/events/useCovers';
 import { Chips } from '@/feed/Chips';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -91,6 +97,9 @@ export default function NewPlan() {
   const [reminder, setReminder] = useState<ReminderKey>(DEFAULT_REMINDER);
   const [choices, setChoices] = useState<string[]>([]);
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
+  const [cover, setCover] = useState<PlanCover | null>(null);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const covers = useCovers(bubbleId);
 
   // Any change to the form is a different request, so only a retry of the same form reuses its id.
   const changed = <T,>(set: (value: T) => void) => (value: T) => {
@@ -98,6 +107,29 @@ export default function NewPlan() {
     request.renew();
   };
   const touch = (change: () => void) => changed(change)(undefined);
+
+  const autofill = useAutofill({
+    description,
+    zone,
+    read: (): AutofillValues => ({ title, slots, kind, places, link, note }),
+    apply(patch) {
+      if (patch.title !== undefined) setTitle(patch.title);
+      if (patch.slots) setSlots(patch.slots);
+      if (patch.kind) setKind(patch.kind);
+      if (patch.places) setPlaces(patch.places);
+      if (patch.link !== undefined) setLink(patch.link);
+      if (patch.note !== undefined) {
+        setNote(patch.note);
+        if (patch.note) setNoteOpen(true);
+      }
+      request.renew();
+    },
+  });
+  // Something the host changed by hand is theirs: autofill won't overwrite it.
+  const edits = <T,>(field: AutofillField, set: (value: T) => void) => (value: T) => {
+    autofill.lock(field);
+    changed(set)(value);
+  };
 
   const placePoll = kind === 'in_person' && places.length > 1;
   const datePoll = slots.length > 1;
@@ -117,6 +149,7 @@ export default function NewPlan() {
 
   function saveDate(slot: DateSlot) {
     if (!dateEdit) return;
+    autofill.lock('dates');
     touch(() =>
       setSlots((all) => sortedSlots(dateEdit.index === null ? [...all, slot] : all.map((s, i) => (i === dateEdit.index ? slot : s)))),
     );
@@ -125,8 +158,15 @@ export default function NewPlan() {
 
   function savePlace(place: PlaceSlot) {
     if (!placeEdit) return;
+    autofill.lock('places');
     touch(() => setPlaces((all) => (placeEdit.index === null ? [...all, place] : all.map((p, i) => (i === placeEdit.index ? place : p)))));
     setPlaceEdit(null);
+  }
+
+  function openCovers() {
+    setCoverOpen(true);
+    const text = `${title} ${description}`.trim();
+    if (covers.status === 'idle' && text.length >= MIN_DESCRIPTION) covers.make(title.trim() || titleFromDescription(description), description);
   }
 
   async function submit() {
@@ -151,6 +191,7 @@ export default function NewPlan() {
       durations: slots.map((s) => durationToMinutes(s.duration)),
       pollCloses: polling && closes ? closes.toISOString() : null,
       reminderMinutes: reminderToMinutes(reminder),
+      coverId: cover?.mediaId,
       choices: cleanChoices(choices),
       requestId: request.id,
     };
@@ -187,7 +228,34 @@ export default function NewPlan() {
                 style={styles.description}
                 value={description}
               />
-              <Field label="Title" maxLength={120} onChangeText={changed(setTitle)} placeholder="Optional" value={title} />
+              {autofill.state.kind === 'working' ? (
+                <View accessibilityLiveRegion="polite" style={styles.status}>
+                  <ActivityIndicator size="small" color={colors.quiet} />
+                  <Text style={styles.quiet}>Filling in details…</Text>
+                </View>
+              ) : null}
+              {autofill.state.kind === 'done' ? (
+                <View accessibilityLiveRegion="polite" style={styles.status}>
+                  <Icon name="sparkles" size={16} color={colors.ink} />
+                  <Text style={[styles.quiet, styles.statusText]}>{describeFilled(autofill.state.filled)}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Undo autofill" hitSlop={10} onPress={autofill.undo}>
+                    <Text style={styles.undo}>Undo</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              <Field label="Title" maxLength={120} onChangeText={edits('title', setTitle)} placeholder="Optional" value={title} />
+
+              <Pressable accessibilityRole="button" accessibilityLabel={cover ? 'Change cover' : 'Add a cover'} onPress={openCovers} style={styles.coverRow}>
+                {cover ? (
+                  <View style={styles.thumb}>
+                    <CoverTile cover={cover} label="Chosen cover" />
+                  </View>
+                ) : (
+                  <Icon name="sparkles" size={18} color={colors.ink} />
+                )}
+                <Text style={styles.rowText}>{cover ? 'Change cover' : 'Add a cover'}</Text>
+                <Icon name="chevron.right" size={12} color={colors.quiet} />
+              </Pressable>
 
               <Divider />
               <Section
@@ -199,7 +267,7 @@ export default function NewPlan() {
                     key={slot.date}
                     label={`Date option ${index + 1}: ${describeSlot(slot)}`}
                     onPress={() => setDateEdit({ index, slot })}
-                    onDelete={datePoll ? () => touch(() => setSlots((all) => all.filter((_, i) => i !== index))) : undefined}>
+                    onDelete={datePoll ? () => { autofill.lock('dates'); touch(() => setSlots((all) => all.filter((_, i) => i !== index))); } : undefined}>
                     <Icon name="calendar" size={18} color={colors.ink} />
                     <Text style={styles.rowText}>{describeSlot(slot)}</Text>
                     <Icon name="chevron.right" size={12} color={colors.quiet} />
@@ -226,7 +294,7 @@ export default function NewPlan() {
                     { key: 'online', label: 'Online' },
                   ]}
                   value={kind}
-                  onChange={changed<'in_person' | 'online'>(setKind)}
+                  onChange={edits<'in_person' | 'online'>('where', setKind)}
                 />
                 {kind === 'in_person' ? (
                   <>
@@ -235,7 +303,7 @@ export default function NewPlan() {
                         key={`${place.label}-${index}`}
                         label={`Place option ${index + 1}: ${place.label}`}
                         onPress={() => setPlaceEdit({ index, place })}
-                        onDelete={() => touch(() => setPlaces((all) => all.filter((_, i) => i !== index)))}>
+                        onDelete={() => { autofill.lock('places'); touch(() => setPlaces((all) => all.filter((_, i) => i !== index))); }}>
                         <Icon name="mappin.and.ellipse" size={18} color={colors.ink} />
                         <Text numberOfLines={2} style={styles.rowText}>
                           {place.label}
@@ -255,7 +323,7 @@ export default function NewPlan() {
                     autoCorrect={false}
                     keyboardType="url"
                     maxLength={500}
-                    onChangeText={changed(setLink)}
+                    onChangeText={edits('link', setLink)}
                     placeholder="https://"
                     value={link}
                   />
@@ -288,11 +356,11 @@ export default function NewPlan() {
 
               <Divider />
               <View style={styles.menus}>
-                <BubbleMenu label="Reminder" icon="bell" options={REMINDERS} value={reminder} onChange={changed<ReminderKey>(setReminder)} />
+                <BubbleMenu label="Reminder" caption="Reminder" icon="bell" options={REMINDERS} value={reminder} onChange={changed<ReminderKey>(setReminder)} />
               </View>
 
               {noteOpen || note ? (
-                <Field label="Notes" maxLength={1000} multiline onChangeText={changed(setNote)} placeholder="Parking, what to bring…" value={note} />
+                <Field label="Notes" maxLength={1000} multiline onChangeText={edits('notes', setNote)} placeholder="Parking, what to bring…" value={note} />
               ) : null}
               {choices.length > 0 ? (
                 <Section icon="chart.bar" title="Question" info="Ask the group something else, like which game to play. It’s pinned in the replies too.">
@@ -339,6 +407,20 @@ export default function NewPlan() {
           onClose={() => setDateEdit(null)}
         />
         <PlaceSheet open={placeEdit !== null} initial={placeEdit?.place ?? null} onSave={savePlace} onClose={() => setPlaceEdit(null)} />
+        <CoverSheet
+          open={coverOpen}
+          bubbleId={bubbleId}
+          chosen={cover}
+          options={covers.options}
+          status={covers.status}
+          canMake={`${title} ${description}`.trim().length >= MIN_DESCRIPTION}
+          onMake={() => covers.make(title.trim() || titleFromDescription(description), description)}
+          onSave={(next) => {
+            touch(() => setCover(next));
+            setCoverOpen(false);
+          }}
+          onClose={() => setCoverOpen(false)}
+        />
       </SafeAreaView>
     </Backdrop>
   );
@@ -354,6 +436,11 @@ const styles = StyleSheet.create({
   divider: { backgroundColor: colors.edge, height: StyleSheet.hairlineWidth },
   quiet: { color: colors.quiet, fontSize: 14 },
   description: { minHeight: 88 },
+  status: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: -6 },
+  statusText: { flex: 1 },
+  undo: { color: colors.ink, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
+  coverRow: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44 },
+  thumb: { borderRadius: 10, height: 40, overflow: 'hidden', width: 64 },
   menus: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   rowText: { color: colors.ink, flex: 1, fontSize: 16 },

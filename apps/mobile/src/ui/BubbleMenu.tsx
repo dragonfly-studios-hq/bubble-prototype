@@ -5,8 +5,10 @@ import { colors } from '@/theme';
 import { Icon } from './Icon';
 
 type Props<T extends string> = {
-  /** Read aloud as the name of the menu, and shown beside its icon. */
+  /** Read aloud as the name of the menu. */
   label: string;
+  /** Shown in the pill before the choice, when the choice alone wouldn't say what it is. */
+  caption?: string;
   icon: string;
   options: { key: T; label: string }[];
   value: T;
@@ -14,7 +16,7 @@ type Props<T extends string> = {
 };
 
 /** A pill showing the current choice that opens a short list of option bubbles. */
-export function BubbleMenu<T extends string>({ label, icon, options, value, onChange }: Props<T>) {
+export function BubbleMenu<T extends string>({ label, caption, icon, options, value, onChange }: Props<T>) {
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.key === value);
   return (
@@ -26,6 +28,7 @@ export function BubbleMenu<T extends string>({ label, icon, options, value, onCh
         onPress={() => setOpen((was) => !was)}
         style={styles.pill}>
         <Icon name={icon} size={16} color={colors.ink} />
+        {caption ? <Text style={styles.caption}>{caption}</Text> : null}
         <Text style={styles.pillText}>{current?.label}</Text>
         <Icon name={open ? 'chevron.up' : 'chevron.down'} size={12} color={colors.quiet} />
       </Pressable>
@@ -68,6 +71,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   pillText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  caption: { color: colors.quiet, fontSize: 14 },
   list: { alignItems: 'flex-start', gap: 6 },
   option: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: 16 },
   optionOn: { backgroundColor: colors.wash, borderColor: colors.ink },
