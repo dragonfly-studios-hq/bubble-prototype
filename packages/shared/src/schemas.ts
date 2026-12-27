@@ -195,6 +195,52 @@ export const editEventInput = z
   })
   .superRefine(placeRules);
 
+/** What the edit form sends: the plan's whole list of dates and places, in order. An `id` names an option that is
+ *  already on the plan (its votes are kept); without one it is new, and an option left out is deleted with its votes.
+ *  `dateSelected` and `placeSelected` are the positions (from 0) of the selected ones, or null for none yet. Resending
+ *  opens the poll again until `pollCloses`. */
+export const editPlanInput = z
+  .object({
+    eventId: id,
+    version: z.number().int(),
+    title: eventTitle,
+    note: eventNote.default(''),
+    locationKind: eventLocationKind,
+    link: eventLink.nullish(),
+    dates: z
+      .array(
+        z.object({
+          id: z.guid().nullish(),
+          date: eventDate,
+          time: eventTime,
+          durationMinutes: eventLength.nullish(),
+        }),
+      )
+      .min(1, 'Choose a date.')
+      .max(EVENT_LIMITS.maxDates, 'Choose up to 10 dates.')
+      .refine((v) => new Set(v.map((d) => d.date)).size === v.length, 'Choose different dates.'),
+    dateSelected: z.number().int().min(0).nullish(),
+    places: z
+      .array(z.object({ id: z.guid().nullish(), label: placeLabel, coord: mapPoint.nullish() }))
+      .max(EVENT_LIMITS.maxPlaces, 'Choose up to 10 places.')
+      .default([])
+      .refine((v) => new Set(v.map((p) => p.label.toLowerCase())).size === v.length, 'Choose different places.'),
+    placeSelected: z.number().int().min(0).nullish(),
+    resendDates: z.boolean().default(false),
+    resendPlaces: z.boolean().default(false),
+    pollCloses: z.iso.datetime({ offset: true, message: 'Choose when voting closes.' }).nullish(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.locationKind === 'online' && !v.link) ctx.addIssue({ code: 'custom', message: 'Enter a link for the event.' });
+    if (v.locationKind === 'in_person' && v.places.length === 0) ctx.addIssue({ code: 'custom', message: 'Enter a place for the event.' });
+    if (v.locationKind === 'online' && v.places.length > 0) ctx.addIssue({ code: 'custom', message: 'An online plan has no places.' });
+    if (v.dateSelected != null && v.dateSelected >= v.dates.length) ctx.addIssue({ code: 'custom', message: 'Choose one of the dates.' });
+    if (v.placeSelected != null && v.placeSelected >= v.places.length) ctx.addIssue({ code: 'custom', message: 'Choose one of the places.' });
+    if (v.resendDates && v.dates.length < 2) ctx.addIssue({ code: 'custom', message: 'Choose at least two dates to vote on.' });
+    if (v.resendPlaces && v.places.length < 2) ctx.addIssue({ code: 'custom', message: 'Choose at least two places to vote on.' });
+    if ((v.resendDates || v.resendPlaces) && !v.pollCloses) ctx.addIssue({ code: 'custom', message: 'Choose when voting closes.' });
+  });
+
 export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId });
 export const acceptInviteInput = z.union([
   z.object({ token: z.string().min(1) }),
@@ -571,7 +617,7 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated']);
 export const notification = z.object({
   id,
   kind: notificationKind,
@@ -693,6 +739,7 @@ export type PlanCover = z.infer<typeof coverOption>;
 export type PollOption = z.infer<typeof pollOption>;
 export type CreateEventInput = z.input<typeof createEventInput>;
 export type EditEventInput = z.input<typeof editEventInput>;
+export type EditPlanInput = z.input<typeof editPlanInput>;
 export type ReactionKey = z.infer<typeof reactionKey>;
 export type ReactionSummary = z.infer<typeof reactionSummary>;
 export type Post = z.infer<typeof post>;
