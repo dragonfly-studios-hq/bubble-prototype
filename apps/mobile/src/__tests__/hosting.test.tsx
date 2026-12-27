@@ -36,7 +36,7 @@ jest.mock('expo-router', () => {
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'me' } } }) }));
 jest.mock('@/live/LiveProvider', () => ({ useLive: () => undefined }));
-const mockLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null };
+const mockLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null };
 const mockMembers = [{ userId: 'me', displayName: 'Ada', role: 'member' }, { userId: 'ana', displayName: 'Ana', role: 'admin' }, { userId: 'dev', displayName: 'Dev', role: 'member' }];
 jest.mock('@/account/AccountProvider', () => ({
   useAccount: () => ({ account: { bubbles: [{ id: 'b-1', name: 'Supper', role: 'member', members: mockMembers, look: mockLook }] }, refresh: jest.fn() }),

@@ -18,7 +18,7 @@ import { PostsTab } from '@/feed/PostsTab';
 import { api } from '@/lib/supabase';
 import { ListTab } from '@/list/ListTab';
 import { LoreTab } from '@/lore/LoreTab';
-import { themeOf } from '@/looks/looks';
+import { backdropOf, themeOf } from '@/looks/looks';
 import { popsLine } from '@/merges/rules';
 import { TodayStrip } from '@/questions/TodayStrip';
 import { useQuestions } from '@/questions/useQuestions';
@@ -33,6 +33,7 @@ export default function BubbleScreen() {
   const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [cover, setCover] = useState(0);
   const { account, refresh: refreshAccount } = useAccount();
   const { session } = useAuth();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
@@ -83,22 +84,24 @@ export default function BubbleScreen() {
   const at: BubbleTab = bubble.merge && tab !== 'plans' ? 'chat' : tab;
 
   return (
-    <Backdrop theme={theme}>
-      <BubbleHeader
-        bubble={bubble}
-        members={bubble.members}
-        top={insets.top}
-        left={<CoverIcon icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
-        right={
-          <>
-            {bubble.role === 'admin' && !bubble.merge ? (
-              <CoverIcon icon="paintbrush" label="Make it yours" onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} />
-            ) : null}
-            <CoverIcon icon="ellipsis" label="Members and settings" onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })} />
-          </>
-        }
-        onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
-      />
+    <Backdrop below={cover} moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
+      <View onLayout={({ nativeEvent }) => setCover(nativeEvent.layout.height)}>
+        <BubbleHeader
+          bubble={bubble}
+          members={bubble.members}
+          top={insets.top}
+          left={<CoverIcon icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+          right={
+            <>
+              {bubble.role === 'admin' && !bubble.merge ? (
+                <CoverIcon icon="paintbrush" label="Make it yours" onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} />
+              ) : null}
+              <CoverIcon icon="ellipsis" label="Members and settings" onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })} />
+            </>
+          }
+          onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
+        />
+      </View>
       <View style={styles.tabs}>
         <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' ? 'lore' : at} onChange={setTab} />
       </View>

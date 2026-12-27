@@ -60,7 +60,7 @@ jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { i
 const mockMembers = [{ userId: 'u-me', displayName: 'Ada', role: 'member' }, { userId: 'u-other', displayName: 'Grace', role: 'admin' }, { userId: 'u-dev', displayName: 'Dev', role: 'member' }];
 let mockRole: 'admin' | 'member' = 'member';
 jest.mock('@/account/AccountProvider', () => ({
-  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, members: mockMembers, look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } }] }, refresh: jest.fn() }),
+  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, members: mockMembers, look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } }] }, refresh: jest.fn() }),
 }));
 
 const mockApi = jest.mocked(api);

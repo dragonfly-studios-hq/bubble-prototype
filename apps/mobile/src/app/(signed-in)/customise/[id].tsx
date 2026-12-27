@@ -10,8 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { BubbleHeader } from '@/bubbles/BubbleHeader';
 import { api } from '@/lib/supabase';
-import { Glows } from '@/looks/Glows';
-import { COVERS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
+import { Living } from '@/looks/Living';
+import { backdropOf, BACKDROPS, COVERS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
 import { pickPhoto } from '@/media/pick';
 import type { PreparedFile } from '@/media/rules';
 import { transferFile } from '@/media/transfer';
@@ -40,6 +40,7 @@ function Form({ bubble }: { bubble: Bubble }) {
   const [photo, setPhoto] = useState<PreparedFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const theme = themeOf(bubble.id, look);
+  const backdrop = backdropOf(bubble.id, look);
   const change = (next: Partial<BubbleLook>) => setLook((current) => ({ ...current, ...next }));
 
   async function choosePhoto() {
@@ -57,7 +58,7 @@ function Form({ bubble }: { bubble: Bubble }) {
   async function save() {
     const saved = await action.run(async () => {
       const upload = look.cover === 'photo' && photo ? await transferFile(bubble.id, photo, randomUUID(), null, () => undefined) : null;
-      await api.setBubbleLook({ bubbleId: bubble.id, theme: look.theme, nameStyle: look.nameStyle, grain: look.grain, cover: look.cover, photoId: upload?.mediaId ?? null });
+      await api.setBubbleLook({ bubbleId: bubble.id, theme: look.theme, nameStyle: look.nameStyle, grain: look.grain, cover: look.cover, photoId: upload?.mediaId ?? null, backdrop: look.backdrop });
       await refresh();
     });
     if (saved) router.back();
@@ -69,7 +70,7 @@ function Form({ bubble }: { bubble: Bubble }) {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
         <View accessibilityLabel="Preview" style={styles.preview}>
-          <Glows theme={theme} />
+          <Living kind={backdrop} theme={theme} />
           <BubbleHeader bubble={{ ...bubble, look }} members={bubble.members} photoUri={photo?.uri} />
           <View style={styles.sample}>
             <View style={styles.theirs}>
@@ -86,6 +87,18 @@ function Form({ bubble }: { bubble: Bubble }) {
             {THEMES.map((item) => (
               <Option across={6} key={item.key} label={item.label} on={theme.key === item.key} onPress={() => change({ theme: item.key })}>
                 <LinearGradient colors={[item.a, item.b]} end={{ x: 1, y: 1 }} start={{ x: 0, y: 0 }} style={styles.swatch} />
+              </Option>
+            ))}
+          </View>
+        </Section>
+
+        <Section title="Background">
+          <View accessibilityRole="radiogroup" style={styles.wrap}>
+            {BACKDROPS.map((item) => (
+              <Option across={2} key={item.key} label={item.label} on={backdrop === item.key} onPress={() => change({ backdrop: item.key })}>
+                <View style={[styles.tile, styles.moving]}>
+                  <Living kind={item.key} theme={theme} />
+                </View>
               </Option>
             ))}
           </View>
@@ -153,11 +166,11 @@ function Form({ bubble }: { bubble: Bubble }) {
 }
 
 /** `across`: how many share one row. */
-function Option({ label, on, onPress, children, across = 3 }: { label: string; across?: 3 | 6; on: boolean; onPress(): void; children: ReactNode }) {
+function Option({ label, on, onPress, children, across = 3 }: { label: string; across?: 2 | 3 | 6; on: boolean; onPress(): void; children: ReactNode }) {
   const lines = useLines();
   return (
-    <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress} style={[styles.option, across === 6 ? styles.sixth : styles.third]}>
-      <View style={[styles.ring, across === 3 && styles.wide, on && lines.chosen]}>{children}</View>
+    <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={onPress} style={[styles.option, across === 6 ? styles.sixth : across === 2 ? styles.half : styles.third]}>
+      <View style={[styles.ring, across !== 6 && styles.wide, on && lines.chosen]}>{children}</View>
       <Text style={[styles.optionText, on && styles.optionOn]}>{label}</Text>
     </Pressable>
   );
@@ -175,11 +188,13 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 14 },
   option: { alignItems: 'center', gap: 6 },
   sixth: { width: '16.66%' },
+  half: { paddingHorizontal: 2, width: '50%' },
   third: { paddingHorizontal: 2, width: '33.33%' },
   wide: { alignSelf: 'stretch' },
   ring: { borderColor: 'transparent', borderRadius: 24, borderWidth: 2.5, padding: 3 },
   swatch: { borderRadius: 18, height: 44, width: 44 },
   tile: { borderRadius: 18, height: 76, overflow: 'hidden', width: '100%' },
+  moving: { backgroundColor: colors.canvas, height: 96 },
   pick: { alignItems: 'center', backgroundColor: colors.wash, justifyContent: 'center' },
   optionText: { color: colors.quiet, fontSize: 13 },
   optionOn: { color: colors.ink, fontWeight: '600' },

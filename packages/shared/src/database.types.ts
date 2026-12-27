@@ -375,7 +375,7 @@ export type Database = {
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
                            },
 "set_bubble_look":
-{ Args: { "p_bubble": string,"p_cover": string,"p_grain": boolean,"p_name_style": string,"p_photo"?: string,"p_theme": string }; Returns: Json
+{ Args: { "p_backdrop"?: string,"p_bubble": string,"p_cover": string,"p_grain": boolean,"p_name_style": string,"p_photo"?: string,"p_theme": string }; Returns: Json
                            },
 "set_chat_reaction":
 { Args: { "p_message": string,"p_on": boolean,"p_reaction": string }; Returns: Json

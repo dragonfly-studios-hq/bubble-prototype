@@ -294,7 +294,7 @@ export function createApi(client: RpcClient) {
       const v = parseInput(s.bubbleLookInput, input);
       return call(
         'set_bubble_look',
-        { p_bubble: v.bubbleId, p_theme: v.theme, p_name_style: v.nameStyle, p_grain: v.grain, p_cover: v.cover, p_photo: v.photoId ?? null },
+        { p_bubble: v.bubbleId, p_theme: v.theme, p_name_style: v.nameStyle, p_grain: v.grain, p_cover: v.cover, p_photo: v.photoId ?? null, p_backdrop: v.backdrop },
         s.bubbleLook,
       );
     },

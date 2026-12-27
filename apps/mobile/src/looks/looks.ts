@@ -1,4 +1,4 @@
-import type { Bubble, BubbleCover, BubbleLook, BubbleTheme, NameStyle } from '@bubble/shared';
+import type { Bubble, BubbleBackdrop, BubbleCover, BubbleLook, BubbleTheme, NameStyle } from '@bubble/shared';
 import type { TextStyle } from 'react-native';
 
 export type Theme = { key: BubbleTheme; label: string; a: string; b: string; mine: string; onMine: string };
@@ -49,11 +49,19 @@ export function steady(id: string): number {
   return sum;
 }
 
-export const PLAIN_LOOK: BubbleLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null };
+export const PLAIN_LOOK: BubbleLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null };
 
 export function themeOf(id: string, look: BubbleLook = PLAIN_LOOK): Theme {
   return THEMES.find((theme) => theme.key === look.theme) ?? THEMES[steady(id) % THEMES.length]!;
 }
+
+export const BACKDROPS: { key: BubbleBackdrop; label: string }[] = [
+  { key: 'foam', label: 'Foam' },
+  { key: 'film', label: 'Soap film' },
+];
+
+/** The backdrop a host picked, or a steady one of the bubble's own. */
+export const backdropOf = (id: string, look: BubbleLook = PLAIN_LOOK): BubbleBackdrop => look.backdrop ?? BACKDROPS[steady(id) % BACKDROPS.length]!.key;
 
 export const filmOf = (id: string) => FILMS[steady(id) % FILMS.length]!;
 

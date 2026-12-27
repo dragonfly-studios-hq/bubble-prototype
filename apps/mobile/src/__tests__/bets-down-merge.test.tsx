@@ -57,7 +57,7 @@ const mockApi = jest.mocked(api);
 const ME = { userId: 'me', displayName: 'Ada' };
 const ANA = { userId: 'ana', displayName: 'Ana' };
 const DEV = { userId: 'dev', displayName: 'Dev' };
-const LOOK = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } as const;
+const LOOK = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
 const card = (id: string, name: string) => ({ id, name, look: LOOK });
 const bubble = (overrides: Partial<Bubble> = {}): Bubble => ({
   id: 'b-1', name: 'Supper', description: '', look: LOOK, merge: null, role: 'admin', invitations: [], inviteReplies: [], referrals: [],

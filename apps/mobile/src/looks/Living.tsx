@@ -1,0 +1,81 @@
+import type { BubbleBackdrop } from '@bubble/shared';
+import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, useColorScheme, View } from 'react-native';
+import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
+
+import { SHADER, wallsAt } from './livingShader';
+import type { Theme } from './looks';
+
+const FRAME = 1000 / 30;
+
+const effect = Skia.RuntimeEffect.Make(SHADER);
+
+/** The colour of a hex string as three numbers from 0 to 1. */
+const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+
+/**
+ * The slow, moving backdrop inside a bubble: walls of foam at the edges, or a soap film draining down from the top.
+ * It rests while the screen is away and holds still for people who ask for less motion.
+ * The film is at its brightest along the top, so it starts under any cover that is `below` tall.
+ */
+export function Living({ kind, theme, below = 0 }: { kind: BubbleBackdrop; theme: Theme; below?: number }) {
+  const dark = useColorScheme() === 'dark';
+  const tint = useMemo(() => rgb(theme.a), [theme.a]);
+  const [width, setWidth] = useState(0);
+  const clock = useSharedValue(20);
+  const last = useSharedValue(0);
+
+  const { setActive } = useFrameCallback(({ timestamp }) => {
+    const passed = timestamp - last.get();
+    if (passed < FRAME - 4) return;
+    last.set(timestamp);
+    // After a rest the picture carries on from where it stopped.
+    clock.set(clock.get() + Math.min(passed, 100) / 1000);
+  }, false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let here = true;
+      const motion = (reduced: boolean) => {
+        if (here) setActive(!reduced);
+      };
+      void AccessibilityInfo.isReduceMotionEnabled().then(motion, () => undefined);
+      const calm = AccessibilityInfo.addEventListener('reduceMotionChanged', motion);
+      return () => {
+        here = false;
+        setActive(false);
+        calm.remove();
+      };
+    }, [setActive]),
+  );
+
+  const uniforms = useDerivedValue(() => {
+    const seconds = clock.get();
+    return { T: seconds, D: dark ? 1 : 0, K: kind === 'film' ? 1 : 0, W: Math.max(width, 1), C: tint, S: wallsAt(seconds).flat() };
+  });
+
+  // Without it the plain page still shows.
+  if (!effect) return null;
+  return (
+    <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, kind === 'film' && { top: below }]}>
+      {/* Drawn at half size and scaled up: soft shapes look the same and the phone does a quarter of the work. */}
+      <View onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={styles.half}>
+        {width > 0 && (
+          <Canvas style={styles.fill}>
+            <Fill>
+              <Shader source={effect} uniforms={uniforms} />
+            </Fill>
+          </Canvas>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  clip: { overflow: 'hidden' },
+  half: { height: '50%', transform: [{ scale: 2 }], transformOrigin: 'top left', width: '50%' },
+  fill: { flex: 1 },
+});

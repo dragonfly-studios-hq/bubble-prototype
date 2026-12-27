@@ -6,7 +6,7 @@ const B1 = '00000000-0000-4000-8000-00000000b001';
 const B2 = '00000000-0000-4000-8000-00000000b002';
 const B3 = '00000000-0000-4000-8000-00000000b003';
 const bubble = (id: string, name: string, role: 'admin' | 'member' = 'member'): Bubble =>
-  ({ id, name, description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, members: [{}, {}], invitations: [], referrals: [] }) as unknown as Bubble;
+  ({ id, name, description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null }, role, members: [{}, {}], invitations: [], referrals: [] }) as unknown as Bubble;
 const list = [bubble(B1, 'Book club', 'admin'), bubble(B2, 'Hiking'), bubble(B3, 'Chess')];
 
 const entry = (bubbleId: string, unread: number, last: BubbleActivity['last']): BubbleActivity => ({ bubbleId, unread, last, chat: { unread: 0, last: null } });

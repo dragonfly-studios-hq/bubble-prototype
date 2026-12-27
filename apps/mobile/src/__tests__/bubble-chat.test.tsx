@@ -44,7 +44,7 @@ let mockBubbles: Bubble[] = [];
 jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { bubbles: mockBubbles }, refresh: mockRefresh }) }));
 
 const mockApi = jest.mocked(api);
-const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null } as const;
+const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
 const bubble = (role: 'admin' | 'member'): Bubble => ({
   id: 'b-1', name: 'Supper', description: '', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, { userId: 'u-mary', displayName: 'Mary', role: 'member' }],
@@ -240,13 +240,14 @@ describe('make it yours', () => {
     mockApi.setBubbleLook.mockResolvedValue(look);
     render(<Customise />);
     fireEvent.press(screen.getByRole('radio', { name: THEMES[3]!.label }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Soap film' }));
     fireEvent.press(screen.getByRole('radio', { name: 'Mirror ball' }));
     fireEvent.press(screen.getByRole('radio', { name: 'Poster name' }));
     fireEvent(screen.getByLabelText('Film grain'), 'valueChange', false);
     expect(mockApi.setBubbleLook).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Save for everyone' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockApi.setBubbleLook).toHaveBeenCalledWith({ bubbleId: 'b-1', theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photoId: null });
+    expect(mockApi.setBubbleLook).toHaveBeenCalledWith({ bubbleId: 'b-1', theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photoId: null, backdrop: 'film' });
     expect(mockRefresh).toHaveBeenCalled();
   });
 

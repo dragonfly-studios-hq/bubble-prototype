@@ -1116,11 +1116,11 @@ describe('Group chat and looks against the real migration', () => {
 
   it('lets hosts, and only hosts, choose a look', async () => {
     const look = async () => (await guest.getAccount()).bubbles.find((b) => b.id === club)!.look;
-    expect(await look()).toEqual({ theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null });
-    const chosen = { bubbleId: club, theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco' } as const;
+    expect(await look()).toEqual({ theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null });
+    const chosen = { bubbleId: club, theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', backdrop: 'film' } as const;
     expect(await code(guest.setBubbleLook(chosen))).toBe('forbidden');
     await host.setBubbleLook(chosen);
-    expect(await look()).toEqual({ theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photo: null });
+    expect(await look()).toEqual({ theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photo: null, backdrop: 'film' });
     expect(await code(host.setBubbleLook({ ...chosen, cover: 'photo' }))).toBe('invalid_input');
   });
 });

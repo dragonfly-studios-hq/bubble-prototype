@@ -1,0 +1,4 @@
+/* global jest */
+
+// Tests have no graphics to draw with, so moving backdrops leave the plain page.
+jest.mock('@/looks/Living', () => ({ Living: () => null }));

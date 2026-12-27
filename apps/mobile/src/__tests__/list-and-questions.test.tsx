@@ -45,7 +45,7 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 
 const mockApi = jest.mocked(api);
 const bubble = (role: 'admin' | 'member', names = ['Mary', 'Dev']): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
+  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, ...names.map((displayName) => ({ userId: `u-${displayName.toLowerCase()}`, displayName, role: 'member' as const }))],
 });
 const item = (title: string, overrides: Partial<ListItem> = {}): ListItem => ({

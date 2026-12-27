@@ -135,6 +135,8 @@ export const attachment = z.object({
 export const bubbleTheme = z.enum(['pearl', 'midnight', 'lagoon', 'cherry', 'moss', 'butter']);
 export const nameStyle = z.enum(['clean', 'poster', 'classic']);
 export const bubbleCover = z.enum(['candles', 'disco', 'dusk', 'pool', 'photo']);
+/** What moves behind everything inside a bubble: walls of foam, or the skin of a soap bubble. */
+export const bubbleBackdrop = z.enum(['foam', 'film']);
 export const bubbleLook = z.object({
   theme: bubbleTheme.nullable(),
   nameStyle,
@@ -142,6 +144,8 @@ export const bubbleLook = z.object({
   cover: bubbleCover.nullable(),
   /** The uploaded picture when the cover is `photo`. */
   photo: attachment.nullable(),
+  /** Null until a host picks one; the app then gives the bubble a steady one of its own. */
+  backdrop: bubbleBackdrop.nullable(),
 });
 export const bubbleLookInput = z.object({
   bubbleId: id,
@@ -151,6 +155,7 @@ export const bubbleLookInput = z.object({
   cover: bubbleCover.nullable(),
   /** A ready upload for a new photo cover. Leave out to keep the photo the bubble has. */
   photoId: id.nullish(),
+  backdrop: bubbleBackdrop.nullable(),
 });
 
 export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
@@ -924,6 +929,7 @@ export type FeedPage = z.infer<typeof feedPage>;
 export type PostThread = z.infer<typeof postThread>;
 export type BubbleTheme = z.infer<typeof bubbleTheme>;
 export type NameStyle = z.infer<typeof nameStyle>;
+export type BubbleBackdrop = z.infer<typeof bubbleBackdrop>;
 export type BubbleCover = z.infer<typeof bubbleCover>;
 export type BubbleLook = z.infer<typeof bubbleLook>;
 export type BubbleLookInput = z.input<typeof bubbleLookInput>;

@@ -21,7 +21,7 @@ jest.mock('expo-router', () => {
 const mockPush = jest.fn();
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ signOut: jest.fn(), session: { user: { id: 'u-me' } } }) }));
 const mockRefreshAccount = jest.fn();
-const mockLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null };
+const mockLook = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null };
 const mockAccount = {
   email: 'ada@example.test',
   displayName: 'Ada',

@@ -27,7 +27,7 @@ const bubble = (role: 'admin' | 'member', members: ReturnType<typeof member>[]):
   id: 'b-1',
   name: 'Book club',
   description: '',
-  look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null },
+  look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null },
   role,
   members,
   invitations: [],

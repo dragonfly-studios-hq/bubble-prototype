@@ -125,6 +125,8 @@ select ok(not bubble_media.can_read('b0000000-0000-4000-8000-000000000001/c00000
 select throws_ok($$ select public.set_bubble_look(tests.b(), 'moss', 'clean', true, null) $$, 'Bubble not found.');
 select tests.act_as(1);
 select throws_ok($$ select public.set_bubble_look(tests.b(), 'beige', 'clean', true, null) $$, 'Choose a theme.');
+select throws_ok($$ select public.set_bubble_look(tests.b(), 'moss', 'clean', true, null, null, 'lava') $$, 'Choose a backdrop.');
+select is(public.set_bubble_look(tests.b(), 'moss', 'clean', true, null, null, 'foam') ->> 'backdrop', 'foam', 'a host can pick a backdrop');
 select throws_ok($$ select public.set_bubble_look(tests.b(), 'moss', 'clean', true, 'photo') $$, 'Choose a photo for the cover.');
 select throws_ok($$ select public.set_bubble_look(tests.b(), 'moss', 'clean', true, 'photo', 'c0000000-0000-4000-8000-000000000003') $$, 'Choose a photo that finished uploading.', 'someone else’s file is refused');
 select is(public.set_bubble_look(tests.b(), 'moss', 'classic', true, 'photo', 'c0000000-0000-4000-8000-000000000001') -> 'photo' ->> 'id', 'c0000000-0000-4000-8000-000000000001', 'a photo can be the cover');

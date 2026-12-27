@@ -17,6 +17,7 @@ export type {
   BetSide,
   Bubble,
   BubbleActivity,
+  BubbleBackdrop,
   BubbleCard,
   BubbleCover,
   BubbleLook,
