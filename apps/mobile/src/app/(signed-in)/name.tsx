@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   copy: { color: colors.quiet, fontSize: 18, marginTop: 8 },
   form: { gap: 14, marginTop: 28 },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,
@@ -91,5 +91,5 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 16,
   },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

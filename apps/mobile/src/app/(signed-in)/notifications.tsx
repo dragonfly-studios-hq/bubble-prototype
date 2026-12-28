@@ -8,6 +8,7 @@ import { describeNotification } from '@/notifications/rules';
 import { PushCard } from '@/notifications/PushCard';
 import { useNotifications } from '@/notifications/useNotifications';
 import { colors } from '@/theme';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 
 export default function Notifications() {
@@ -54,7 +55,8 @@ export default function Notifications() {
   );
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
+    <Backdrop>
+    <SafeAreaView edges={[]} style={styles.screen}>
       <Stack.Screen options={{ title: 'Notifications' }} />
       {list.status === 'loading' ? (
         <View style={styles.center}>
@@ -67,6 +69,7 @@ export default function Notifications() {
         </View>
       ) : (
         <FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={list.items}
           keyExtractor={(n) => n.id}
           contentContainerStyle={styles.list}
@@ -88,7 +91,7 @@ export default function Notifications() {
                   if (unread) void list.markRead([item.id]).catch(() => undefined);
                   router.push(line.href);
                 }}
-                style={({ pressed }) => [styles.row, unread && styles.unreadRow, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.top}>
                   <Text style={[styles.title, unread && styles.bold]}>{line.title}</Text>
                   {unread ? <View style={styles.dot} /> : null}
@@ -100,18 +103,18 @@ export default function Notifications() {
         />
       )}
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   list: { gap: 12, padding: 20 },
   header: { gap: 12 },
   copy: { color: colors.quiet, fontSize: 16, lineHeight: 22 },
-  error: { color: '#b3261e', fontSize: 15 },
-  row: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 4, padding: 16 },
-  unreadRow: { borderColor: colors.brand },
+  error: { color: colors.danger, fontSize: 15 },
+  row: { backgroundColor: colors.card, borderRadius: 20, gap: 4, padding: 16 },
   pressed: { opacity: 0.7 },
   top: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
   title: { color: colors.ink, flex: 1, fontSize: 17 },

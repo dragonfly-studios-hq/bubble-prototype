@@ -1,4 +1,5 @@
-// Helps a host write a plan: fills in the form from their description, and makes cover pictures to choose from.
+// Helps a host write a plan: fills in the form from their description, and makes cover pictures to choose from. It also
+// reads a chat message into a card.
 // Signed-in members only. Both talk to an OpenAI-compatible service, set by LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
 // (text) and LLM_IMAGE_MODEL / LLM_IMAGE_SIZE (pictures). With no LLM_API_KEY the function says it is unavailable and
 // the app carries on without it. `tools/mock-llm.cjs` is a stand-in service for working without a real key.
@@ -14,6 +15,7 @@ import {
   realDate,
   sniffImage,
 } from '../_shared/plan-assist.ts';
+import { cardMessages, parseCard } from '../_shared/update-card.ts';
 
 const BUCKET = 'bubble-media';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +28,7 @@ const IMAGE_MODEL = Deno.env.get('LLM_IMAGE_MODEL') ?? 'gpt-image-1';
 const IMAGE_SIZE = Deno.env.get('LLM_IMAGE_SIZE') ?? '1536x1024';
 
 // Each call costs money, so each person is limited. Kept in memory, so a restart resets it.
-const MIN_GAP_MS = { autofill: 1_000, covers: 4_000 };
+const MIN_GAP_MS = { autofill: 1_000, card: 1_000, covers: 4_000 };
 const COVERS_PER_HOUR = 30;
 const lastCall = new Map<string, number>();
 const coverLog = new Map<string, number[]>();
@@ -68,8 +70,8 @@ Deno.serve(async (request) => {
   if (!user) return reply(401, { message: 'Your session has ended. Sign in again.' });
 
   const input = await request.json().catch(() => ({}));
-  const action = input.action === 'covers' ? 'covers' : input.action === 'autofill' ? 'autofill' : null;
-  if (!action) return reply(422, { message: 'Choose autofill or covers.' });
+  const action = (['autofill', 'card', 'covers'] as const).find((name) => name === input.action);
+  if (!action) return reply(422, { message: 'Choose autofill, card or covers.' });
   const description = typeof input.description === 'string' ? input.description.trim() : '';
   if (description.length > MAX_DESCRIPTION) return reply(422, { message: 'Use up to 2000 characters for the description.' });
 
@@ -91,6 +93,15 @@ Deno.serve(async (request) => {
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string') return reply(502, { message: 'Autofill isn’t available right now.' });
     return reply(200, { available: true, autofill: parseAutofill(content, today) });
+  }
+
+  if (action === 'card') {
+    if (!description) return reply(422, { message: 'Say what you did first.' });
+    lastCall.set(`card:${user.id}`, now);
+    const data = await llm('/chat/completions', { model: MODEL, response_format: { type: 'json_object' }, messages: cardMessages(description) }, 8_000);
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string') return reply(502, { message: 'That isn’t available right now.' });
+    return reply(200, { available: true, card: parseCard(content) });
   }
 
   const bubbleId = input.bubbleId;

@@ -1,28 +1,29 @@
+import type { RsvpResponse } from '@bubble/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
+import { NextPlan } from '@/home/NextPlan';
 import { PlanRow } from '@/plans/PlanRow';
 import { useUpcomingPlans } from '@/plans/usePlans';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { Backdrop, Card } from '@/ui/Backdrop';
 import { Divider } from '@/ui/Divider';
-import { Backdrop, Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 
 const PAGE = 20;
 
-/** Plans: every upcoming plan across your bubbles, soonest first, and a way to plan one in any of them. */
+/** Behind the calendar on Home: make a plan, and every upcoming one across your bubbles, soonest first, each with your answer. */
 export default function Plans() {
   const router = useRouter();
   const { account } = useAccount();
   const plans = useUpcomingPlans(PAGE);
   const [refreshing, setRefreshing] = useState(false);
-  const [choosing, setChoosing] = useState(false);
   const { refresh } = plans;
-
   const bubbles = account?.bubbles ?? [];
+  const [choosing, setChoosing] = useState(false);
   const planIn = (bubbleId: string) => {
     setChoosing(false);
     router.push({ pathname: '/new-event', params: { bubbleId } });
@@ -66,17 +67,10 @@ export default function Plans() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Button
-              label="Create plan"
-              disabled={bubbles.length === 0}
-              onPress={() => (bubbles.length === 1 ? planIn(bubbles[0].id) : setChoosing((on) => !on))}
-            />
-            {bubbles.length === 0 ? <Text style={styles.note}>Join or create a bubble to plan something.</Text> : null}
+            <Button label="Make a plan" disabled={bubbles.length === 0} onPress={() => (bubbles.length === 1 ? planIn(bubbles[0]!.id) : setChoosing((on) => !on))} />
+            {bubbles.length === 0 ? <Text style={styles.empty}>Join or create a bubble to plan something.</Text> : null}
             {choosing && bubbles.length > 1 ? (
-              <View>
-                <Text accessibilityRole="header" style={styles.heading}>
-                  Which bubble?
-                </Text>
+              <Card style={styles.picks}>
                 {bubbles.map((bubble, index) => (
                   <View key={bubble.id}>
                     {index > 0 ? <Divider /> : null}
@@ -88,41 +82,46 @@ export default function Plans() {
                       <Text numberOfLines={1} style={styles.pickName}>
                         {bubble.name}
                       </Text>
-                      <Icon name="chevron.right" size={16} color={colors.quiet} />
+                      <Icon name="chevron.right" size={14} color={colors.quiet} />
                     </Pressable>
                   </View>
                 ))}
-              </View>
+              </Card>
             ) : null}
             {plans.problem ? (
               <Text accessibilityRole="alert" style={styles.error}>
                 {plans.problem}
               </Text>
             ) : null}
-            <Text accessibilityRole="header" style={styles.heading}>
-              Upcoming
-            </Text>
           </View>
         }
         ListEmptyComponent={
           plans.status === 'loading' ? (
             <ActivityIndicator color={colors.brand} style={styles.spinner} />
-          ) : (
+          ) : bubbles.length === 0 ? undefined : (
             <Text style={styles.empty}>Nothing is planned yet. Suggest a get-together from one of your bubbles.</Text>
           )
         }
         ListFooterComponent={plans.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
-        renderItem={({ item }) => (
-          <Glass>
-            <PlanRow
-              event={item}
-              bubbleName={account?.bubbles.find((b) => b.id === item.bubbleId)?.name ?? ''}
-              busy={plans.answering === item.id}
-              onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: item.id } })}
-              onRespond={(response) => void plans.respond(item, response)}
-            />
-          </Glass>
-        )}
+        renderItem={({ item, index }) => {
+          const bubble = bubbles.find((b) => b.id === item.bubbleId);
+          const shared = {
+            event: item,
+            busy: plans.answering === item.id,
+            onOpen: () => router.push({ pathname: '/event/[eventId]', params: { eventId: item.id } }),
+            onRespond: (response: RsvpResponse) => void plans.respond(item, response),
+          };
+          // The next one is the large card; the rest are rows.
+          return index === 0 && bubble ? (
+            <View style={styles.next}>
+              <NextPlan bubble={bubble} {...shared} />
+            </View>
+          ) : (
+            <Card>
+              <PlanRow bubbleName={bubble?.name ?? ''} {...shared} />
+            </Card>
+          );
+        }}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
       />
     </Backdrop>
@@ -131,13 +130,14 @@ export default function Plans() {
 
 const styles = StyleSheet.create({
   list: { padding: 20, paddingBottom: 40 },
-  head: { gap: 16, marginBottom: 12 },
-  heading: { color: colors.quiet, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
-  note: { color: colors.quiet, fontSize: 15 },
+  head: { gap: 12, marginBottom: 16 },
+  picks: { gap: 0, paddingVertical: 4 },
   pick: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52 },
-  pickName: { color: colors.ink, flexShrink: 1, fontSize: 18, fontWeight: '500' },
-  pressed: { opacity: 0.7 },
+  pickName: { color: colors.ink, flexShrink: 1, fontSize: 17, fontWeight: '600' },
+  pressed: { opacity: 0.6 },
   gap: { height: 12 },
+  // The card brings its own side margin.
+  next: { marginHorizontal: -16 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   spinner: { marginVertical: 24 },
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },

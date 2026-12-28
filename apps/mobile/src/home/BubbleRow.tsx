@@ -1,0 +1,68 @@
+import type { Bubble, BubbleActivity } from '@bubble/shared';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { newsCount } from '@/bubbles/rules';
+import { AnyBubble } from '@/looks/AnyBubble';
+import { Drift } from '@/looks/Drift';
+import { nameFont } from '@/looks/looks';
+import { colors } from '@/theme';
+import { Icon } from '@/ui/Icon';
+
+type Props = { bubbles: Bubble[]; activity: Map<string, BubbleActivity>; pinnedIds: string[]; onOpen(id: string): void; onHold(id: string): void };
+
+const SIZE = 92;
+
+/** Your bubbles in one row, scrolling sideways when there are more than fit. A dot says something is new, and holding one pins it to the front. */
+export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Props) {
+  return (
+    <ScrollView
+      accessibilityLabel="Your bubbles"
+      contentContainerStyle={styles.row}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.strip}>
+      {bubbles.map((bubble, i) => {
+        const count = newsCount(activity.get(bubble.id));
+        const pinned = pinnedIds.includes(bubble.id);
+        return (
+          <Drift key={bubble.id} turn={i % 6} style={styles.spot}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={count > 0 ? `Open ${bubble.name}, ${count} new` : `Open ${bubble.name}`}
+              accessibilityHint="Hold to pin or unpin"
+              accessibilityState={{ selected: pinned }}
+              accessibilityActions={[{ name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the front' }]}
+              onAccessibilityAction={() => onHold(bubble.id)}
+              onLongPress={() => onHold(bubble.id)}
+              onPress={() => onOpen(bubble.id)}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
+              <AnyBubble bubble={bubble} size={SIZE} news={count > 0} />
+              {pinned ? (
+                <View style={styles.pin}>
+                  <Icon name="pin.fill" size={11} color={colors.ink} />
+                </View>
+              ) : null}
+              <View style={styles.label}>
+                <Text numberOfLines={2} style={[styles.name, nameFont(bubble.look.nameStyle, 14), styles.tight]}>
+                  {bubble.name}
+                </Text>
+              </View>
+            </Pressable>
+          </Drift>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  strip: { flexGrow: 0, overflow: 'visible' },
+  row: { gap: 6, paddingHorizontal: 10 },
+  spot: { width: SIZE + 16 },
+  item: { alignItems: 'center', gap: 5 },
+  pin: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, height: 24, justifyContent: 'center', left: 8, position: 'absolute', top: 0, width: 24 },
+  pressed: { opacity: 0.6 },
+  label: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
+  name: { color: colors.ink, flexShrink: 1, textAlign: 'center' },
+  tight: { letterSpacing: 0, lineHeight: 17 },
+});

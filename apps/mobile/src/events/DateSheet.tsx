@@ -59,6 +59,6 @@ const styles = StyleSheet.create({
   screen: { backgroundColor: colors.canvas, flex: 1 },
   body: { gap: 16, padding: 20 },
   title: { color: colors.ink, fontSize: 22, fontWeight: '700' },
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 4, paddingHorizontal: 14, paddingVertical: 6 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 4, paddingHorizontal: 14, paddingVertical: 6 },
   error: { color: colors.danger, fontSize: 15 },
 });

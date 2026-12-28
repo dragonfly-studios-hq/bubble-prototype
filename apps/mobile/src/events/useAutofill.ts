@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { planAssist } from '@/lib/supabase';
+import { readPlan } from './read';
 import { autofillPatch, type AutofillField, type AutofillValues } from './form';
 
 export const MIN_DESCRIPTION = 8;
@@ -29,7 +30,7 @@ type Options = {
 
 /**
  * Reads the description once the host stops typing and fills in the parts of the form they haven't touched. It never
- * runs from a button. When the service isn't set up, or fails, nothing happens and the form stays as it was.
+ * runs from a button. When the service isn't set up, or fails, the phone reads what it can.
  * Call `lock` when the host edits a part by hand, so autofill leaves it alone from then on.
  */
 export function useAutofill({ description, zone, read, apply }: Options) {
@@ -46,11 +47,13 @@ export function useAutofill({ description, zone, read, apply }: Options) {
     let live = true;
     const timer = setTimeout(() => {
       setState({ kind: 'working' });
+      const today = todayIn(zone);
       planAssist
-        .autofill(description.trim(), todayIn(zone), zone)
-        .then((found) => {
+        .autofill(description.trim(), today, zone)
+        .catch(() => null)
+        .then((read) => {
           if (!live) return;
-          if (!found) return setState(IDLE);
+          const found = read ?? readPlan(description, today);
           const current = latest.current.read();
           const { patch, filled } = autofillPatch(found, current, locked.current);
           if (filled.length === 0) return setState(IDLE);

@@ -37,6 +37,8 @@ export function createApi(client: RpcClient) {
     getProfile: async (userId: string) => call('get_profile', { p_user: parseInput(z.guid(), userId) }, s.profile),
 
     /** Pass the same requestId when retrying the same attempt; the server then returns the original bubble. */
+    /** Someone's page, or your own. */
+    getPerson: async (userId: string) => call('get_person', { p_user: parseInput(z.guid(), userId) }, s.personPage),
     createBubble: async (input: s.CreateBubbleInput) => {
       const v = parseInput(s.createBubbleInput, input);
       return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId }, s.bubbleRef);
@@ -302,6 +304,150 @@ export function createApi(client: RpcClient) {
     markBubbleSeen: async (bubbleId: string) => {
       await call('mark_bubble_seen', { p_bubble: bubbleId }, done);
     },
+    /** Hosts choose how a bubble looks for everyone in it. */
+    setBubbleLook: async (input: s.BubbleLookInput) => {
+      const v = parseInput(s.bubbleLookInput, input);
+      return call(
+        'set_bubble_look',
+        { p_bubble: v.bubbleId, p_theme: v.theme, p_name_style: v.nameStyle, p_grain: v.grain, p_cover: v.cover, p_photo: v.photoId ?? null, p_backdrop: v.backdrop },
+        s.bubbleLook,
+      );
+    },
+    /** A bubble's group chat, newest first: what was said since you joined. */
+    getChat: async (bubbleId: string, options: { before?: number | null; limit?: number } = {}) =>
+      call(
+        'get_chat',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before: options.before ?? null, p_limit: parseInput(s.chatLimit.default(40), options.limit) },
+        s.chatPage,
+      ),
+    /** Text and/or ready files (see beginUpload). Retrying with the same requestId sends once. */
+    /** Puts a card in the chat: something you did. Pass the same requestId when retrying. */
+    shareUpdate: async (input: { bubbleId: string; type: s.ActivityType; title: string; body: string; rating: number | null; mediaIds: string[]; requestId: string }) =>
+      call(
+        'share_update',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_type: parseInput(s.activityType, input.type),
+          p_title: parseInput(s.activityTitle, input.title),
+          p_body: parseInput(s.activityComment, input.body),
+          p_rating: input.rating === null ? null : parseInput(s.rating, input.rating),
+          p_media: parseInput(s.mediaIds, input.mediaIds),
+        },
+        s.chatMessage,
+      ),
+    /** Shares your own card with another of your bubbles. Its photos have to be uploaded there first. */
+    copyUpdate: async (input: { postId: string; bubbleId: string; mediaIds: string[]; requestId: string }) =>
+      call(
+        'share_update',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_media: parseInput(s.mediaIds, input.mediaIds),
+          p_from: parseInput(z.guid(), input.postId),
+        },
+        s.chatMessage,
+      ),
+    sendChat: async (input: { bubbleId: string; body: string; mediaIds?: string[]; replyToId?: string | null; requestId: string }) => {
+      const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
+      return call(
+        'send_chat',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_body: parseInput(mediaIds.length > 0 ? s.dmOptionalBody : s.dmBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_reply_to: input.replyToId ? parseInput(z.guid(), input.replyToId) : null,
+          p_media: mediaIds,
+        },
+        s.chatMessage,
+      );
+    },
+    /** Marks everything up to `seq` as read. Never moves backwards. Returns how many are still unread. */
+    /** A message and everything answered to it, from any message in the thread. */
+    getThread: async (messageId: string) => call('get_thread', { p_message: parseInput(z.guid(), messageId) }, s.chatThread),
+    listSuggestions: async (bubbleId: string) => call('list_suggestions', { p_bubble: parseInput(z.guid(), bubbleId) }, s.suggestions),
+    suggestFriend: async (input: { bubbleId: string; name: string; why: string; requestId: string }) =>
+      call(
+        'suggest_friend',
+        { p_bubble: input.bubbleId, p_name: parseInput(s.friendName, input.name), p_why: parseInput(s.friendWhy, input.why), p_request: parseInput(s.requestId, input.requestId) },
+        s.suggestions,
+      ),
+    /** The link for a friend a host said yes to. Each call makes a new one and ends the last. */
+    friendLink: async (suggestionId: string) => call('friend_link', { p_referral: parseInput(z.guid(), suggestionId) }, s.issuedInvitation),
+    setBirthday: async (birthday: s.Birthday | null) =>
+      call('set_birthday', { p_month: (birthday?.month ?? null) as number, p_day: (birthday?.day ?? null) as number }, s.birthday.nullable()),
+    listNudges: async () => call('list_nudges', {}, s.nudges),
+    setNudge: async (input: { words: string; at: string; requestId: string }) =>
+      call('set_nudge', { p_words: parseInput(s.nudgeWords, input.words), p_at: input.at, p_request: parseInput(s.requestId, input.requestId) }, s.nudges),
+    removeNudge: async (nudgeId: string) => call('remove_nudge', { p_nudge: parseInput(z.guid(), nudgeId) }, s.nudges),
+    markChatRead: async (bubbleId: string, seq: number) =>
+      call('mark_chat_read', { p_bubble: parseInput(z.guid(), bubbleId), p_seq: parseInput(z.number().int().min(0), seq) }, s.unreadCount),
+    /** The author or a bubble admin. */
+    deleteChatMessage: async (messageId: string) => {
+      await call('delete_chat_message', { p_message: parseInput(z.guid(), messageId) }, done);
+    },
+    setChatReaction: async (messageId: string, reaction: s.ReactionKey, on: boolean) =>
+      call('set_chat_reaction', { p_message: parseInput(z.guid(), messageId), p_reaction: parseInput(s.reactionKey, reaction), p_on: on }, s.reactions),
+    /** Everything on a bubble's List, best first in each part. */
+    getList: async (bubbleId: string) => call('get_list', { p_bubble: parseInput(z.guid(), bubbleId) }, s.listItems),
+    /** Retrying with the same requestId adds it once. */
+    addListItem: async (input: { bubbleId: string; category: s.ListCategory; title: string; requestId: string }) =>
+      call(
+        'add_list_item',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_category: parseInput(s.listCategory, input.category),
+          p_title: parseInput(s.listTitle, input.title),
+          p_request: parseInput(s.requestId, input.requestId),
+        },
+        s.listItem,
+      ),
+    /** Whoever added it, or a bubble admin. */
+    removeListItem: async (itemId: string) => {
+      await call('remove_list_item', { p_item: parseInput(z.guid(), itemId) }, done);
+    },
+    /** Two things you haven't chosen between yet, or null. `itemId` keeps one of them fixed; `skip` leaves things out. */
+    nextListPair: async (bubbleId: string, category: s.ListCategory, options: { itemId?: string | null; skip?: string[] } = {}) =>
+      call(
+        'next_list_pair',
+        {
+          p_bubble: parseInput(z.guid(), bubbleId),
+          p_category: parseInput(s.listCategory, category),
+          p_item: options.itemId ?? null,
+          p_skip: parseInput(z.array(z.guid()), options.skip ?? []),
+        },
+        s.listPair,
+      ),
+    /** Says which of two is better. A later pick for the same two replaces it. */
+    pickListItem: async (winnerId: string, loserId: string) => {
+      await call('pick_list_item', { p_winner: parseInput(z.guid(), winnerId), p_loser: parseInput(z.guid(), loserId) }, done);
+    },
+    /** Today's question in each of your bubbles, or in just one. The zone sets a bubble's day the first time anyone asks. */
+    listQuestions: async (zone: string | null, bubbleId?: string) =>
+      call('list_questions', { p_zone: zone, p_bubble: bubbleId ? parseInput(z.guid(), bubbleId) : null }, s.questions),
+    /** Earlier questions, newest first. Pass the last one's day for more. */
+    listPastQuestions: async (bubbleId: string, options: { before?: string; limit?: number } = {}) =>
+      call(
+        'list_past_questions',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before: options.before ?? null, p_limit: options.limit ?? 20 },
+        s.questions,
+      ),
+    /** `key` is one of the question's options. The first answer stands. */
+    answerQuestion: async (questionId: string, key: string) =>
+      call('answer_question', { p_question: parseInput(z.guid(), questionId), p_key: key }, s.question),
+    writeQuestion: async (input: s.WriteQuestionInput) => {
+      const v = parseInput(s.writeQuestionInput, input);
+      const [a, b] = v.kind === 'either' ? [v.a, v.b] : [null, null];
+      return call(
+        'write_question',
+        { p_bubble: v.bubbleId, p_kind: v.kind, p_prompt: v.prompt, p_request: v.requestId, p_option_a: a, p_option_b: b },
+        s.writtenQuestion,
+      );
+    },
+    /** Whoever wrote it, or a bubble admin. */
+    removeQuestion: async (questionId: string) => {
+      await call('remove_question', { p_question: parseInput(z.guid(), questionId) }, done);
+    },
     /** Each section holds at most `limit` items (1–10). `actionCount` is the number of actions in all. */
     getHome: async (limit = 5) => call('get_home', { p_limit: parseInput(s.homeLimit, limit) }, s.home),
     /** Your conversations, newest first, with the total of unread messages. */
@@ -327,12 +473,12 @@ export function createApi(client: RpcClient) {
         s.dmConversation,
       ),
     /** Text and/or ready files (see beginDmUpload). Retrying with the same requestId sends once.
-     *  `source` marks a private reply to a post or a reply. */
+     *  `source` marks a private reply to a post, a reply or a chat message. */
     sendDm: async (input: {
       recipientId: string;
       body: string;
       mediaIds?: string[];
-      source?: { postId?: string | null; replyId?: string | null } | null;
+      source?: { postId?: string | null; replyId?: string | null; chatId?: string | null } | null;
       requestId: string;
     }) => {
       const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
@@ -345,6 +491,7 @@ export function createApi(client: RpcClient) {
           p_request: parseInput(s.requestId, input.requestId),
           p_source_post: source?.postId ?? null,
           p_source_reply: source?.replyId ?? null,
+          p_source_chat: source?.chatId ?? null,
           p_media: mediaIds,
         },
         s.sentDm,
@@ -388,9 +535,13 @@ export function createApi(client: RpcClient) {
     /** Your connections who could be introduced to this person. */
     listIntroductionCandidates: async (userId: string) =>
       call('list_introduction_candidates', { p_user: parseInput(z.guid(), userId) }, s.introductionCandidateList),
-    /** Asks both people to connect. A recent "no" is ignored without saying so. */
-    introduce: async (userId: string, otherId: string) =>
-      call('introduce', { p_user: parseInput(z.guid(), userId), p_other: parseInput(z.guid(), otherId) }, s.introductionResult),
+    /** Asks both people to connect, showing each of them why. A recent "no" is ignored without saying so. */
+    introduce: async (userId: string, otherId: string, why: string) =>
+      call(
+        'introduce',
+        { p_user: parseInput(z.guid(), userId), p_other: parseInput(z.guid(), otherId), p_why: parseInput(s.introductionWhy, why) },
+        s.introductionResult,
+      ),
     /** Introductions waiting for your answer. */
     listIntroductions: async () => call('list_introductions', {}, s.introductionList),
     /** Both people must accept before they are connected. */
@@ -419,9 +570,106 @@ export function createApi(client: RpcClient) {
       call('register_device', { p_token: parseInput(s.deviceToken, token), p_platform: 'ios' }, done),
     unregisterDevice: async (token: string) =>
       call('unregister_device', { p_token: parseInput(s.deviceToken, token) }, done),
-    /** Reports a post, a reply or a message you received. Reporting the same thing again changes nothing. */
+    /** A bubble's titles, who holds them and how close everyone is. `zone` is this phone's, used only by a bubble that has none. */
+    getTitles: async (bubbleId: string, zone: string | null) =>
+      call('get_titles', { p_bubble: parseInput(z.guid(), bubbleId), p_zone: zone }, s.titlesPage),
+    /** Hosts only. An empty name goes back to the usual one. */
+    setTitle: async (bubbleId: string, key: s.TitleKey, name: string, active: boolean) =>
+      call('set_title', { p_bubble: bubbleId, p_key: key, p_name: parseInput(s.titleName, name), p_active: active }, done),
+    /** Turns a title down for yourself, or changes your mind. */
+    passTitle: async (bubbleId: string, key: s.TitleKey, pass: boolean) =>
+      call('pass_title', { p_bubble: bubbleId, p_key: key, p_pass: pass }, done),
+    /** Sunday's results you haven't opened, across your bubbles. */
+    listSundays: async (zone: string | null) => call('list_sundays', { p_zone: zone }, s.sundays),
+    /** The latest results in one bubble, which counts as opening them. Null before the first. */
+    getSunday: async (bubbleId: string, zone: string | null) =>
+      call('get_sunday', { p_bubble: parseInput(z.guid(), bubbleId), p_zone: zone }, s.sunday.nullable()),
+    /** Finished seasons, newest first. */
+    listSeasons: async (bubbleId: string) => call('list_seasons', { p_bubble: parseInput(z.guid(), bubbleId) }, s.seasons),
+    /** Newest first. */
+    listLore: async (bubbleId: string, options: { before?: s.LoreCursor | null; limit?: number } = {}) =>
+      call(
+        'list_lore',
+        { p_bubble: parseInput(z.guid(), bubbleId), p_before_at: options.before?.createdAt ?? null, p_before_id: options.before?.id ?? null, p_limit: options.limit ?? 20 },
+        s.lorePage,
+      ),
+    /** Keeps a chat message for good. One that is already kept comes back as it is. */
+    keepAsLore: async (messageId: string, context = '') =>
+      call('keep_as_lore', { p_message: parseInput(z.guid(), messageId), p_context: parseInput(s.loreContext, context) }, s.lore),
+    /** Writes down something that never made it into the chat. */
+    writeLore: async (input: s.WriteLoreInput) => {
+      const v = parseInput(s.writeLoreInput, input);
+      return call('write_lore', { p_bubble: v.bubbleId, p_text: v.text, p_said_by: v.saidBy, p_context: v.context, p_request: v.requestId }, s.lore);
+    },
+    removeLore: async (loreId: string) => call('remove_lore', { p_lore: parseInput(z.guid(), loreId) }, done),
+
+    /** Calls something in the chat. You are on yes, and it comes back as the message it became. */
+    callBet: async (input: s.CallBetInput) => {
+      const v = parseInput(s.callBetInput, input);
+      return call('call_bet', { p_bubble: v.bubbleId, p_claim: v.claim, p_stake: v.stake, p_hours: v.hours, p_request: v.requestId }, s.chatMessage);
+    },
+    /** Picks a side, or none with null. */
+    pickSide: async (messageId: string, side: s.BetSide | null) =>
+      call('pick_side', { p_message: parseInput(z.guid(), messageId), p_side: side }, s.chatMessage),
+    /** Says how a bet ended. It settles once the other side agrees. */
+    settleBet: async (messageId: string, result: s.BetResult) =>
+      call('settle_bet', { p_message: parseInput(z.guid(), messageId), p_result: result }, s.chatMessage),
+    listBets: async (bubbleId: string) => call('list_bets', { p_bubble: parseInput(z.guid(), bubbleId) }, s.betList),
+
+    getDown: async (bubbleId: string) => call('get_down', { p_bubble: parseInput(z.guid(), bubbleId) }, s.down),
+    /** Says you are free tonight, or takes it back. Only people who are down too can tell. */
+    setDown: async (bubbleId: string, on: boolean, zone: string | null) =>
+      call('set_down', { p_bubble: parseInput(z.guid(), bubbleId), p_on: on, p_zone: zone }, s.down),
+
+    listMerges: async () => call('list_merges', {}, s.merges),
+    /** Hosts only. Asks a friend to bring one of their bubbles. */
+    askMerge: async (input: s.AskMergeInput) => {
+      const v = parseInput(s.askMergeInput, input);
+      return call(
+        'ask_merge',
+        { p_bubble: v.bubbleId, p_user: v.userId, p_night: v.night, p_words: v.words, p_zone: v.timeZone, p_request: v.requestId },
+        s.mergeRef,
+      );
+    },
+    withdrawMerge: async (askId: string) => call('withdraw_merge', { p_ask: parseInput(z.guid(), askId) }, done),
+    /** Says yes with the bubble you're bringing, or no with null. A yes returns the merged bubble. */
+    answerMerge: async (askId: string, bubbleId: string | null) =>
+      call('answer_merge', { p_ask: parseInput(z.guid(), askId), p_bubble: bubbleId }, s.bubbleRef.nullable()),
+    joinMerge: async (mergeId: string, going: boolean) =>
+      call('join_merge', { p_merge: parseInput(z.guid(), mergeId), p_going: going }, done),
+    /** The photos and people of a merge that has popped. */
+    getMerge: async (mergeId: string) => call('get_merge', { p_merge: parseInput(z.guid(), mergeId) }, s.mergeAfter),
+    /** Stay in touch with someone, if they pick you too. */
+    pickFromMerge: async (mergeId: string, userId: string, on: boolean) =>
+      call('pick_from_merge', { p_merge: parseInput(z.guid(), mergeId), p_user: parseInput(z.guid(), userId), p_on: on }, s.mergePick),
+    listPastMerges: async (bubbleId: string) => call('list_past_merges', { p_bubble: parseInput(z.guid(), bubbleId) }, s.pastMerges),
+    /** Reports something somebody else wrote: a post, a message, or words anywhere in a bubble. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);
+      if ('words' in v) {
+        return call(
+          'report_words',
+          {
+            p_kind: v.words,
+            p_id: v.id,
+            p_author: 'authorId' in v ? v.authorId : null,
+            p_reason: parseInput(s.reportReason, reason),
+            p_detail: parseInput(s.reportDetail.optional(), detail) || null,
+          },
+          s.reportReceipt,
+        );
+      }
+      if ('chatMessageId' in v) {
+        return call(
+          'report_chat_message',
+          {
+            p_message: v.chatMessageId,
+            p_reason: parseInput(s.reportReason, reason),
+            p_detail: parseInput(s.reportDetail.optional(), detail) || null,
+          },
+          s.reportReceipt,
+        );
+      }
       return call(
         'report_content',
         {
@@ -434,7 +682,7 @@ export function createApi(client: RpcClient) {
         s.reportReceipt,
       );
     },
-    /** Open reports about posts and replies in a bubble. Admins only. */
+    /** Open reports about anything in a bubble. Admins only. */
     listReports: async (bubbleId: string) => call('list_reports', { p_bubble: parseInput(z.guid(), bubbleId) }, s.reportList),
     /** `remove` deletes the content; `dismiss` keeps it. Either way every open report about it is closed. */
     resolveReport: async (reportId: string, action: s.ReportAction) => {
@@ -468,6 +716,34 @@ export function createApi(client: RpcClient) {
         { p_event: eventId, p_response: response === null ? null : parseInput(s.rsvpResponse, response) },
         s.eventDetail,
       ),
+    /** Shares or takes back the keys to one get-together. Only whoever planned it can. */
+    setCohost: async (eventId: string, userId: string, on: boolean) =>
+      call('set_cohost', { p_event: eventId, p_user: userId, p_on: on }, s.eventDetail),
+    /** The host's words to everyone coming. New words replace the last ones. */
+    sayToGuests: async (eventId: string, words: string) =>
+      call('say_to_guests', { p_event: eventId, p_words: parseInput(s.houseWords, words) }, s.eventDetail),
+    addHouseNeed: async (eventId: string, title: string, requestId: string) =>
+      call(
+        'add_house_need',
+        { p_event: eventId, p_title: parseInput(s.houseNeed, title), p_request: parseInput(s.requestId, requestId) },
+        s.eventDetail,
+      ),
+    removeHouseNeed: async (needId: string) => call('remove_house_need', { p_need: needId }, s.eventDetail),
+    /** "I've got it", or handing it back. */
+    claimHouseNeed: async (needId: string, on: boolean) => call('claim_house_need', { p_need: needId, p_on: on }, s.eventDetail),
+    /** From three hours before the start. Tells everyone coming, once. */
+    openDoor: async (eventId: string, words = '') =>
+      call('open_door', { p_event: eventId, p_words: words.trim() ? parseInput(s.houseWords, words) : null }, s.eventDetail),
+    /** Ends the night for everyone. */
+    lastCall: async (eventId: string) => call('last_call', { p_event: eventId }, s.eventDetail),
+    /** "I'm here". Only while the door is open. */
+    arrive: async (eventId: string, here = true) => call('arrive', { p_event: eventId, p_here: here }, s.eventDetail),
+    /** Something only the hosts will see, such as an allergy. An empty note takes it back. */
+    setGuestNote: async (eventId: string, note: string) =>
+      call('set_guest_note', { p_event: eventId, p_note: parseInput(s.guestNote, note) }, s.eventDetail),
+    thankHost: async (eventId: string, note = '') =>
+      call('thank_host', { p_event: eventId, p_note: parseInput(s.thanksNote, note) }, s.eventDetail),
+    listHosted: async (limit = 10) => call('list_hosted', { p_limit: limit }, s.hosted),
     /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
     vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
     /** The organizer or a bubble admin picks the winner of the date poll or the place poll, at any time, whatever the
@@ -529,7 +805,7 @@ export function createApi(client: RpcClient) {
     /** With following, this gathering and every later one in its series are cancelled. */
     cancelEvent: async (eventId: string, version: number, following = false) =>
       call('cancel_event', { p_event: eventId, p_version: version, p_following: following }, s.eventDetail),
-    /** Adds ready uploads (see beginUpload) to a gathering: up to 4 at a time, 20 in all. */
+    /** Adds ready uploads (see beginUpload) to a gathering: up to 20 at a time, 200 in all. */
     addEventMedia: async (input: { eventId: string; mediaIds: string[]; requestId: string }) =>
       call(
         'add_event_media',
@@ -542,6 +818,11 @@ export function createApi(client: RpcClient) {
       ),
     /** The uploader, the organizer or a bubble admin can remove a picture. */
     removeEventMedia: async (mediaId: string) => call('remove_event_media', { p_media: mediaId }, s.eventDetail),
+    /** Every night with photos in it, newest first, and recent ones still waiting for their first. */
+    listAlbums: async (bubbleId: string) => call('list_albums', { p_bubble: parseInput(z.guid(), bubbleId) }, s.albumCards),
+    getAlbum: async (eventId: string) => call('get_album', { p_event: parseInput(z.guid(), eventId) }, s.album),
+    /** Your photo of the night. Choosing another one moves it. */
+    pickPhoto: async (mediaId: string, on: boolean) => call('pick_photo', { p_media: parseInput(z.guid(), mediaId), p_on: on }, s.album),
   };
 }
 
@@ -693,6 +974,11 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
       const reply = await invoke({ action: 'autofill', description, today, timeZone }, s.planAutofillReply);
       return reply.available ? reply.autofill : null;
     },
+    /** What a message says someone did, as a card to check. Null when the helper is off or it doesn't say. */
+    readUpdate: async (text: string): Promise<s.UpdateDraft | null> => {
+      const reply = await invoke({ action: 'card', description: text }, s.updateDraftReply);
+      return reply.available ? reply.card : null;
+    },
     /** Three generated cover pictures, already stored and ready to choose as the plan's cover. */
     makeCovers: async (bubbleId: string, title: string, description: string): Promise<s.PlanCover[] | null> => {
       const reply = await invoke({ action: 'covers', bubbleId: parseInput(z.guid(), bubbleId), title, description }, s.planCoversReply);
@@ -701,3 +987,25 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;
+
+/** The agent, through the agent function. It only suggests a step; the app carries it out once the person agrees. */
+export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke(body: Record<string, unknown>) {
+    let response;
+    try {
+      response = await client.functions.invoke('agent', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = s.agentReply.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from agent.');
+    return parsed.data;
+  }
+  return {
+    /** False until the service has a key and is switched on. */
+    isOn: async () => (await invoke({ action: 'status' })).available,
+    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null }) => (await invoke(input)).step ?? null,
+  };
+}
+export type AgentApi = ReturnType<typeof createAgentApi>;

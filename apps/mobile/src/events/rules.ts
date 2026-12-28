@@ -135,9 +135,9 @@ export const canRemovePicture = (event: Pick<EventDetail, 'organizerId'>, ownerI
 export const countLabel = (counts: EventSummary['counts']) =>
   counts.maybe > 0 ? `${counts.yes} going, ${counts.maybe} maybe` : `${counts.yes} going`;
 
-export const EVENT_PICTURES_MAX = 20;
+export const EVENT_PICTURES_MAX = 200;
 export const EVENT_PICTURES_PER_ADD = 4;
-/** How many pictures can be chosen at once: up to 4, and never past 20 in total. */
+/** How many pictures can be chosen at once before the night: up to 4. Once it starts they go in its album. */
 export const pictureSlots = (used: number) => Math.min(EVENT_PICTURES_PER_ADD, Math.max(0, EVENT_PICTURES_MAX - used));
 
 export type EventList = { items: EventSummary[]; cursor: EventPage['nextCursor'] };

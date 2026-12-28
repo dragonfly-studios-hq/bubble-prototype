@@ -2,6 +2,7 @@ import type { EventDetail, Poll, PollOption } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { durationOptions } from './form';
 import { formatClock, formatDay, localTimeIn, pollNote, votingOpen } from './rules';
 
@@ -22,10 +23,13 @@ export function optionLabel(poll: Poll, option: PollOption, event: Pick<EventDet
   return [`${formatDay(option.localDate)} · ${formatClock(time)}`, length].filter(Boolean).join(' · ');
 }
 
+export const pollTitle = (poll: Poll) => (poll.kind === 'date' ? 'Which dates work?' : poll.kind === 'place' ? 'Where should we meet?' : 'Vote');
+
 const plural = (n: number) => `${n} ${n === 1 ? 'vote' : 'votes'}`;
 
 /** A date or place poll (vote for every option that works) or a choice poll (vote for one). */
 export function PollView({ poll, event, busy, onToggle, onPick }: Props) {
+  const lines = useLines();
   const multi = poll.kind !== 'choice';
   const locked = !votingOpen(poll) || event.status === 'cancelled';
   const note = pollNote(poll, !!onPick);
@@ -44,7 +48,7 @@ export function PollView({ poll, event, busy, onToggle, onPick }: Props) {
               accessibilityState={{ checked: option.mine, selected: option.mine, disabled: locked || busy }}
               disabled={locked || busy}
               onPress={() => onToggle(option, !option.mine)}
-              style={[styles.option, option.mine && styles.mine, option.chosen && styles.chosen]}>
+              style={[styles.option, option.mine && lines.chosen, option.chosen && [styles.chosen, lines.chosen]]}>
               <View pointerEvents="none" style={[styles.bar, { width: `${(option.votes / most) * 100}%` }]} />
               <Text style={[styles.mark, option.mine && styles.markOn]}>{option.mine ? (multi ? '☑' : '◉') : multi ? '☐' : '○'}</Text>
               <View style={styles.text}>
@@ -69,10 +73,9 @@ export function PollView({ poll, event, busy, onToggle, onPick }: Props) {
 const styles = StyleSheet.create({
   poll: { gap: 8 },
   item: { gap: 4 },
-  option: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 52, overflow: 'hidden', padding: 12 },
+  option: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 12, minHeight: 52, overflow: 'hidden', padding: 12 },
   bar: { backgroundColor: colors.wash, bottom: 0, left: 0, position: 'absolute', top: 0 },
-  mine: { borderColor: colors.ink },
-  chosen: { borderColor: colors.ink, borderWidth: 2 },
+  chosen: { borderWidth: 2 },
   mark: { color: colors.quiet, fontSize: 22 },
   markOn: { color: colors.ink },
   text: { flex: 1, gap: 2 },

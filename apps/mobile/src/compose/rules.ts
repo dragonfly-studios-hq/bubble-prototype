@@ -29,7 +29,7 @@ export function withToggled(chosen: Destination[], place: Destination): Destinat
 /** "Book Club", "Book Club and Hiking", "Book Club, Hiking and Mary", "Book Club, Hiking and 3 more". */
 export function summarize(chosen: Destination[]): string {
   const names = chosen.map((d) => d.name);
-  if (names.length === 0) return 'Choose where to post';
+  if (names.length === 0) return 'Choose who hears it';
   if (names.length === 1) return names[0]!;
   if (names.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;

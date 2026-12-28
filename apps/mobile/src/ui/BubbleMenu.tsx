@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { Icon } from './Icon';
 
 type Props<T extends string> = {
@@ -17,6 +18,7 @@ type Props<T extends string> = {
 
 /** A pill showing the current choice that opens a short list of option bubbles. */
 export function BubbleMenu<T extends string>({ label, caption, icon, options, value, onChange }: Props<T>) {
+  const lines = useLines();
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.key === value);
   return (
@@ -46,7 +48,7 @@ export function BubbleMenu<T extends string>({ label, caption, icon, options, va
                   onChange(option.key);
                   setOpen(false);
                 }}
-                style={[styles.option, on && styles.optionOn]}>
+                style={[styles.option, on && [styles.optionOn, lines.chosen]]}>
                 <Text style={[styles.optionText, on && styles.optionTextOn]}>{option.label}</Text>
               </Pressable>
             );
@@ -61,7 +63,7 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'flex-start', gap: 8 },
   pill: {
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 22,
     borderWidth: 1,
@@ -73,8 +75,8 @@ const styles = StyleSheet.create({
   pillText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   caption: { color: colors.quiet, fontSize: 14 },
   list: { alignItems: 'flex-start', gap: 6 },
-  option: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: 16 },
-  optionOn: { backgroundColor: colors.wash, borderColor: colors.ink },
+  option: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: 16 },
+  optionOn: { backgroundColor: colors.wash },
   optionText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   optionTextOn: { color: colors.ink },
 });

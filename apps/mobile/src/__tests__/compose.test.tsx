@@ -154,7 +154,7 @@ describe('compose rules', () => {
   });
 
   it('names the chosen places', () => {
-    expect(summarize([])).toBe('Choose where to post');
+    expect(summarize([])).toBe('Choose who hears it');
     expect(summarize([place('Book Club')])).toBe('Book Club');
     expect(summarize([place('Book Club'), place('Hiking')])).toBe('Book Club and Hiking');
     expect(summarize([place('A'), place('B'), place('C')])).toBe('A, B and C');
@@ -196,10 +196,10 @@ describe('composing to several places', () => {
 
   it('starts with nothing chosen, and will not post until a place is', async () => {
     render(<NewPost />);
-    expect(screen.getByText('Choose where to post')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Hello');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Choose where to post.')).toBeTruthy();
+    expect(screen.getByText('Choose who hears it')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'Hello');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
+    expect(await screen.findByText('Choose who hears it.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
   });
 
@@ -208,8 +208,8 @@ describe('composing to several places', () => {
     tick('Post to Book Club');
     tick('Post to Hiking');
     expect(screen.getByText('Book Club and Hiking')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Trail day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'Trail day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     const [a, b] = mockApi.createPost.mock.calls.map(([input]) => input);
     expect([a!.bubbleId, b!.bubbleId]).toEqual(['b-1', 'b-2']);
@@ -221,8 +221,8 @@ describe('composing to several places', () => {
   it('does not tie a post to anything when it goes to one bubble', async () => {
     render(<NewPost />);
     tick('Post to Hiking');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Just here');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'Just here');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].crosspostId).toBeNull();
   });
@@ -235,9 +235,9 @@ describe('composing to several places', () => {
     tick('Message Mary');
     fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
     await screen.findByLabelText('photo 1, ready');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Look at this');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'Look at this');
     fireEvent.changeText(screen.getByLabelText('More details (optional)'), 'It was huge');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.beginUpload).toHaveBeenCalledTimes(1);
     expect(mockApi.beginDmUpload).toHaveBeenCalledWith(expect.objectContaining({ recipientId: 'u-mary' }));
@@ -265,9 +265,9 @@ describe('composing to several places', () => {
 
   it('suggests a verb as the title is typed', async () => {
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I am re');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I am re');
     fireEvent.press(await screen.findByRole('button', { name: 'reading' }));
-    expect(screen.getByLabelText('Title').props.value).toBe('I am reading ');
+    expect(screen.getByLabelText('What’s the tea?').props.value).toBe('I am reading ');
   });
 
   it('links a book picked from the suggestions, and sends the link', async () => {
@@ -276,12 +276,12 @@ describe('composing to several places', () => {
     ]);
     render(<NewPost />);
     tick('Post to Book Club');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I am reading Kite');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I am reading Kite');
     fireEvent.press(await screen.findByRole('button', { name: 'The Kite Runner, Khaled Hosseini' }, { timeout: 3000 }));
     expect(mockBooks.searchBooks).toHaveBeenCalledWith('Kite');
-    expect(screen.getByLabelText('Title').props.value).toBe('I am reading The Kite Runner');
+    expect(screen.getByLabelText('What’s the tea?').props.value).toBe('I am reading The Kite Runner');
     expect(screen.getByRole('button', { name: 'Remove link from The Kite Runner' })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].activity?.links).toEqual([
       { kind: 'book', text: 'The Kite Runner', url: 'https://openlibrary.org/works/OL3140822W' },
@@ -294,13 +294,13 @@ describe('composing to several places', () => {
     ]);
     render(<NewPost />);
     tick('Post to Book Club');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the dolo');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I went to the dolo');
     fireEvent.press(await screen.findByRole('button', { name: 'Dolores Park, Mission, San Francisco' }, { timeout: 3000 }));
-    expect(screen.getByLabelText('Title').props.value).toBe('I went to Dolores Park');
+    expect(screen.getByLabelText('What’s the tea?').props.value).toBe('I went to Dolores Park');
 
     fireEvent.press(screen.getByRole('button', { name: 'Remove link from Dolores Park' }));
     expect(screen.queryByRole('button', { name: 'Remove link from Dolores Park' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].activity?.links).toEqual([]);
   });
@@ -309,9 +309,9 @@ describe('composing to several places', () => {
     mockPlaces.searchPlaces.mockResolvedValue([{ name: 'Dolores Park', address: '', label: 'Dolores Park', lat: 1, lng: 2 }]);
     render(<NewPost />);
     tick('Post to Book Club');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the dolo');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I went to the dolo');
     fireEvent.press(await screen.findByRole('button', { name: 'Dolores Park' }, { timeout: 3000 }));
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to the park');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I went to the park');
     expect(screen.queryByRole('button', { name: 'Remove link from Dolores Park' })).toBeNull();
   });
 
@@ -321,7 +321,7 @@ describe('composing to several places', () => {
       { name: 'Dolores Park', address: 'Mission', label: 'Dolores Park, Mission', lat: 3, lng: 4 },
     ]);
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I went to Dolores Park');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I went to Dolores Park');
     expect(await screen.findByRole('button', { name: 'Dolores Park, Mission' }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Calle Dolores/ })).toBeNull();
   });
@@ -329,7 +329,7 @@ describe('composing to several places', () => {
   it('shows nothing when a lookup fails', async () => {
     mockBooks.searchBooks.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I am reading Kite');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I am reading Kite');
     await waitFor(() => expect(mockBooks.searchBooks).toHaveBeenCalled(), { timeout: 3000 });
     expect(screen.queryByLabelText('Suggestions')).toBeNull();
   });
@@ -338,7 +338,7 @@ describe('composing to several places', () => {
     render(<NewPost />);
     await screen.findByRole('checkbox', { name: 'Message Mary' });
     tick('Message Mary');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I loved the ramen');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I loved the ramen');
     expect(screen.queryByRole('checkbox', { name: 'Share my recommendation' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(mockApi.sendDm).toHaveBeenCalledWith(expect.objectContaining({ body: 'I loved the ramen' })));
@@ -353,13 +353,13 @@ describe('composing to several places', () => {
     render(<NewPost />);
     tick('Post to Book Club');
     tick('Post to Hiking');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'Trail day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'Trail day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText('Hiking: Could not reach bubbled.')).toBeTruthy();
-    expect(screen.getByText('Posted to Book Club.')).toBeTruthy();
+    expect(screen.getByText('Spilled to Book Club.')).toBeTruthy();
     expect(mockBack).not.toHaveBeenCalled();
     // What already went out is frozen, so both places keep the same words.
-    expect(screen.getByLabelText('Title').props.editable).toBe(false);
+    expect(screen.getByLabelText('What’s the tea?').props.editable).toBe(false);
 
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
@@ -372,14 +372,14 @@ describe('composing to several places', () => {
   it('tags a person from the @ suggestions, sends the tag, and labels the post from its words', async () => {
     render(<NewPost />);
     tick('Post to Book Club');
-    fireEvent.changeText(screen.getByLabelText('Title'), '@suh');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@suh');
     fireEvent.press(await screen.findByRole('button', { name: 'Suhana Rao' }));
-    expect(screen.getByLabelText('Title').props.value).toBe('@Suhana Rao ');
+    expect(screen.getByLabelText('What’s the tea?').props.value).toBe('@Suhana Rao ');
     expect(screen.getByRole('button', { name: 'Remove link from @Suhana Rao' })).toBeTruthy();
 
-    fireEvent.changeText(screen.getByLabelText('Title'), '@Suhana Rao finished a 10k marathon on Sunday');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@Suhana Rao finished a 10k marathon on Sunday');
     expect(screen.getByRole('button', { name: 'Label, now 🏃' })).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].activity).toMatchObject({
       emoji: '🏃',
@@ -391,7 +391,7 @@ describe('composing to several places', () => {
     render(<NewPost />);
     tick('Post to Book Club');
     tick('Post to Hiking');
-    fireEvent.changeText(screen.getByLabelText('Title'), '@s');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@s');
     expect(await screen.findByRole('button', { name: 'Sam Lee' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Suhana Rao' })).toBeNull();
   });
@@ -399,16 +399,16 @@ describe('composing to several places', () => {
   it('lets the member change the label or take it off', async () => {
     render(<NewPost />);
     tick('Post to Book Club');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I ran 10k on Sunday');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 10k on Sunday');
     fireEvent.press(screen.getByRole('button', { name: 'Label, now 🏃' }));
     fireEvent.press(screen.getByRole('button', { name: 'Use 🎉' }));
     expect(screen.getByRole('button', { name: 'Label, now 🎉' })).toBeTruthy();
     // The choice stays when the words change.
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I ran 12k on Sunday');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 12k on Sunday');
     expect(screen.getByRole('button', { name: 'Label, now 🎉' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Label, now 🎉' }));
     fireEvent.press(screen.getByRole('button', { name: 'No label' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].activity?.emoji).toBeNull();
   });
@@ -417,9 +417,9 @@ describe('composing to several places', () => {
     render(<NewPost />);
     await screen.findByRole('checkbox', { name: 'Message Mary' });
     tick('Message Mary');
-    fireEvent.changeText(screen.getByLabelText('Title'), 'I ran 10k');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 10k');
     expect(screen.queryByRole('button', { name: /^Label, now/ })).toBeNull();
-    fireEvent.changeText(screen.getByLabelText('Title'), '@s');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@s');
     expect(screen.queryByRole('button', { name: 'Sam Lee' })).toBeNull();
   });
 });

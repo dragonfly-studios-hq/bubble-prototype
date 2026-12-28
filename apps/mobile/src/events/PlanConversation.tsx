@@ -1,8 +1,10 @@
-import { toBubbleError, type PostThread, type Reply, type ReportTarget } from '@bubble/shared';
+import { toBubbleError, type EventDetail, type PostThread, type Reply, type ReportTarget } from '@bubble/shared';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { AgentCard } from '@/agent/AgentCard';
+import { askOf, isAsk, useAgent, useAgentOn } from '@/agent/useAgent';
 import { ReplyComposer } from '@/feed/ReplyComposer';
 import { ReplyRow } from '@/feed/ReplyRow';
 import { canDelete, threadReplies } from '@/feed/rules';
@@ -41,11 +43,12 @@ export function usePlanThread(postId: string | null | undefined) {
 
 type Props = {
   thread: PostThread;
+  event: EventDetail;
   userId: string;
   isAdmin: boolean;
   refresh(): Promise<void>;
-  /** Pinned items, shown above the replies. */
-  pinned?: ReactNode;
+  /** The agent changed the plan. */
+  onChanged(): void;
 };
 
 const confirm = (title: string, action: string, onConfirm: () => void) =>
@@ -54,10 +57,12 @@ const confirm = (title: string, action: string, onConfirm: () => void) =>
     { text: action, style: 'destructive', onPress: onConfirm },
   ]);
 
-/** A plan's replies: pinned polls first, then the conversation, with a box to reply. */
-export function PlanConversation({ thread, userId, isAdmin, refresh, pinned }: Props) {
+/** A plan's replies, with a box to reply. Starting with @agent asks for a change instead, when the agent is on. */
+export function PlanConversation({ thread, event, userId, isAdmin, refresh, onChanged }: Props) {
   const router = useRouter();
   const action = useAction();
+  const agentOn = useAgentOn();
+  const agent = useAgent(event);
   const [replyingTo, setReplyingTo] = useState<Reply | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { post, replies } = thread;
@@ -67,7 +72,6 @@ export function PlanConversation({ thread, userId, isAdmin, refresh, pinned }: P
       <Text accessibilityRole="header" style={styles.title}>
         {replies.length === 0 ? 'Replies' : `Replies (${replies.length})`}
       </Text>
-      {pinned}
       {replies.length === 0 ? <Text style={styles.empty}>No replies yet. Say what you’re thinking.</Text> : null}
       {threadReplies(replies).map(({ reply, nested }) => (
         <ReplyRow
@@ -100,12 +104,23 @@ export function PlanConversation({ thread, userId, isAdmin, refresh, pinned }: P
           }
         />
       ))}
-      {action.problem ? (
+      {action.problem ?? agent.problem ? (
         <Text accessibilityRole="alert" style={styles.error}>
-          {action.problem}
+          {action.problem ?? agent.problem}
         </Text>
       ) : null}
-      <ReplyComposer postId={post.id} replyingTo={replyingTo} onCancelReplyingTo={() => setReplyingTo(null)} onSent={refresh} />
+      {agent.step ? <AgentCard step={agent.step} event={event} busy={agent.busy} onDismiss={agent.dismiss} onAgree={() => void agent.agree().then((ok) => ok && onChanged())} /> : null}
+      <ReplyComposer
+        postId={post.id}
+        replyingTo={replyingTo}
+        onCancelReplyingTo={() => setReplyingTo(null)}
+        onSent={refresh}
+        onAsk={(text) => {
+          if (!agentOn || !isAsk(text) || !askOf(text)) return false;
+          void agent.ask(askOf(text));
+          return true;
+        }}
+      />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </View>
   );

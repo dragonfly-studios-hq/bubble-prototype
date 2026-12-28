@@ -24,7 +24,7 @@ export const MEDIA_LIMITS = { maxFiles: 4, maxBytes: 20 * 1024 * 1024, maxVideoM
 export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4']);
 export const mediaIds = z.array(z.guid()).max(MEDIA_LIMITS.maxFiles, 'Use up to 4 files in a post.');
 export const activityType = z.enum([
-  'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music',
+  'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music', 'cooked',
   // The composer's free-text titles: something you did, or a question you are asking.
   'did', 'ask',
 ]);
@@ -62,7 +62,7 @@ export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
 // Events. Limits mirror the server so forms fail fast.
-export const EVENT_LIMITS = { maxDates: 10, maxPlaces: 10, maxChoices: 10, maxPictures: 20, picturesPerAdd: 4 } as const;
+export const EVENT_LIMITS = { maxDates: 10, maxPlaces: 10, maxChoices: 10, maxPictures: 200, picturesPerAdd: 20 } as const;
 /** A plan reminds people this long before it starts unless the host chooses otherwise. */
 export const DEFAULT_REMINDER_MINUTES = 120;
 export const eventLocationKind = z.enum(['in_person', 'online']);
@@ -83,7 +83,7 @@ const eventLength = z.number().int().min(15, 'Choose a length between 15 minutes
 export const eventMediaIds = z
   .array(z.guid())
   .min(1, 'Choose at least one file.')
-  .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 4 files at a time.');
+  .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 20 files at a time.');
 /** What to look up on the map. */
 export const placeQuery = z.string().trim().min(2, 'Enter at least 2 characters to search for.').max(120, 'Use up to 120 characters to search for.');
 const placeResult = z.object({
@@ -112,6 +112,12 @@ export const planAutofill = z.object({
   places: z.array(z.string()).max(EVENT_LIMITS.maxPlaces),
   note: z.string().nullable(),
 });
+/** What a chat message says someone did, read into a card. Null when it doesn't say. */
+export const updateDraft = z.object({ type: activityType, title: activityTitle, body: activityComment });
+export const updateDraftReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), card: updateDraft.nullable() }),
+]);
 export const planAutofillReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), autofill: planAutofill }),
@@ -121,6 +127,13 @@ export const planCoversReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), covers: z.array(coverOption).min(1).max(3) }),
 ]);
+/** One step the agent suggests. Nothing happens until the person agrees to it. */
+export const agentStep = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('move_plan'), date: eventDate, time: eventTime }),
+  z.object({ kind: z.literal('remind'), words: z.string().min(1).max(140), date: eventDate, time: eventTime }),
+  z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
+]);
+export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
@@ -282,6 +295,43 @@ export const acceptInviteInput = z.union([
 
 const timestamp = z.string();
 
+export const attachment = z.object({
+  id,
+  path: z.string(),
+  contentType: mediaType,
+  byteSize: z.number(),
+  durationMs: z.number().nullable(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+});
+/** How a bubble looks to everyone in it. Hosts choose. A null theme means nobody has picked one yet, so the app gives
+ *  the bubble a steady theme of its own; a null cover is the soap film. */
+export const bubbleTheme = z.enum(['pearl', 'midnight', 'lagoon', 'cherry', 'moss', 'butter']);
+export const nameStyle = z.enum(['clean', 'poster', 'classic']);
+export const bubbleCover = z.enum(['photo']);
+/** What moves behind everything inside a bubble: walls of foam, or the skin of a soap bubble. */
+export const bubbleBackdrop = z.enum(['foam', 'film']);
+export const bubbleLook = z.object({
+  theme: bubbleTheme.nullable(),
+  nameStyle,
+  grain: z.boolean(),
+  cover: bubbleCover.nullable(),
+  /** The uploaded picture when the cover is `photo`. */
+  photo: attachment.nullable(),
+  /** Null until a host picks one; the app then gives the bubble a steady one of its own. */
+  backdrop: bubbleBackdrop.nullable(),
+});
+export const bubbleLookInput = z.object({
+  bubbleId: id,
+  theme: bubbleTheme.nullable(),
+  nameStyle,
+  grain: z.boolean(),
+  cover: bubbleCover.nullable(),
+  /** A ready upload for a new photo cover. Leave out to keep the photo the bubble has. */
+  photoId: id.nullish(),
+  backdrop: bubbleBackdrop.nullable(),
+});
+
 export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
 /** A pending invitation as the hosts see it. `person` is a connection a host added; `name` says who. */
 export const sentInvitation = z.object({
@@ -295,11 +345,21 @@ export const sentInvitation = z.object({
 export const declineReasonMax = 144;
 export const declineReason = z.string().trim().max(declineReasonMax);
 export const inviteReply = z.object({ id, name: z.string().nullable(), reason: z.string().nullable(), at: timestamp });
-export const pendingReferral = z.object({ id, email: z.string(), referredBy: z.string(), createdAt: timestamp });
+/** Someone a member wants to bring in: a friend's name and why, or an email address. */
+export const pendingReferral = z.object({ id, email: z.string().nullable(), name: z.string().nullable(), why: z.string(), referredBy: z.string(), createdAt: timestamp });
+export const FRIEND_LIMITS = { name: 60, why: 140 } as const;
+export const friendName = text(1, FRIEND_LIMITS.name, 'Use 1–60 characters for their name.');
+export const friendWhy = z.string().trim().max(FRIEND_LIMITS.why, 'Use up to 140 characters for the reason.');
+/** Your own suggestions for a bubble. `canSend` means a host said yes and the link is yours to send. */
+export const suggestion = z.object({ id, name: z.string(), why: z.string(), status: z.enum(['pending', 'approved', 'declined', 'joined']), canSend: z.boolean() });
+export const suggestions = z.array(suggestion);
 export const bubble = z.object({
   id,
   name: z.string(),
   description: z.string(),
+  look: bubbleLook,
+  /** Set when this is two bubbles sharing one night. It pops at `popsAt`. The bubble has the first one's look; `other` is the second's. */
+  merge: z.object({ night: z.string(), popsAt: timestamp, from: z.array(z.string()).length(2), other: bubbleLook.nullable() }).nullable(),
   role,
   members: z.array(bubbleMember),
   // Only populated for admins.
@@ -314,6 +374,10 @@ export const receivedInvitation = z.object({
   invitedBy: z.string().nullable(),
   expiresAt: timestamp,
   fromLink: z.boolean().nullable(),
+  /** Enough about the bubble to decide on. */
+  bubble: z.object({ id, name: z.string(), look: bubbleLook }),
+  description: z.string(),
+  members: z.number().int(),
 });
 export const account = z.object({
   email: z.string(),
@@ -329,7 +393,12 @@ export const invitationRef = z.object({ invitationId: id });
 // The raw token exists only in this response. Show or send it now; it cannot be recovered later.
 export const issuedInvitation = z.object({ invitationId: id, token: z.string(), expiresAt: timestamp });
 export const referralPending = z.object({ status: z.literal('pending') });
-export const referralReview = z.union([issuedInvitation, z.object({ status: z.literal('declined') })]);
+export const referralReview = z.union([issuedInvitation, z.object({ status: z.enum(['approved', 'declined']) })]);
+export const birthday = z.object({ month: z.number(), day: z.number() });
+/** Reminders you asked for that are still to come. */
+export const nudge = z.object({ id, words: z.string(), at: timestamp });
+export const nudges = z.array(nudge);
+export const nudgeWords = text(1, 140, 'Use 1–140 characters for the reminder.');
 
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
@@ -342,17 +411,9 @@ export const activity = z.object({
   /** The label chosen for the post, if any. */
   emoji: z.string().nullish(),
 });
-export const attachment = z.object({
-  id,
-  path: z.string(),
-  contentType: mediaType,
-  byteSize: z.number(),
-  durationMs: z.number().nullable(),
-  width: z.number().nullable(),
-  height: z.number().nullable(),
-});
 export const uploadReservation = z.object({ mediaId: id, path: z.string() });
 export const eventSeries = z.object({ id, frequency: eventRepeat, number: z.number(), count: z.number() });
+export const eventPhase = z.enum(['planned', 'open', 'over']);
 export const rsvpCounts = z.object({ yes: z.number(), maybe: z.number(), no: z.number() });
 /** What lists show. Counts include current members only. */
 export const eventSummary = z.object({
@@ -381,6 +442,10 @@ export const eventSummary = z.object({
   series: eventSeries.nullable(),
   myResponse: rsvpResponse.nullable(),
   counts: rsvpCounts,
+  /** Where the night is: planned, open once the host opens the door, over. Null without a date, or once cancelled. */
+  phase: eventPhase.nullable(),
+  /** True when you are the host, or have been given the keys. */
+  hosting: z.boolean(),
 });
 export const post = z.object({
   id,
@@ -450,7 +515,35 @@ export const poll = z.object({
 });
 export const eventResponse = z.object({ userId: id, name: z.string(), response: rsvpResponse });
 export const eventAttachment = attachment.extend({ ownerId: id });
+const housePerson = z.object({ userId: id, displayName: z.string() });
+const houseNote = housePerson.extend({ note: z.string() });
+export const HOUSE_LIMITS = { words: 200, need: 60, needs: 20, guestNote: 120, thanks: 200, cohosts: 3 } as const;
+export const houseWords = text(1, HOUSE_LIMITS.words, 'Use 1–200 characters for your words.');
+export const houseNeed = text(1, HOUSE_LIMITS.need, 'Use 1–60 characters for what you need.');
+export const guestNote = z.string().trim().max(HOUSE_LIMITS.guestNote, 'Use up to 120 characters for your note.');
+export const thanksNote = z.string().trim().max(HOUSE_LIMITS.thanks, 'Use up to 200 characters for your note.');
+/** The host's side of a get-together. */
+export const house = z.object({
+  /** The earliest the door can be opened. */
+  opensFrom: timestamp,
+  openedAt: timestamp.nullable(),
+  words: z.object({ text: z.string(), by: housePerson.nullable(), at: timestamp }).nullable(),
+  cohosts: z.array(housePerson),
+  needs: z.array(z.object({ id, title: z.string(), claimedBy: housePerson.nullable() })),
+  inside: z.array(housePerson),
+  myNote: z.string().nullable(),
+  /** What guests want the host to know. Null unless you are hosting. */
+  guestNotes: z.array(houseNote).nullable(),
+  thanks: z.array(houseNote),
+});
+/** Nights you hosted that people came to, newest first. */
+export const hosted = z.object({
+  nights: z.number(),
+  thanks: z.number(),
+  items: z.array(z.object({ id, title: z.string(), bubbleId: id, localDate: z.string(), guests: z.number(), thanks: z.number() })),
+});
 export const eventDetail = eventSummary.extend({
+  house: house.nullable(),
   note: z.string(),
   link: z.string().nullable(),
   version: z.number(),
@@ -471,6 +564,19 @@ export const planPage = eventPage.extend({ total: z.number() });
 export const bubbleActivity = z.object({
   bubbleId: id,
   unread: z.number(),
+  /** The group chat: how many messages are unread, and the last one you can see. */
+  chat: z.object({
+    unread: z.number(),
+    last: z
+      .object({
+        at: timestamp,
+        text: z.string(),
+        attachmentCount: z.number(),
+        mine: z.boolean(),
+        actor: z.object({ userId: id, displayName: z.string() }),
+      })
+      .nullable(),
+  }),
   last: z
     .object({
       at: timestamp,
@@ -528,15 +634,17 @@ export const dmThread = z.object({
   blockedByMe: z.boolean(),
   /** True when you are connected through an introduction, which can be removed from the conversation. */
   introduced: z.boolean(),
+  /** Who introduced you and what they said, for the top of the conversation. */
+  introduction: z.object({ by: dmPerson, why: z.string(), at: timestamp }).nullable(),
   lastMessage: dmLastMessage.nullable(),
 });
 /** What a private reply was about, resolved under your current access; unavailable when it was deleted or you lost access. */
 export const dmSource = z.discriminatedUnion('available', [
-  z.object({ kind: z.enum(['post', 'reply']), available: z.literal(false) }),
+  z.object({ kind: z.enum(['post', 'reply', 'chat']), available: z.literal(false) }),
   z.object({
-    kind: z.enum(['post', 'reply']),
+    kind: z.enum(['post', 'reply', 'chat']),
     available: z.literal(true),
-    postId: id,
+    postId: id.nullable(),
     replyId: id.nullable(),
     bubbleId: id,
     bubbleName: z.string(),
@@ -562,6 +670,240 @@ export const dmConversation = z.object({
   nextBefore: z.number().nullable(),
 });
 export const sentDm = z.object({ thread: dmThread, message: dmMessage });
+
+// Bets. Never any money: a claim, two sides and whatever the loser has to do.
+const bettor = z.object({ userId: id, displayName: z.string() });
+export const betSide = z.enum(['yes', 'no']);
+export const betResult = z.enum(['yes', 'no', 'off']);
+export const BET_LIMITS = { claim: 140, stake: 80 } as const;
+/** How long people have to pick a side, in hours. */
+export const betHours = z.union([z.literal(1), z.literal(24), z.literal(168)]);
+/** The claim itself is the message it belongs to. */
+export const bet = z.object({
+  stake: z.string(),
+  closesAt: timestamp,
+  mine: betSide.nullable(),
+  yes: z.array(bettor),
+  no: z.array(bettor),
+  /** What one side says happened, while the other hasn't agreed. It stands after a day. */
+  said: z.object({ result: betResult, by: bettor.nullable(), side: betSide.nullable() }).nullable(),
+  /** The two sides have disagreed, so it no longer settles by itself. */
+  disputed: z.boolean(),
+  result: betResult.nullable(),
+  settledAt: timestamp.nullable(),
+});
+
+// Group chat. One conversation per bubble, with the same limits as private messages.
+export const chatLimit = z.number().int().min(1).max(100);
+/** A card in the chat: something its sender did. It is a post too, so it is also in The Tea. */
+export const chatUpdate = z.object({
+  postId: id,
+  type: activityType,
+  title: z.string(),
+  body: z.string(),
+  rating: z.number().nullable(),
+  attachments: z.array(attachment),
+});
+export const chatMessage = z.object({
+  id,
+  bubbleId: id,
+  seq: z.number(),
+  senderId: id,
+  senderName: z.string(),
+  body: z.string(),
+  createdAt: timestamp,
+  /** What it answers. The fields are null when that message was deleted or isn't yours to read. */
+  replyTo: z.object({ id: id.nullable(), senderName: z.string().nullable(), excerpt: z.string().nullable() }).nullable(),
+  /** The message that started the thread it is in. */
+  threadId: id.nullable(),
+  /** The thread it started: how many answers, the last of them, and up to three people, latest first. */
+  thread: z.object({ count: z.number(), lastAt: timestamp, people: z.array(z.object({ userId: id, displayName: z.string() })) }).nullable(),
+  reactions,
+  /** Someone has kept it as Lore. */
+  lore: z.boolean(),
+  bet: bet.nullable(),
+  update: chatUpdate.nullable(),
+  /** A plan made in this bubble. */
+  plan: eventSummary.nullable(),
+  attachments: z.array(attachment),
+});
+/** A thread, oldest first. The first message is missing if you can't read it. */
+export const chatThread = z.object({ rootId: id, bubbleId: id, messages: z.array(chatMessage) });
+/** Newest first, without what was said in threads. Pass `nextBefore` back as `before` for older messages. */
+export const chatPage = z.object({
+  messages: z.array(chatMessage),
+  nextBefore: z.number().nullable(),
+  /** The last thing said anywhere in the chat, threads included. */
+  newestSeq: z.number(),
+  readSeq: z.number(),
+  unread: z.number(),
+});
+
+export const callBetInput = z.object({
+  bubbleId: id,
+  claim: text(1, BET_LIMITS.claim, 'Use 1–140 characters for what you’re calling.'),
+  stake: z.string().trim().max(BET_LIMITS.stake, 'Use up to 80 characters for what the loser does.').default(''),
+  hours: betHours,
+  requestId,
+});
+export const betList = z.object({ open: z.array(chatMessage), settled: z.array(chatMessage) });
+
+/** Free tonight, kept quiet. `people` is empty until you are down and somebody else is too. */
+export const down = z.object({ on: z.boolean(), until: timestamp, people: z.array(bettor) });
+
+// Merge: two bubbles for one night.
+export const bubbleCard = z.object({ id, name: z.string(), look: bubbleLook });
+export const MERGE_LIMITS = { words: 140, days: 30 } as const;
+export const askMergeInput = z.object({
+  bubbleId: id,
+  userId: id,
+  night: eventDate,
+  words: z.string().trim().max(MERGE_LIMITS.words, 'Use up to 140 characters to say why.').default(''),
+  timeZone: z.string().min(1, 'Choose a time zone.'),
+  requestId,
+});
+export const mergeRef = z.object({ id });
+/** A friend asking you to bring one of your bubbles. */
+export const mergeAsk = z.object({ id, by: bettor, bubble: bubbleCard, night: z.string(), words: z.string() });
+/** A merge one of your bubbles is in, waiting for you to say whether you are coming. */
+export const mergeOffer = z.object({ id, night: z.string(), mine: bubbleCard, theirs: bubbleCard, going: z.number() });
+export const merges = z.object({
+  asks: z.array(mergeAsk),
+  offers: z.array(mergeOffer),
+  /** Popped in the last week, and not opened yet. */
+  popped: z.array(z.object({ id, night: z.string(), bubble: bubbleCard })),
+  /** What the bubbles you run have asked for. */
+  sent: z.array(z.object({ id, bubbleId: id, to: bettor, night: z.string(), declined: z.boolean() })),
+});
+/** What is left once a merge has popped. */
+export const mergeAfter = z.object({
+  id,
+  night: z.string(),
+  bubble: bubbleCard,
+  from: z.array(z.string()).length(2),
+  /** You can still say who you clicked with. */
+  choosing: z.boolean(),
+  people: z.array(bettor.extend({ from: z.string(), connected: z.boolean(), picked: z.boolean() })),
+  photos: z.array(attachment),
+});
+export const mergePick = z.object({ connected: z.boolean() });
+export const pastMerge = z.object({ id, night: z.string(), poppedAt: timestamp, with: z.string(), people: z.number() });
+export const pastMerges = z.array(pastMerge);
+
+// Titles, Sunday's results and Lore
+const person = z.object({ userId: id, displayName: z.string() });
+export const titleKey = z.enum(['host', 'around', 'taste', 'talk', 'late', 'maybe', 'oracle']);
+/** One entry per week of a season: whether the group got together, or null while there is still time. */
+const marks = z.array(z.boolean().nullable()).length(8);
+/** Who held a title after a Sunday's results. `from` is whoever they took it from; `moved` is true for a new holder. */
+export const settledTitle = z.object({
+  key: titleKey,
+  /** Null for the usual name. */
+  name: z.string().nullable(),
+  holder: person,
+  count: z.number(),
+  from: person.nullable(),
+  moved: z.boolean(),
+});
+export const title = z.object({
+  key: titleKey,
+  name: z.string().nullable(),
+  active: z.boolean(),
+  /** The count it takes to hold it at all. */
+  needs: z.number(),
+  /** As of last Sunday. */
+  holder: person.nullable(),
+  /** You asked not to hold it. */
+  passed: z.boolean(),
+  /** Live, highest first. */
+  standings: z.array(person.extend({ count: z.number() })),
+});
+export const titlesPage = z.object({
+  season: z.object({ number: z.number(), week: z.number(), marks }),
+  /** When titles next change hands. */
+  nextAt: timestamp,
+  /** The latest results, if there is anything in them. */
+  last: z.number().nullable(),
+  titles: z.array(title),
+});
+export const titleName = z.string().trim().max(24, 'Use up to 24 characters for a title.');
+export const sunday = z.object({
+  bubbleId: id,
+  week: z.number(),
+  at: timestamp,
+  season: z.number(),
+  /** Which week of the season it closed, 1 to 8. */
+  number: z.number(),
+  gatherings: z.number(),
+  marks,
+  titles: z.array(settledTitle),
+  seen: z.boolean(),
+});
+export const sundays = z.array(sunday);
+export const season = z.object({
+  number: z.number(),
+  from: timestamp,
+  to: timestamp,
+  marks,
+  gatherings: z.number(),
+  photos: z.number(),
+  titles: z.array(settledTitle),
+});
+export const seasons = z.array(season);
+export const loreContext = z.string().trim().max(120, 'Use up to 120 characters for the story.');
+/** A night's photos and videos, kept by the whole bubble. It belongs to a get-together, so nobody has to make one. */
+export const albumCard = z.object({
+  eventId: id,
+  bubbleId: id,
+  title: z.string(),
+  at: timestamp,
+  photos: z.number(),
+  videos: z.number(),
+  /** How many people have added something, and how many of the files are the viewer's. */
+  people: z.number(),
+  mine: z.number(),
+  /** Up to five for the front, the photo of the night first and videos last. */
+  front: z.array(attachment),
+});
+export const albumCards = z.array(albumCard);
+export const albumFile = attachment.extend({
+  by: person,
+  /** How many chose it as their photo of the night, and whether the viewer did. */
+  picks: z.number(),
+  picked: z.boolean(),
+  canRemove: z.boolean(),
+});
+export const album = albumCard.extend({
+  /** Takes new files, from the start of the night on. */
+  open: z.boolean(),
+  files: z.array(albumFile),
+  /** Who was there and hasn't added anything yet. */
+  waitingFor: z.array(person),
+});
+export const lore = z.object({
+  id,
+  bubbleId: id,
+  /** Empty for a photo nobody wrote anything with. */
+  text: z.string(),
+  context: z.string(),
+  saidBy: person.nullable(),
+  /** Null once whoever kept it has deleted their account. */
+  addedBy: person.nullable(),
+  /** When the message was sent; null for something written down later. */
+  saidAt: timestamp.nullable(),
+  createdAt: timestamp,
+  canRemove: z.boolean(),
+  attachments: z.array(attachment),
+});
+export const loreCursor = z.object({ createdAt: timestamp, id });
+export const lorePage = z.object({ items: z.array(lore), nextCursor: loreCursor.nullable() });
+export const writeLoreInput = z.object({
+  bubbleId: id,
+  text: z.string().trim().min(1, 'Use 1–280 characters for Lore.').max(280, 'Use 1–280 characters for Lore.'),
+  saidBy: id.nullable(),
+  context: loreContext,
+  requestId: id,
+});
 
 const feedBubble = z.object({ id, name: z.string() });
 const feedAuthor = z.object({ userId: id, displayName: z.string() });
@@ -613,7 +955,14 @@ export const contact = z.object({
 });
 export const contactList = z.array(contact);
 /** Someone you could introduce to the person you are talking to. */
-export const introductionCandidate = z.object({ userId: id, displayName: z.string() });
+export const introductionCandidate = z.object({
+  userId: id,
+  displayName: z.string(),
+  /** They already share a bubble, so they may have met. */
+  together: z.boolean(),
+});
+export const INTRODUCTION_WHY_MAX = 140;
+export const introductionWhy = text(1, INTRODUCTION_WHY_MAX, 'Use 1–140 characters to say why.');
 export const introductionCandidateList = z.array(introductionCandidate);
 /** A connection of yours a host can add to a bubble. */
 export const inviteCandidate = z.object({ userId: id, displayName: z.string() });
@@ -626,6 +975,8 @@ export const introduction = z.object({
   createdAt: timestamp,
   expiresAt: timestamp,
   introducedBy: dmPerson,
+  /** The introducer's reason. Empty when they gave none. */
+  why: z.string(),
   person: dmPerson,
 });
 export const introductionList = z.array(introduction);
@@ -636,8 +987,84 @@ export const introductionAnswer = z.object({
 });
 /** `stillConnected` is true when you also share a bubble, so you can keep messaging. */
 export const removeConnectionResult = z.object({ userId: id, stillConnected: z.boolean() });
-/** A message the sender chose to start from a post or a reply. Both ids are optional; a reply implies its post. */
-export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
+/** A message the sender chose to start from a post, a reply or a chat message. Set one; a reply implies its post. */
+export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish(), chatId: id.nullish() });
+
+// The List: one ranking a bubble builds together, kept in five parts because a film and a taco can't be compared.
+export const listCategory = z.enum(['food', 'watch', 'books', 'music', 'places', 'other']);
+export const listTitle = z.string().trim().min(1, 'Give it a name.').max(80, 'Use up to 80 characters for the name.');
+const namedPerson = z.object({ userId: id, displayName: z.string() });
+export const listItem = z.object({
+  id,
+  category: listCategory,
+  title: z.string(),
+  /** Its place in its own ranking; null until somebody compares it with something. */
+  rank: z.number().nullable(),
+  /** How many times it has been in a pick, and how many of those it won. */
+  picks: z.number(),
+  wins: z.number(),
+  /** The recommendation it came from, if any. */
+  postId: id.nullable(),
+  createdAt: timestamp,
+  addedBy: namedPerson,
+  /** What people said about it on their cards, newest first. */
+  takes: z.array(z.object({ postId: id, by: namedPerson, body: z.string(), rating: rating.nullable(), createdAt: timestamp, attachments: z.array(attachment) })),
+});
+/** Someone's page: only what the viewer shares with them. On your own, that is everything. */
+export const personPage = z.object({
+  userId: id,
+  displayName: z.string(),
+  mine: z.boolean(),
+  /** The bubbles both of you are in, by name. */
+  bubbles: z.array(id),
+  /** Nights you were both at, nights they hosted, and how many times they were thanked. */
+  nights: z.number(),
+  hosted: z.number(),
+  thanks: z.number(),
+  /** How many introductions of yours worked out. Null on anyone else's page. */
+  introduced: z.number().nullable(),
+  /** A day and a month; for people who share a bubble with them. */
+  birthday: birthday.nullable(),
+  /** Who they came to each bubble with. */
+  broughtBy: z.array(z.object({ bubbleId: id, name: z.string() })),
+  introducedBy: person.nullable(),
+  last: z.object({ eventId: id, title: z.string(), at: timestamp }).nullable(),
+  titles: z.array(z.object({ bubbleId: id, key: titleKey, name: z.string().nullable() })),
+  photos: z.array(attachment),
+  /** What they brought to a List that ended up in its top three. */
+  finds: z.array(z.object({ id, title: z.string(), category: listCategory, bubbleId: id, rank: z.number() })),
+  /** Things they said that somebody kept as Lore. */
+  said: z.array(z.object({ id, text: z.string(), bubbleId: id })),
+});
+export const listItems = z.array(listItem);
+export const listPair = z.object({ a: listItem, b: listItem }).nullable();
+
+// The daily question. `answers` is null until you have answered it, or its day is over.
+export const questionPrompt = z.string().trim().min(1, 'Write a question.').max(120, 'Use up to 120 characters for the question.');
+export const questionOption = z.string().trim().min(1, 'Write both choices.').max(80, 'Use up to 80 characters for each choice.');
+export const question = z.object({
+  id,
+  bubbleId: id,
+  day: z.string(),
+  /** Whether it can still be answered. */
+  open: z.boolean(),
+  kind: z.enum(['who', 'either', 'list']),
+  prompt: z.string(),
+  /** The member who wrote it; null for one of the app's own. */
+  author: namedPerson.nullable(),
+  /** The key is a person's id when the question is about a friend, otherwise "a" or "b". */
+  options: z.array(z.object({ key: z.string(), label: z.string() })),
+  mine: z.string().nullable(),
+  answered: z.number(),
+  answers: z.array(namedPerson.extend({ key: z.string() })).nullable(),
+});
+export const questions = z.array(question);
+export const writeQuestionInput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('who'), bubbleId: id, prompt: questionPrompt, requestId }),
+  z.object({ kind: z.literal('either'), bubbleId: id, prompt: questionPrompt, a: questionOption, b: questionOption, requestId }),
+]);
+/** How many questions are waiting ahead of the one just written. */
+export const writtenQuestion = z.object({ id, ahead: z.number() });
 
 /** A thread ordered by its latest activity: a bubble post thread or a direct conversation. */
 export const homeThread = z.discriminatedUnion('source', [
@@ -659,13 +1086,17 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'mention']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat',
+  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album',
+  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention']);
 export const notification = z.object({
   id,
   kind: notificationKind,
   createdAt: timestamp,
   readAt: timestamp.nullable(),
-  /** For a reminder: `24h` (the day before) or `1h`. */
+  /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore` and bets: which
+   *  one. For a merge: the name of the other bubble. For a thread: the
+   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -689,21 +1120,30 @@ export const deviceToken = z.string().min(10).max(300);
 // Safety. Reports name one thing; reporters are never shown to the person reported or to bubble admins.
 export const reportReason = z.enum(['spam', 'harassment', 'inappropriate', 'other']);
 export const reportDetail = z.string().trim().max(500, 'Use up to 500 characters of detail.');
+/** Words people leave around a bubble. */
+const placedWords = z.enum(['list', 'question', 'words', 'need', 'thanks', 'lore', 'event', 'picture']);
+/** What `words` means for each: the thing's own id, or the get-together's for host words and thank-you notes. */
+export const wordsKind = z.enum([...placedWords.options, 'introduction', 'merge_ask']);
 export const reportTarget = z.union([
   z.object({ postId: id }),
   z.object({ replyId: id }),
   z.object({ messageId: id }),
+  z.object({ chatMessageId: id }),
+  z.object({ words: wordsKind.exclude(['thanks']), id }),
+  z.object({ words: z.literal('thanks'), id, authorId: id }),
 ]);
 export const reportReceipt = z.object({ id, status: z.literal('received') });
 export const report = z.object({
   id,
-  kind: z.enum(['post', 'reply']),
+  kind: z.enum(['post', 'reply', 'chat', ...placedWords.options]),
   reason: reportReason,
   detail: z.string(),
   /** What the content says now, or what it said when reported if it has gone. */
   excerpt: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
+  /** The get-together it belongs to, so a host can go and look. */
+  eventId: id.nullable(),
   createdAt: timestamp,
   author: z.object({ userId: id, displayName: z.string() }).nullable(),
 });
@@ -714,7 +1154,7 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
-export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions']);
+export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore', 'down', 'merge']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
 export const liveSignal = z.object({
@@ -728,6 +1168,8 @@ export const homeLimit = z.number().int().min(1).max(10);
 export type Role = z.infer<typeof role>;
 export type PostKind = z.infer<typeof postKind>;
 export type ActivityType = z.infer<typeof activityType>;
+export type ChatUpdate = z.infer<typeof chatUpdate>;
+export type UpdateDraft = z.infer<typeof updateDraft>;
 export type Verdict = z.infer<typeof verdict>;
 export type Activity = z.infer<typeof activity>;
 export type Attachment = z.infer<typeof attachment>;
@@ -743,6 +1185,9 @@ export type EventLocationKind = z.infer<typeof eventLocationKind>;
 export type RsvpResponse = z.infer<typeof rsvpResponse>;
 export type EventSummary = z.infer<typeof eventSummary>;
 export type EventDetail = z.infer<typeof eventDetail>;
+export type EventPhase = z.infer<typeof eventPhase>;
+export type House = z.infer<typeof house>;
+export type Hosted = z.infer<typeof hosted>;
 export type EventPage = z.infer<typeof eventPage>;
 export type PlanPage = z.infer<typeof planPage>;
 export type CatchUpPost = z.infer<typeof catchUpPost>;
@@ -791,6 +1236,19 @@ export type Reply = z.infer<typeof reply>;
 export type FeedCursor = z.infer<typeof feedCursor>;
 export type FeedPage = z.infer<typeof feedPage>;
 export type PostThread = z.infer<typeof postThread>;
+export type BubbleTheme = z.infer<typeof bubbleTheme>;
+export type NameStyle = z.infer<typeof nameStyle>;
+export type BubbleBackdrop = z.infer<typeof bubbleBackdrop>;
+export type BubbleCover = z.infer<typeof bubbleCover>;
+export type BubbleLook = z.infer<typeof bubbleLook>;
+export type BubbleLookInput = z.input<typeof bubbleLookInput>;
+export type ChatMessage = z.infer<typeof chatMessage>;
+export type ChatPage = z.infer<typeof chatPage>;
+export type ListCategory = z.infer<typeof listCategory>;
+export type ListItem = z.infer<typeof listItem>;
+export type ListPair = NonNullable<z.infer<typeof listPair>>;
+export type Question = z.infer<typeof question>;
+export type WriteQuestionInput = z.input<typeof writeQuestionInput>;
 export type Bubble = z.infer<typeof bubble>;
 export type BubbleMember = z.infer<typeof bubbleMember>;
 export type Account = z.infer<typeof account>;
@@ -807,3 +1265,35 @@ export type ReportReceipt = z.infer<typeof reportReceipt>;
 export type Report = z.infer<typeof report>;
 export type ReportAction = z.infer<typeof reportAction>;
 export type AccountDeletion = z.infer<typeof accountDeletion>;
+export type TitleKey = z.infer<typeof titleKey>;
+export type Title = z.infer<typeof title>;
+export type SettledTitle = z.infer<typeof settledTitle>;
+export type TitlesPage = z.infer<typeof titlesPage>;
+export type Sunday = z.infer<typeof sunday>;
+export type Season = z.infer<typeof season>;
+export type Lore = z.infer<typeof lore>;
+export type Bet = z.infer<typeof bet>;
+export type BetHours = z.infer<typeof betHours>;
+export type BetList = z.infer<typeof betList>;
+export type BetResult = z.infer<typeof betResult>;
+export type BetSide = z.infer<typeof betSide>;
+export type BubbleCard = z.infer<typeof bubbleCard>;
+export type CallBetInput = z.input<typeof callBetInput>;
+export type AskMergeInput = z.input<typeof askMergeInput>;
+export type Down = z.infer<typeof down>;
+export type MergeAfter = z.infer<typeof mergeAfter>;
+export type MergeAsk = z.infer<typeof mergeAsk>;
+export type MergeOffer = z.infer<typeof mergeOffer>;
+export type Merges = z.infer<typeof merges>;
+export type PastMerge = z.infer<typeof pastMerge>;
+export type AlbumCard = z.infer<typeof albumCard>;
+export type ChatThread = z.infer<typeof chatThread>;
+export type Suggestion = z.infer<typeof suggestion>;
+export type Birthday = z.infer<typeof birthday>;
+export type Nudge = z.infer<typeof nudge>;
+export type AgentStep = z.infer<typeof agentStep>;
+export type PersonPage = z.infer<typeof personPage>;
+export type AlbumFile = z.infer<typeof albumFile>;
+export type Album = z.infer<typeof album>;
+export type LoreCursor = z.infer<typeof loreCursor>;
+export type WriteLoreInput = z.input<typeof writeLoreInput>;

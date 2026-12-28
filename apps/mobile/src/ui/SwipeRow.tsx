@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   wrap: { borderRadius: 14, overflow: 'hidden' },
   row: {
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,

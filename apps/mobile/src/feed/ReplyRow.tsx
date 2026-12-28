@@ -56,7 +56,7 @@ export function ReplyRow({ reply, nested, canDelete, onReply, onReplyPrivately, 
 }
 
 const styles = StyleSheet.create({
-  row: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 8, padding: 14 },
+  row: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 8, padding: 14 },
   nested: { marginLeft: 24 },
   head: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   author: { color: colors.ink, fontSize: 15, fontWeight: '700' },
@@ -65,5 +65,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 20 },
   link: { color: colors.brand, fontSize: 14, fontWeight: '600' },
   quiet: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
-  danger: { color: '#b3261e', fontSize: 14, fontWeight: '600' },
+  danger: { color: colors.danger, fontSize: 14, fontWeight: '600' },
 });

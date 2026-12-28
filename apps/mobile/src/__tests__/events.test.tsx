@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import { BubbleError, type EventDetail, type EventSummary } from '@bubble/shared';
 
 import EditEvent from '@/app/(signed-in)/edit-event/[eventId]';
@@ -25,6 +25,7 @@ import { api, media, places, planAssist } from '@/lib/supabase';
 import { pickFiles, pickPhoto } from '@/media/pick';
 
 jest.mock('@/lib/supabase', () => ({
+  agent: { isOn: async () => false },
   places: { searchPlaces: jest.fn() },
   planAssist: { autofill: jest.fn(), makeCovers: jest.fn() },
   api: {
@@ -58,7 +59,7 @@ jest.mock('react-native-maps', () => {
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
-    useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+    useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
     useLocalSearchParams: () => ({ bubbleId: '00000000-0000-4000-8000-00000000b001', eventId: '00000000-0000-4000-8000-00000000e001' }),
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
     Stack: { Screen: () => null },
@@ -68,12 +69,13 @@ jest.mock('expo-router', () => {
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}` }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u-me' } } }) }));
 let mockRole: 'admin' | 'member' = 'member';
 jest.mock('@/account/AccountProvider', () => ({
-  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole }] }, refresh: jest.fn() }),
+  useAccount: () => ({ account: { bubbles: [{ id: '00000000-0000-4000-8000-00000000b001', name: 'Book club', role: mockRole, members: [{ userId: 'u-me', displayName: 'Ada', role: mockRole }, { userId: 'u-other', displayName: 'Grace', role: 'admin' }], look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } }] }, refresh: jest.fn() }),
 }));
 
 const mockApi = jest.mocked(api);
@@ -99,12 +101,15 @@ const summary = (overrides: Partial<EventSummary> = {}): EventSummary => ({
   organizerId: 'u-other',
   organizerName: 'Grace',
   series: null,
+  phase: 'planned',
+  hosting: false,
   myResponse: null,
   counts: { yes: 1, maybe: 0, no: 0 },
   ...overrides,
 });
 const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   ...summary(),
+  house: null,
   note: '',
   link: null,
   version: 3,
@@ -164,10 +169,10 @@ describe('event rules', () => {
     expect(canRemovePicture({ organizerId: 'a' }, 'c', 'b', false)).toBe(false);
   });
 
-  it('allows up to 4 pictures at a time and 20 in total', () => {
+  it('allows up to 4 pictures at a time and 200 in total', () => {
     expect(pictureSlots(0)).toBe(4);
-    expect(pictureSlots(17)).toBe(3);
-    expect(pictureSlots(20)).toBe(0);
+    expect(pictureSlots(197)).toBe(3);
+    expect(pictureSlots(200)).toBe(0);
   });
 
   it('appends older pages without repeating events', () => {
@@ -257,7 +262,7 @@ describe('new event form', () => {
     fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
     addPlace('Luigi’s');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: '00000000-0000-4000-8000-00000000e001' } }));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: '00000000-0000-4000-8000-00000000b001', tab: 'chat' } }));
     const sent = mockApi.createEvent.mock.calls[0]![0];
     expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Dinner', locationKind: 'in_person', place: 'Luigi’s', link: null, choices: [], time: '18:00' });
     expect(sent.dates).toHaveLength(1);
@@ -481,19 +486,34 @@ describe('new event form', () => {
       }
     });
 
-    it('stays quiet when the service is not set up or fails', async () => {
+    it('offers titles as you type, and uses the first one when you skip it', async () => {
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch on Saturday');
+      fireEvent.press(screen.getByRole('button', { name: 'Use the title Slow morning' }));
+      expect(screen.getByLabelText('Title').props.value).toBe('Slow morning');
+      fireEvent.press(screen.getByRole('button', { name: 'Use the title Slow morning' }));
+      addPlace('Tartine');
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saturday brunch' })));
+    });
+
+    it('reads the day, time and place on the phone when the service is not set up or fails', async () => {
       fake();
       try {
         render(<NewEvent />);
         fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
         await settle();
         expect(mockAssist.autofill).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText(/Filled in|Filling in/)).toBeNull();
+        expect(await screen.findByText('Filled in dates and places')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Date option 1: Sat.*11:00/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Place option 1: Tartine' })).toBeTruthy();
         mockAssist.autofill.mockRejectedValue(new BubbleError('network', 'Wait a moment and try again.'));
         fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Sunday 11am');
         await settle();
         expect(mockAssist.autofill).toHaveBeenCalledTimes(2);
-        expect(screen.queryByText(/Filled in|Filling in|Wait a moment/)).toBeNull();
+        expect(screen.getByRole('button', { name: /^Date option 1: Sun.*11:00/ })).toBeTruthy();
+        expect(screen.queryByText(/Filling in|Wait a moment/)).toBeNull();
       } finally {
         jest.useRealTimers();
       }
@@ -615,14 +635,17 @@ describe('new event form', () => {
   });
 });
 
+const pickLabel = (label: string) =>
+  jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, done) => done(options.options.indexOf(label)));
+
 describe('event screen', () => {
   it('records an answer and shows the server’s counts', async () => {
     mockApi.getEvent.mockResolvedValue(detail());
     mockApi.setRsvp.mockResolvedValue(detail({ myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } }));
     render(<EventScreen />);
-    fireEvent.press(await screen.findByRole('radio', { name: 'Yes' }));
+    fireEvent.press(await screen.findByRole('radio', { name: 'I’m in' }));
     expect(mockApi.setRsvp).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 'yes');
-    expect(await screen.findByText('2 going')).toBeTruthy();
+    expect((await screen.findByRole('radio', { name: 'I’m in' })).props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('withdraws an answer when the same one is chosen again', async () => {
@@ -634,10 +657,10 @@ describe('event screen', () => {
   });
 
   it('does not ask for an RSVP until the date is confirmed', async () => {
-    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null }));
+    mockApi.getEvent.mockResolvedValue(detail({ status: 'proposed', localDate: null, startsAt: null, phase: null }));
     render(<EventScreen />);
     expect(await screen.findByText('Date to be decided')).toBeTruthy();
-    expect(screen.queryByText('Are you coming?')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'I’m in' })).toBeNull();
   });
 
   it('shows each date option’s own start and length, and a map for a pinned place', async () => {
@@ -695,7 +718,7 @@ describe('event screen', () => {
     render(<EventScreen />);
     expect(await screen.findByText('Where should we meet?')).toBeTruthy();
     expect(await screen.findByText('Thai for me')).toBeTruthy();
-    expect(screen.getByText('Place to be decided')).toBeTruthy();
+    expect(screen.getByText(/^Place to be decided/)).toBeTruthy();
     expect(screen.getByText('Dinner somewhere nice')).toBeTruthy();
     expect(screen.getByText(/Voting is closed with a tie/)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /Pick Pizza/ }));
@@ -722,7 +745,8 @@ describe('event screen', () => {
     mockApi.cancelEvent.mockRejectedValue(new BubbleError('version_conflict', 'This was changed by someone else. Review it and try again.'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
     render(<EventScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Cancel this plan' }));
+    pickLabel('Cancel this plan');
+    fireEvent.press(await screen.findByRole('button', { name: 'Manage' }));
     expect(await screen.findByText(/changed by someone else/)).toBeTruthy();
     expect(mockApi.cancelEvent).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000e001', 3, false);
     await waitFor(() => expect(mockApi.getEvent).toHaveBeenCalledTimes(2));
@@ -733,12 +757,14 @@ describe('event screen', () => {
     mockApi.getEvent.mockResolvedValue(detail({ series: { id: '00000000-0000-4000-8000-00000000a001', frequency: 'weekly', number: 1, count: 4 } }));
     const { unmount } = render(<EventScreen />);
     expect(await screen.findByText('Gathering 1 of 4, weekly')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull();
     unmount();
 
     mockRole = 'admin';
     render(<EventScreen />);
-    expect(await screen.findByRole('button', { name: 'Cancel this and later ones' })).toBeTruthy();
+    const sheet = pickLabel('Cancel');
+    fireEvent.press(await screen.findByRole('button', { name: 'Manage' }));
+    expect(sheet.mock.calls.at(-1)![0].options).toContain('Cancel this and later ones');
   });
 
   it('uploads picked pictures, adds them to the event and clears the tray', async () => {

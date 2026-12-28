@@ -10,7 +10,7 @@ import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
 import { useAction } from '@/ui/useAction';
-import { reasonLabel, reportHeadline } from './rules';
+import { reasonLabel, reportedThing, reportHeadline } from './rules';
 
 /** What members have reported in this bubble, for its admins. Shows nothing when there is nothing to review. */
 export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
@@ -48,7 +48,7 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
     );
 
   function confirmRemove(report: Report) {
-    Alert.alert(`Remove this ${report.kind}?`, 'It’s deleted for everyone, and every report about it is closed.', [
+    Alert.alert(`Remove this ${reportedThing(report)}?`, 'It’s deleted for everyone, and every report about it is closed.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => void resolve(report, 'remove') },
     ]);
@@ -56,7 +56,7 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
 
   if (reports.length === 0) return null;
   return (
-    <Section title={`Reported content (${reports.length})`} hint="Members can report posts and replies. You can’t see who reported.">
+    <Section title={`Reported content (${reports.length})`} hint="Members can report anything someone writes here. You can’t see who reported.">
       {reports.map((report) => (
         <View key={report.id} style={styles.card}>
           <Text style={styles.head}>{reportHeadline(report)}</Text>
@@ -68,6 +68,13 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
           <View style={styles.actions}>
             <Button label="Remove" variant="danger" disabled={action.busy} onPress={() => confirmRemove(report)} />
             <Button label="Keep" variant="quiet" disabled={action.busy} onPress={() => void resolve(report, 'dismiss')} />
+            {report.eventId ? (
+              <Button
+                label="Open"
+                variant="quiet"
+                onPress={() => router.push({ pathname: '/event/[eventId]', params: { eventId: report.eventId! } })}
+              />
+            ) : null}
             {report.postId ? (
               <Button
                 label="Open"
@@ -88,11 +95,11 @@ export function ReportsPanel({ bubbleId }: { bubbleId: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 6, padding: 14 },
+  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, gap: 6, padding: 14 },
   head: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   meta: { color: colors.quiet, fontSize: 13 },
   excerpt: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   detail: { color: colors.quiet, fontSize: 14, fontStyle: 'italic' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

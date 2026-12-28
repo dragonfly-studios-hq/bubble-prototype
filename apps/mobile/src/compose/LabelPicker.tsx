@@ -55,10 +55,10 @@ export function LabelPicker({ label, onChange, disabled = false }: { label: stri
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   row: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  pill: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 44, paddingHorizontal: 14 },
+  pill: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 44, paddingHorizontal: 14 },
   pillText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   emoji: { fontSize: 22 },
-  grid: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10 },
+  grid: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10 },
   choice: { alignItems: 'center', borderColor: 'transparent', borderRadius: 12, borderWidth: 2, height: 44, justifyContent: 'center', width: 44 },
   chosen: { borderColor: colors.ink },
   none: { paddingHorizontal: 12, width: undefined },

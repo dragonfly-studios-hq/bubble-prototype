@@ -1,22 +1,12 @@
 import type { Attachment } from '@bubble/shared';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { useSignedUrls } from '@/media/useSignedUrls';
 
-/** The plan's header picture, or a soft lavender wash while it loads. Decorative: the title sits right below it. */
+/** The picture a host chose for the plan, filling whatever it is put in. Decorative: the title sits on it. */
 export function PlanCover({ cover }: { cover: Attachment }) {
   const { urls } = useSignedUrls([cover.path]);
   const url = urls[cover.path];
-  return (
-    <View style={styles.frame}>
-      <LinearGradient colors={['#e9defa', '#f3ecfb']} style={StyleSheet.absoluteFill} />
-      {url ? <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit="cover" source={{ uri: url, cacheKey: cover.path }} style={StyleSheet.absoluteFill} /> : null}
-    </View>
-  );
+  return url ? <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit="cover" source={{ uri: url, cacheKey: cover.path }} style={StyleSheet.absoluteFill} /> : null;
 }
-
-const styles = StyleSheet.create({
-  frame: { aspectRatio: 16 / 10, borderRadius: 24, overflow: 'hidden', width: '100%' },
-});

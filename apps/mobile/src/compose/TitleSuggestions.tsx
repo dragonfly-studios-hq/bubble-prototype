@@ -54,11 +54,11 @@ export function LinkChips({ links, onRemove, disabled }: { links: TitleLink[]; o
 }
 
 const styles = StyleSheet.create({
-  list: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  list: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   row: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
   label: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   detail: { color: colors.quiet, fontSize: 14, fontWeight: '400' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 36, paddingHorizontal: 12 },
+  chip: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, justifyContent: 'center', minHeight: 36, paddingHorizontal: 12 },
   chipText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
 });

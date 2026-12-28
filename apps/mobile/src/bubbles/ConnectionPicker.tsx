@@ -71,7 +71,7 @@ export function ConnectionPicker({ selected, onToggle, locked }: { selected: Rea
                   onPress={() => onToggle(person)}
                   style={({ pressed }) => [styles.chip, pressed && styles.dim]}>
                   <Text style={styles.chipText}>{person.displayName}</Text>
-                  <Icon name="xmark" size={12} color="#fff" />
+                  <Icon name="xmark" size={12} color={colors.onBrand} />
                 </Pressable>
               ))}
             </View>
@@ -121,12 +121,12 @@ const styles = StyleSheet.create({
   head: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' },
   title: { color: colors.ink, fontSize: 20, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { alignItems: 'center', backgroundColor: colors.ink, borderRadius: 18, flexDirection: 'row', gap: 8, minHeight: 36, paddingHorizontal: 14 },
-  chipText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  chip: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, flexDirection: 'row', gap: 8, minHeight: 36, paddingHorizontal: 14 },
+  chipText: { color: colors.onBrand, fontSize: 15, fontWeight: '700' },
   pad: { paddingVertical: 12 },
   quiet: { color: colors.quiet, fontSize: 15, lineHeight: 21 },
   link: { color: colors.brand, fontSize: 15, fontWeight: '700', paddingVertical: 6 },
-  search: { alignItems: 'center', backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 14 },
+  search: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 8, paddingHorizontal: 14 },
   searchInput: { color: colors.ink, flex: 1, fontSize: 16, minHeight: 46 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between', paddingVertical: 10 },
   dim: { opacity: 0.6 },

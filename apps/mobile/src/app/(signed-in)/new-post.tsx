@@ -22,6 +22,8 @@ import { pickFiles, takePhoto } from '@/media/pick';
 import { remainingSlots } from '@/media/rules';
 import { FileFailure, useDraftFiles } from '@/media/useDraftFiles';
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { InfoButton } from '@/ui/InfoButton';
@@ -34,6 +36,7 @@ const RATING_HELP = 'It shows when your words recommend or warn about something.
 
 /** Write a post once and send it to any of your bubbles and people. */
 export default function NewPost() {
+  const lines = useLines();
   const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
   const router = useRouter();
   const { account } = useAccount();
@@ -128,11 +131,11 @@ export default function NewPost() {
     // Report the title first: it's the first field on the form.
     const invalid = (!parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
     if (chosen.length === 0) {
-      setFieldProblem('Choose where to post.');
+      setFieldProblem('Choose who hears it.');
       return;
     }
     if (invalid || !parsedBody.success || !parsedActivity.success) {
-      setFieldProblem(invalid?.issues[0]?.message ?? 'Check your post and try again.');
+      setFieldProblem(invalid?.issues[0]?.message ?? 'Check what you wrote and try again.');
       return;
     }
     setFieldProblem(null);
@@ -166,7 +169,7 @@ export default function NewPost() {
         if (error instanceof FileFailure && failure.code === 'invalid_input') {
           files.remove(error.fileKey);
           ids.current.clear();
-          setFieldProblem(`${failure.message} We removed it; add another or post without it.`);
+          setFieldProblem(`${failure.message} We removed it; add another or go without it.`);
           delete next[place.key];
           break;
         }
@@ -183,12 +186,13 @@ export default function NewPost() {
   const problem = fieldProblem ?? pickProblem;
   const peopleOnly = places.length === 0 && people.length > 0;
   return (
+    <Backdrop>
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
           <View style={styles.titleField}>
             <Field
-              label="Title"
+              label="What’s the tea?"
               autoFocus
               editable={!locked}
               maxLength={120}
@@ -197,7 +201,7 @@ export default function NewPost() {
               value={title}
             />
             <View style={styles.info}>
-              <InfoButton title="Title" message={TITLE_HELP} />
+              <InfoButton title="What’s the tea?" message={TITLE_HELP} />
             </View>
           </View>
           <TitleSuggestions suggestions={suggestions} onPick={pick} />
@@ -219,14 +223,12 @@ export default function NewPost() {
           <AttachmentTray
             items={files.files.map((draft) => ({ ...draft, status: 'ready' as const }))}
             onPick={() => void attach('library')}
+            onCamera={locked ? undefined : () => void attach('camera')}
             onRemove={(key) => {
               setFieldProblem(null);
               changed(files.remove)(key);
             }}
           />
-          {remainingSlots(files.files.length) > 0 && !locked ? (
-            <Button label="Take a photo" variant="quiet" onPress={() => void attach('camera')} />
-          ) : null}
           {showTick ? (
             <View style={styles.rating}>
               <View style={styles.tickRow}>
@@ -237,7 +239,7 @@ export default function NewPost() {
                   disabled={locked}
                   onPress={() => changed(setShare)(!share)}
                   style={styles.tick}>
-                  <View style={[styles.box, share && styles.boxOn]}>{share ? <Text style={styles.check}>✓</Text> : null}</View>
+                  <View style={[styles.box, share && [styles.boxOn, lines.chosen]]}>{share ? <Text style={styles.check}>✓</Text> : null}</View>
                   <Text style={styles.tickLabel}>Share my recommendation</Text>
                 </Pressable>
                 <InfoButton title="Recommendation" message={RATING_HELP} />
@@ -245,7 +247,7 @@ export default function NewPost() {
               {share ? <RatingPicker value={rating ?? 3} onChange={changed(setPicked)} disabled={locked} /> : null}
             </View>
           ) : null}
-          {sentTo.length > 0 ? <Text style={styles.hint}>{peopleOnly ? 'Sent' : 'Posted'} to {summarize(sentTo)}.</Text> : null}
+          {sentTo.length > 0 ? <Text style={styles.hint}>{peopleOnly ? 'Sent' : 'Spilled'} to {summarize(sentTo)}.</Text> : null}
           {failures.map((place) => (
             <Text key={place.key} accessibilityRole="alert" style={styles.error}>
               {chosen.length > 1 ? `${place.name}: ` : ''}
@@ -265,7 +267,7 @@ export default function NewPost() {
               onPress={() => setPicking((open) => !open)}
               style={styles.toRow}>
               <View style={styles.flex}>
-                <Text style={styles.toLabel}>Posting to</Text>
+                <Text style={styles.toLabel}>Spilling to</Text>
                 <Text style={styles.toValue}>{summarize(chosen)}</Text>
               </View>
               {locked ? null : <Text style={styles.toChange}>{picking ? 'Done' : '▾'}</Text>}
@@ -274,18 +276,19 @@ export default function NewPost() {
               <DestinationPicker bubbles={bubbles} chosen={chosen} disabled={busy} onToggle={(place) => changed(setChosen)(withToggled(chosen, place))} />
             ) : null}
           </View>
-          <Button label={failures.length > 0 ? 'Try again' : peopleOnly ? 'Send' : 'Post'} busy={busy} onPress={submit} />
+          <Button label={failures.length > 0 ? 'Try again' : peopleOnly ? 'Send' : 'Spill it'} busy={busy} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   flex: { flex: 1 },
   body: { gap: 16, padding: 20 },
-  to: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  to: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
   toRow: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 44 },
   toLabel: { color: colors.quiet, fontSize: 13, fontWeight: '600' },
   toValue: { color: colors.ink, fontSize: 18, fontWeight: '700' },
@@ -297,8 +300,8 @@ const styles = StyleSheet.create({
   tick: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 44 },
   tickLabel: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   box: { alignItems: 'center', borderColor: colors.edge, borderRadius: 11, borderWidth: 2, height: 24, justifyContent: 'center', width: 24 },
-  boxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  check: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  boxOn: { backgroundColor: colors.brand },
+  check: { color: colors.onBrand, fontSize: 14, fontWeight: '800' },
   hint: { color: colors.quiet, fontSize: 15 },
   error: { color: colors.danger, fontSize: 15 },
 });

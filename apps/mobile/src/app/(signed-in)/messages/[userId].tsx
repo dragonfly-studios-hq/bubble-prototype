@@ -11,11 +11,12 @@ import { Button } from '@/ui/Button';
 import { useAction } from '@/ui/useAction';
 import { DmComposer, type PrivateReply } from '@/messages/DmComposer';
 import { MessageBubble } from '@/messages/MessageBubble';
+import { IntroCard } from '@/introductions/IntroCard';
 import { ReportSheet } from '@/safety/ReportSheet';
 import { sendBlockReason } from '@/messages/rules';
 import { useConversation } from '@/messages/useConversation';
 
-type Params = { userId: string; postId?: string; replyId?: string; about?: string };
+type Params = { userId: string; postId?: string; replyId?: string; chatId?: string; about?: string };
 
 export default function Conversation() {
   const params = useLocalSearchParams<Params>();
@@ -26,9 +27,9 @@ export default function Conversation() {
   const block = useAction();
   const [refreshing, setRefreshing] = useState(false);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
-  // A private reply starts from a post or reply; sending, or dropping it, makes later messages ordinary.
+  // A private reply starts from a post, a reply or a chat message; sending, or dropping it, makes later messages ordinary.
   const [replyingTo, setReplyingTo] = useState<PrivateReply | null>(
-    params.postId || params.replyId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, label: params.about ?? 'this post' } : null,
+    params.postId || params.replyId || params.chatId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, chatId: params.chatId ?? null, label: params.about ?? 'this post' } : null,
   );
 
   const { thread } = convo;
@@ -156,7 +157,13 @@ export default function Conversation() {
           onEndReachedThreshold={0.4}
           onRefresh={onRefresh}
           refreshing={refreshing}
-          ListFooterComponent={convo.loadingOlder ? <ActivityIndicator color={colors.brand} /> : undefined}
+          ListFooterComponent={
+            convo.loadingOlder ? (
+              <ActivityIndicator color={colors.brand} />
+            ) : thread.introduction && convo.nextBefore === null ? (
+              <IntroCard introduction={thread.introduction} name={name} />
+            ) : undefined
+          }
           ListHeaderComponent={
             shownProblem ? (
               <Text accessibilityRole="alert" style={styles.error}>
@@ -165,9 +172,9 @@ export default function Conversation() {
             ) : undefined
           }
           ListEmptyComponent={
-            <Text style={[styles.copy, styles.flip]}>
-              No messages yet. Say hello to {name}.
-            </Text>
+            thread.introduction ? undefined : (
+              <Text style={[styles.copy, styles.flip]}>No messages yet. Say hello to {name}.</Text>
+            )
           }
         />
         {reason ? (
@@ -199,7 +206,7 @@ const styles = StyleSheet.create({
   copy: { color: colors.quiet, fontSize: 18 },
   // An inverted list flips its children, so empty text is flipped back to read normally.
   flip: { textAlign: 'center', transform: [{ scaleY: -1 }] },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
   menu: { color: colors.brand, fontSize: 20, fontWeight: '700' },
   notice: { backgroundColor: colors.wash, gap: 4, padding: 16 },
   noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },

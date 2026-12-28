@@ -1,26 +1,14 @@
-import { schemas, type Bubble } from '@bubble/shared';
+import type { Bubble } from '@bubble/shared';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { inviteLink } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { Field } from '@/ui/Field';
 
 export type Act = (action: () => Promise<void>) => Promise<boolean>;
 export type Issued = { email: string | null; token: string };
-
-const emailProps = {
-  autoCapitalize: 'none',
-  autoComplete: 'email',
-  autoCorrect: false,
-  keyboardType: 'email-address',
-  placeholder: 'name@example.com',
-  returnKeyType: 'send',
-  textContentType: 'emailAddress',
-} as const;
 
 /** Opens the picker of the host's own connections. */
 export function AddConnectionsButton({ bubble, busy }: { bubble: Bubble; busy: boolean }) {
@@ -115,11 +103,11 @@ export function ReferralReview({ bubble, busy, act, onIssued }: { bubble: Bubble
       {bubble.referrals.map((referral) => (
         <View key={referral.id} style={styles.row}>
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{referral.email}</Text>
-            <Text style={styles.copy}>Referred by {referral.referredBy}</Text>
+            <Text style={styles.rowTitle}>{referral.name ?? referral.email}</Text>
+            <Text style={styles.copy}>{referral.why ? `“${referral.why}” ${referral.referredBy}` : `${referral.referredBy} wants to bring them in`}</Text>
           </View>
           <Button
-            label="Approve"
+            label="Yes"
             variant="quiet"
             disabled={busy}
             onPress={() =>
@@ -130,7 +118,7 @@ export function ReferralReview({ bubble, busy, act, onIssued }: { bubble: Bubble
             }
           />
           <Button
-            label="Decline"
+            label="No"
             variant="quiet"
             disabled={busy}
             onPress={() => act(async () => void (await api.reviewReferral(referral.id, 'decline')))}
@@ -141,47 +129,11 @@ export function ReferralReview({ bubble, busy, act, onIssued }: { bubble: Bubble
   );
 }
 
-export function ReferForm({ bubble, busy, act }: { bubble: Bubble; busy: boolean; act: Act }) {
-  const [address, setAddress] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
-
-  async function submit() {
-    const parsed = schemas.email.safeParse(address);
-    if (!parsed.success) {
-      setProblem(parsed.error.issues[0]?.message ?? 'Enter a valid email address.');
-      return;
-    }
-    setProblem(null);
-    setSent(null);
-    const ok = await act(async () => void (await api.refer(bubble.id, parsed.data)));
-    if (ok) {
-      setSent(parsed.data);
-      setAddress('');
-    }
-  }
-
-  return (
-    <View style={styles.stack}>
-      <Field label="Refer someone by email" value={address} onChangeText={setAddress} onSubmitEditing={submit} {...emailProps} />
-      {problem ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      ) : null}
-      {sent ? <Text style={styles.copy}>Sent to the hosts to review: {sent}</Text> : null}
-      <Button label="Send referral" busy={busy} onPress={submit} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  stack: { gap: 12 },
   card: { backgroundColor: colors.wash, borderRadius: 16, gap: 8, padding: 16 },
   cardTitle: { color: colors.ink, fontSize: 18, fontWeight: '600' },
   copy: { color: colors.quiet, fontSize: 15, lineHeight: 21 },
-  error: { color: '#b3261e', fontSize: 15 },
-  list: { backgroundColor: '#fff', borderColor: colors.edge, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  list: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   row: { alignItems: 'center', borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', paddingLeft: 14 },
   rowText: { flex: 1, paddingVertical: 12 },
   rowTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },

@@ -70,7 +70,7 @@ export async function pickFiles(slots: number): Promise<Picked> {
   return prepareAll(result, slots);
 }
 
-/** Opens the photo picker for one still photo, shrunk and re-encoded as JPEG, for a plan's cover. */
+/** Opens the photo picker for one still photo, shrunk and re-encoded as JPEG, for a cover. Nothing comes back when the person changes their mind. */
 export async function pickPhoto(): Promise<Picked> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 });
   return prepareAll(result, 1, true);

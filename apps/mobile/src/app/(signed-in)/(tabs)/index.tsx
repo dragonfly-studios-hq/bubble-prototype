@@ -1,134 +1,103 @@
 import { toBubbleError } from '@bubble/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
-import { activityLine, sectionBubbles, shortAge } from '@/bubbles/rules';
-import { IntroCard } from '@/bubbles/IntroCard';
+import { rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
+import { BubbleRow } from '@/home/BubbleRow';
+import { dailyLine } from '@/home/dailyLine';
+import { InvitesBlock } from '@/home/InvitesBlock';
+import { CoverButton, CoverCard } from '@/home/NextPlan';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
-import { api } from '@/lib/supabase';
+import { PLAIN_LOOK } from '@/looks/looks';
+import { afterEyebrow } from '@/merges/rules';
+import { useMerges } from '@/merges/useMerges';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
+import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
-import { Divider } from '@/ui/Divider';
-import { Backdrop } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Wordmark } from '@/ui/Wordmark';
+import { useNow } from '@/ui/useNow';
+import { useLines } from '@/ui/useLines';
 
-/** The landing page: a line for the day, the two ways into a bubble, and your bubbles. */
-export default function Bubbles() {
+const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
+
+/** The one main page: a card to create or join a bubble, your bubbles in a row, and anyone waiting for an answer. Plans wait behind the calendar. */
+export default function Home() {
+  const lines = useLines();
   const router = useRouter();
-  const { account, linkToken, dismissLink, refresh: refreshAccount } = useAccount();
+  const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
+  const { status, home, problem: homeProblem, refresh, setPins } = useHome();
+  const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
-  const { home, refresh, setPins } = useHome();
+  const together = useMerges();
+  const { refresh: refreshMerges } = together;
+  const now = useNow();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const bubbles = account?.bubbles ?? [];
 
+  // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
+  useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
   useLive(['members', 'invitations'], () => void refreshAccount());
-  useLive(['notifications'], () => void alerts.refresh());
+
+  // Reload when the screen comes back into view and whenever the account changes (an invitation was answered).
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-      void refreshActivity();
-    }, [refresh, refreshActivity]),
+      if (account) {
+        void refresh();
+        void refreshActivity();
+        void refreshMerges();
+      }
+    }, [refresh, refreshActivity, refreshMerges, account]),
   );
 
   if (!account) return null;
-  const { pinned, unread, rest } = sectionBubbles(account.bubbles, home?.pins.map((pin) => pin.id) ?? [], activity);
-
-  async function togglePin(id: string, pin: boolean) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      setPins(await api.setPin(id, pin));
-    } catch (error) {
-      const failure = toBubbleError(error);
-      setProblem(failure.message);
-      if (failure.code === 'version_conflict' || failure.code === 'not_found') await refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), refreshActivity(), alerts.refresh(), intros.refresh()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshActivity(), refreshMerges()]);
     } finally {
       setRefreshing(false);
     }
   }
 
-  const row = (bubble: (typeof account.bubbles)[number], isPinned: boolean) => {
-    const entry = activity.get(bubble.id);
-    const unread = entry?.unread ?? 0;
-    return (
-      <View key={bubble.id} style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={unread > 0 ? `${bubble.name}, ${unread} new` : bubble.name}
-          onPress={() => router.push({ pathname: '/feed/[id]', params: { id: bubble.id } })}
-          style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-          <View style={styles.line}>
-            <Text numberOfLines={1} style={[styles.name, unread > 0 && styles.nameUnread]}>
-              {bubble.name}
-            </Text>
-            {entry?.last ? <Text style={styles.age}>{shortAge(entry.last.at)}</Text> : null}
-          </View>
-          <View style={styles.line}>
-            <Text numberOfLines={1} style={styles.activity}>
-              {activityLine(entry?.last ?? null)}
-            </Text>
-            {unread > 0 ? (
-              <View style={styles.news}>
-                <View style={styles.dot} />
-                <Text style={styles.newsText}>{unread} new</Text>
-              </View>
-            ) : null}
-          </View>
-        </Pressable>
-        {home ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isPinned ? `Unpin ${bubble.name}` : `Pin ${bubble.name}`}
-            accessibilityState={{ disabled: busy, selected: isPinned }}
-            disabled={busy}
-            hitSlop={8}
-            onPress={() => void togglePin(bubble.id, !isPinned)}
-            style={[styles.pin, busy && styles.pressed]}>
-            <Icon name={isPinned ? 'pin.fill' : 'pin'} size={18} color={isPinned ? colors.ink : '#c4bacb'} />
-          </Pressable>
-        ) : null}
-      </View>
-    );
-  };
+  async function togglePin(id: string, pin: boolean) {
+    try {
+      setPins(await api.setPin(id, pin));
+    } catch (error) {
+      Alert.alert(pin ? 'Couldn’t pin it' : 'Couldn’t unpin it', toBubbleError(error).message);
+      await refresh();
+    }
+  }
 
-  const section = (title: string, bubbles: typeof account.bubbles, isPinned: boolean) =>
-    bubbles.length === 0 ? null : (
-      <View style={styles.group}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {title}
-        </Text>
-        <View>
-          {bubbles.map((bubble, index) => (
-            <View key={bubble.id}>
-              {index > 0 ? <Divider /> : null}
-              {row(bubble, isPinned)}
-            </View>
-          ))}
-        </View>
-      </View>
-    );
+  const pinnedIds = home?.pins.map((pin) => pin.id) ?? [];
+
+  /** Holding a bubble in the row keeps it at the front, or lets it go. */
+  function hold(id: string) {
+    const bubble = bubbles.find((b) => b.id === id);
+    if (!bubble || !home) return;
+    const pinned = pinnedIds.includes(id);
+    ActionSheetIOS.showActionSheetWithOptions({ title: bubble.name, options: [pinned ? 'Unpin' : 'Pin to the front', 'Cancel'], cancelButtonIndex: 1 }, (index) => {
+      if (index === 0) void togglePin(id, !pinned);
+    });
+  }
+
+  const ordered = rowOrder(bubbles, pinnedIds, activity, now);
+  // A bubble made for one night, just after it pops: this is the way back to it.
+  const popped = bubbles.length > 0 ? together.merges.popped[0] : undefined;
+  const invited = account.invitations.length;
+  const shownProblem = problem ?? (status === 'error' ? homeProblem : null);
 
   return (
     <Backdrop>
@@ -142,23 +111,18 @@ export default function Bubbles() {
             <View style={styles.tools}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Plans"
-                hitSlop={8}
-                onPress={() => router.push('/plans')}
-                style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
-                <Icon name="calendar" size={24} color={colors.ink} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
                 accessibilityLabel={alerts.count > 0 ? `Notifications, ${unreadNotificationsLabel(alerts.count)}` : 'Notifications'}
-                hitSlop={8}
                 onPress={() => router.push('/notifications')}
                 style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
-                <Icon name="bell" size={24} color={colors.ink} />
-                {alerts.count > 0 ? <View accessible={false} style={styles.bellDot} /> : null}
+                <Icon name="bell" size={23} color={colors.ink} />
+                {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Plans" onPress={() => router.push('/plans')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+                <Icon name="calendar" size={23} color={colors.ink} />
               </Pressable>
             </View>
           </View>
+
           {hasUnusableLink(account, linkToken) ? (
             <View style={styles.notice}>
               <Text style={styles.noticeText}>
@@ -168,19 +132,33 @@ export default function Bubbles() {
               <Button label="Dismiss" variant="quiet" onPress={dismissLink} />
             </View>
           ) : null}
-          <IntroCard
-            name={account.displayName ?? ''}
-            pendingInvites={account.invitations.length + intros.introductions.length}
-            onCreate={() => router.push('/create-bubble')}
-            onJoin={() => router.push('/join')}
-          />
-          {section('Pinned', pinned, true)}
-          {section('Unread', unread, false)}
-          {section('All bubbles', rest, false)}
-          {account.bubbles.length === 0 ? <Text style={styles.activity}>You’re not in any bubbles yet. Create one or join with an invite.</Text> : null}
-          {problem ? (
+
+          <CoverCard bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+            <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
+            <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
+          </CoverCard>
+
+          {bubbles.length > 0 ? (
+            <BubbleRow
+              activity={activity}
+              bubbles={ordered}
+              pinnedIds={pinnedIds}
+              onHold={hold}
+              onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })}
+            />
+          ) : null}
+
+          <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
+
+          {popped ? (
+            <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>
+              <CoverButton label="See the photos and people" onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: popped.id } })} />
+            </CoverCard>
+          ) : null}
+
+          {shownProblem ? (
             <Text accessibilityRole="alert" style={styles.error}>
-              {problem}
+              {shownProblem}
             </Text>
           ) : null}
         </ScrollView>
@@ -191,26 +169,13 @@ export default function Bubbles() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { gap: 28, paddingBottom: 120, paddingHorizontal: 20, paddingTop: 4 },
-  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 52 },
-  tools: { alignItems: 'center', flexDirection: 'row' },
+  body: { flexGrow: 1, gap: 24, paddingBottom: 120 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: -8, minHeight: 52, paddingLeft: 16, paddingRight: 8 },
+  tools: { flexDirection: 'row' },
   tool: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-  bellDot: { backgroundColor: colors.brand, borderColor: '#fff', borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 8, top: 8, width: 12 },
-  notice: { backgroundColor: '#fdf0ee', borderRadius: 16, gap: 4, padding: 16 },
-  noticeText: { color: '#7a2b24', fontSize: 15, lineHeight: 21 },
-  group: { gap: 6 },
-  heading: { color: colors.quiet, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
-  row: { alignItems: 'center', flexDirection: 'row' },
-  main: { flex: 1, gap: 4, paddingVertical: 16 },
-  pressed: { opacity: 0.7 },
-  line: { alignItems: 'center', flexDirection: 'row', gap: 8, justifyContent: 'space-between' },
-  name: { color: colors.ink, flexShrink: 1, fontSize: 18, fontWeight: '500' },
-  nameUnread: { fontWeight: '700' },
-  age: { color: colors.quiet, fontSize: 13 },
-  activity: { color: colors.quiet, flex: 1, fontSize: 15 },
-  news: { alignItems: 'center', flexDirection: 'row', gap: 5 },
-  dot: { backgroundColor: colors.brand, borderRadius: 4, height: 8, width: 8 },
-  newsText: { color: colors.brand, fontSize: 13, fontWeight: '600' },
-  pin: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 40 },
-  error: { color: colors.danger, fontSize: 15 },
+  dot: { backgroundColor: colors.brand, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 },
+  pressed: { opacity: 0.6 },
+  notice: { backgroundColor: colors.dangerWash, borderRadius: 16, gap: 4, marginHorizontal: 16, padding: 16 },
+  noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
+  error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16 },
 });

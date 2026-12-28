@@ -71,7 +71,7 @@ export default function PostThreadScreen() {
   if (load.status === 'gone') {
     return (
       <SafeAreaView style={styles.screen}>
-        <Stack.Screen options={{ title: 'Post' }} />
+        <Stack.Screen options={{ title: 'The Tea' }} />
         <View style={styles.center}>
           <Text accessibilityRole="header" style={styles.title}>
             This post isn’t available
@@ -85,7 +85,7 @@ export default function PostThreadScreen() {
   if (load.status !== 'ready' || !userId) {
     return (
       <SafeAreaView style={styles.screen}>
-        <Stack.Screen options={{ title: 'Post' }} />
+        <Stack.Screen options={{ title: 'The Tea' }} />
         <View style={styles.center}>
           {load.status === 'error' ? (
             <>
@@ -138,7 +138,7 @@ export default function PostThreadScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen options={{ title: `${post.authorName}’s post` }} />
+      <Stack.Screen options={{ title: `${post.authorName}’s tea` }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView
           contentContainerStyle={styles.body}
@@ -164,7 +164,7 @@ export default function PostThreadScreen() {
             />
           ) : (
             <View style={styles.editor}>
-              <Field label="Edit your post" maxLength={2000} multiline onChangeText={setDraft} value={draft} />
+              <Field label="Edit your tea" maxLength={2000} multiline onChangeText={setDraft} value={draft} />
               {editProblem ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {editProblem}
@@ -177,13 +177,13 @@ export default function PostThreadScreen() {
 
           {draft === null && (canEdit(post, userId) || canDelete(post, userId, isAdmin)) ? (
             <View style={styles.owner}>
-              {canEdit(post, userId) ? <Button label="Edit post" variant="quiet" onPress={() => setDraft(post.body)} /> : null}
+              {canEdit(post, userId) ? <Button label="Edit" variant="quiet" onPress={() => setDraft(post.body)} /> : null}
               {canDelete(post, userId, isAdmin) ? (
                 <Button
-                  label="Delete post"
+                  label="Delete"
                   variant="danger"
                   onPress={() =>
-                    confirm('Delete this post?', 'Delete post', () => {
+                    confirm('Delete this?', 'Delete', () => {
                       void update(async () => {
                         await api.deletePost(post.id);
                         router.back();
@@ -293,5 +293,5 @@ const styles = StyleSheet.create({
   owner: { flexDirection: 'row', justifyContent: 'space-between' },
   recommendation: { gap: 8 },
   section: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 6 },
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

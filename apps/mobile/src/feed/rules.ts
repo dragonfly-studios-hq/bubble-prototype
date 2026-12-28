@@ -12,17 +12,18 @@ export const REACTIONS: { key: ReactionKey; emoji: string; label: string }[] = [
 ];
 
 export const POST_KINDS = [
-  { key: 'update', label: 'Update', hint: 'Share something with your bubble.' },
-  { key: 'major_update', label: 'Major life update', hint: 'Big news your bubble should not miss.' },
-  { key: 'activity', label: 'Activity', hint: 'Share something you did. Add a recommendation only if you want it remembered.' },
+  { key: 'update', label: 'Tea', hint: 'What’s going on with you?' },
+  { key: 'major_update', label: 'Piping hot', hint: 'Big news. Your bubble will want to sit down for this.' },
+  { key: 'activity', label: 'Did a thing', hint: 'Somewhere you went or something you tried. Say if you’d recommend it.' },
 ] as const;
 
 export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; placeholder: string }[] = [
   { key: 'ate', label: 'I ate', prompt: 'Where did you eat?', placeholder: 'Marufuku Ramen' },
+  { key: 'cooked', label: 'I cooked', prompt: 'What did you cook?', placeholder: 'Scallion pancakes' },
   { key: 'watched', label: 'I watched', prompt: 'What did you watch?', placeholder: 'Dune 3' },
   { key: 'read', label: 'I read', prompt: 'What did you read?', placeholder: 'Project Hail Mary' },
   { key: 'went', label: 'I went', prompt: 'Where did you go?', placeholder: 'Sausalito by ferry' },
-  { key: 'made', label: 'I made', prompt: 'What did you make?', placeholder: 'Scallion pancakes' },
+  { key: 'made', label: 'I made', prompt: 'What did you make?', placeholder: 'A lopsided mug' },
   { key: 'bought', label: 'I bought', prompt: 'What did you buy?', placeholder: 'A secondhand pasta roller' },
   { key: 'played', label: 'I played', prompt: 'What did you play?', placeholder: 'A very competitive round of Codenames' },
   { key: 'listened', label: 'I listened', prompt: 'What was on repeat?', placeholder: 'Our fog-run playlist' },
@@ -67,7 +68,7 @@ export function postSummary(post: Pick<Post, 'activity' | 'body' | 'attachments'
   return parts.filter(Boolean).join('. ');
 }
 
-export const kindLabel = (kind: Post['kind']) => POST_KINDS.find((k) => k.key === kind)?.label ?? 'Update';
+export const kindLabel = (kind: Post['kind']) => POST_KINDS.find((k) => k.key === kind)?.label ?? 'Tea';
 
 /** Only the author edits; the author or a bubble admin deletes. The server enforces the same rules. */
 export const canEdit = (item: { authorId: string }, userId: string) => item.authorId === userId;

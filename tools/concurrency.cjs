@@ -120,6 +120,34 @@ async function main() {
     const stored = (await admin.query("select count(*)::int as n from bubble_private.messages where body = 'retry' and sender_id = $1", [uid(2)])).rows[0].n;
     assert.equal(stored, 1, 'a retried send creates one message');
 
+    // Two members open the bubble at the same moment on a new day: they get the same question.
+    const listBubble = (await admin.query("insert into bubble_private.bubbles (name, created_by) values ('Race Test', $1) returning id", [uid(1)])).rows[0].id;
+    await admin.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [listBubble, uid(1), uid(2)]);
+    await begin(a, 1);
+    await begin(b, 2);
+    const askedA = (await a.query("select public.list_questions('UTC', $1) -> 0 ->> 'id' as id", [listBubble])).rows[0].id;
+    const askedBPending = b.query("select public.list_questions('UTC', $1) -> 0 ->> 'id' as id", [listBubble]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await a.query('commit');
+    const askedB = (await askedBPending).rows[0].id;
+    await b.query('commit');
+    assert.ok(askedA, 'there is a question');
+    assert.equal(askedB, askedA, 'everyone gets the same question');
+
+    // Two members pick at the same moment: the ranking counts both.
+    const items = (await admin.query("insert into bubble_private.list_items (bubble_id, category, title, added_by) select $1, 'food', t, $2 from unnest(array['One', 'Two', 'Three']) t returning id", [listBubble, uid(1)])).rows.map((r) => r.id);
+    await begin(a, 1);
+    await begin(b, 2);
+    const pickA = await attempt(a, 'select public.pick_list_item($1, $2)', [items[0], items[1]]);
+    const pickBPending = attempt(b, 'select public.pick_list_item($1, $2)', [items[2], items[0]]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await a.query('commit');
+    const pickB = await pickBPending;
+    await b.query('commit');
+    assert.deepEqual([pickA, pickB], ['ok', 'ok'], 'both picks are accepted');
+    const order = (await admin.query('select title from bubble_private.list_items where bubble_id = $1 order by score desc', [listBubble])).rows.map((r) => r.title);
+    assert.deepEqual(order, ['Three', 'One', 'Two'], 'the ranking takes both picks into account');
+
     console.log('concurrency checks passed');
   } finally {
     await a.end();

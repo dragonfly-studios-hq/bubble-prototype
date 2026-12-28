@@ -1,7 +1,6 @@
 import { toBubbleError, type PlanCover } from '@bubble/shared';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +9,7 @@ import { pickPhoto } from '@/media/pick';
 import { transferFile } from '@/media/transfer';
 import { useSignedUrls } from '@/media/useSignedUrls';
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { CoverStatus } from './useCovers';
@@ -31,6 +31,7 @@ type Props = {
 
 /** One picture, or a wash while it loads. */
 export function CoverTile({ cover, selected, onPress, label }: { cover: PlanCover | null; selected?: boolean; onPress?: () => void; label: string }) {
+  const lines = useLines();
   const { urls } = useSignedUrls(cover ? [cover.path] : []);
   const url = cover ? urls[cover.path] : undefined;
   return (
@@ -40,13 +41,12 @@ export function CoverTile({ cover, selected, onPress, label }: { cover: PlanCove
       accessibilityState={{ selected: !!selected, busy: !cover }}
       disabled={!cover || !onPress}
       onPress={onPress}
-      style={[styles.tile, selected && styles.tileOn]}>
-      <LinearGradient colors={['#e9defa', '#f3ecfb']} style={StyleSheet.absoluteFill} />
+      style={[styles.tile, selected && lines.chosen]}>
       {url && cover ? <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit="cover" source={{ uri: url, cacheKey: cover.path }} style={StyleSheet.absoluteFill} /> : null}
       {!cover ? <ActivityIndicator color={colors.brand} /> : null}
       {selected ? (
         <View style={styles.check}>
-          <Icon name="checkmark" size={14} color="#fff" />
+          <Icon name="checkmark" size={14} color={colors.onBrand} />
         </View>
       ) : null}
     </Pressable>
@@ -130,8 +130,7 @@ const styles = StyleSheet.create({
   body: { gap: 14, padding: 20 },
   footer: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth, gap: 4, paddingHorizontal: 20, paddingTop: 10 },
   title: { color: colors.ink, fontSize: 22, fontWeight: '700' },
-  tile: { alignItems: 'center', aspectRatio: 16 / 10, borderColor: 'transparent', borderRadius: 20, borderWidth: 3, justifyContent: 'center', overflow: 'hidden', width: '100%' },
-  tileOn: { borderColor: colors.ink },
+  tile: { alignItems: 'center', aspectRatio: 16 / 10, backgroundColor: colors.wash, borderColor: 'transparent', borderRadius: 20, borderWidth: 3, justifyContent: 'center', overflow: 'hidden', width: '100%' },
   check: { alignItems: 'center', backgroundColor: colors.ink, borderRadius: 13, height: 26, justifyContent: 'center', position: 'absolute', right: 10, top: 10, width: 26 },
   quiet: { color: colors.quiet, fontSize: 15 },
   error: { color: colors.danger, fontSize: 15 },

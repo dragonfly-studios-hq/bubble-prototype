@@ -20,7 +20,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   label: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,

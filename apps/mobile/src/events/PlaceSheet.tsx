@@ -6,6 +6,7 @@ import { toBubbleError, type PlaceResult } from '@bubble/shared';
 
 import { places } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { useLines } from '@/ui/useLines';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { PlaceSlot } from './form';
@@ -33,6 +34,7 @@ export function PlaceSheet({ open, initial, onSave, onClose }: Props) {
 const pinned = (place: PlaceSlot | null) => place?.lat !== undefined && place.lng !== undefined;
 
 function Form({ initial, onSave, onClose }: Omit<Props, 'open'>) {
+  const lines = useLines();
   const [query, setQuery] = useState(initial?.label ?? '');
   const [picked, setPicked] = useState<PlaceSlot | null>(initial);
   const [results, setResults] = useState<PlaceResult[]>([]);
@@ -113,7 +115,7 @@ function Form({ initial, onSave, onClose }: Omit<Props, 'open'>) {
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               onPress={() => choose(result)}
-              style={[styles.result, on && styles.resultOn]}>
+              style={[styles.result, on && [styles.resultOn, lines.chosen]]}>
               <View style={styles.flex}>
                 <Text numberOfLines={1} style={styles.resultName}>
                   {result.name}
@@ -153,7 +155,7 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 22, fontWeight: '700' },
   search: {
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
   results: { gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
   result: {
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderColor: colors.edge,
     borderRadius: 14,
     borderWidth: 1,
@@ -177,7 +179,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  resultOn: { borderColor: colors.ink, borderWidth: 2 },
+  resultOn: { borderWidth: 2 },
   resultName: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   resultAddress: { color: colors.quiet, fontSize: 14 },
   error: { color: colors.danger, fontSize: 15 },

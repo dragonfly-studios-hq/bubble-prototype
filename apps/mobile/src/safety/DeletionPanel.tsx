@@ -72,5 +72,5 @@ export function DeletionPanel() {
 }
 
 const styles = StyleSheet.create({
-  error: { color: '#b3261e', fontSize: 15 },
+  error: { color: colors.danger, fontSize: 15 },
 });

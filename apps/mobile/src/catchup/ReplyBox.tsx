@@ -54,7 +54,7 @@ export function ReplyBox({ inputLabel, sendLabel, placeholder, onSend, onSent }:
           disabled={!text || action.busy}
           onPress={send}
           style={({ pressed }) => [styles.send, (!text || action.busy || pressed) && styles.dim]}>
-          {action.busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendLabel}>Send</Text>}
+          {action.busy ? <ActivityIndicator color={colors.onBrand} /> : <Text style={styles.sendLabel}>Send</Text>}
         </Pressable>
       </View>
       {action.problem ? (
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   row: { alignItems: 'flex-end', flexDirection: 'row', gap: 8 },
   input: { backgroundColor: colors.canvas, borderRadius: 18, color: colors.ink, flex: 1, fontSize: 16, maxHeight: 120, minHeight: 44, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 },
   send: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, height: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  sendLabel: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  sendLabel: { color: colors.onBrand, fontSize: 15, fontWeight: '700' },
   dim: { opacity: 0.5 },
   error: { color: colors.danger, fontSize: 14 },
 });

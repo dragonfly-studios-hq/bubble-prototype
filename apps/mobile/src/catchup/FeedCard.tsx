@@ -14,7 +14,7 @@ export function FeedCard({ item, children }: { item: CatchUpItem; children: Reac
   return (
     <View style={styles.post}>
       <View style={styles.head}>
-        <Avatar initial={initialOf(item.author.displayName)} size={40} />
+        <Avatar initial={initialOf(item.author.displayName)} seed={item.author.userId} size={40} />
         <View style={styles.who}>
           <Text accessibilityLabel={bylineLabel(item)} numberOfLines={2} style={styles.byline}>
             <Text style={styles.name}>{who}</Text>
@@ -29,7 +29,7 @@ export function FeedCard({ item, children }: { item: CatchUpItem; children: Reac
 }
 
 const styles = StyleSheet.create({
-  post: { backgroundColor: '#fff', borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, gap: 12, paddingBottom: 16, paddingHorizontal: 16, paddingTop: 16 },
+  post: { backgroundColor: colors.card, borderBottomColor: colors.edge, borderBottomWidth: StyleSheet.hairlineWidth, gap: 12, paddingBottom: 16, paddingHorizontal: 16, paddingTop: 16 },
   head: { alignItems: 'center', flexDirection: 'row', gap: 10 },
   who: { flex: 1, gap: 1 },
   byline: { flexShrink: 1 },

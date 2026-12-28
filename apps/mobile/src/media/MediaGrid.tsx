@@ -12,7 +12,7 @@ import { useSignedUrls } from './useSignedUrls';
  * A post's photos and videos as a tidy grid. Tapping a tile opens the viewer; nothing plays on its own.
  * Videos show a play tile with their length, since the file is only downloaded when someone opens it.
  */
-export function MediaGrid({ attachments }: { attachments: Attachment[] }) {
+export function MediaGrid({ attachments, onHold }: { attachments: Attachment[]; /** Pressing and holding a tile does what holding the message around it does. */ onHold?(index: number): void }) {
   const { urls, failed, reload } = useSignedUrls(attachments.map((item) => item.path));
   const [open, setOpen] = useState<number | null>(null);
   if (attachments.length === 0) return null;
@@ -30,6 +30,8 @@ export function MediaGrid({ attachments }: { attachments: Attachment[] }) {
             key={item.id}
             accessibilityRole="button"
             accessibilityLabel={label}
+            delayLongPress={280}
+            onLongPress={onHold && (() => onHold(index))}
             onPress={() => (url || video ? setOpen(index) : reload())}
             style={[styles.tile, wide ? styles.single : styles.half, columns === 'three' && index === 0 && styles.tall]}>
             {video ? (
@@ -67,7 +69,7 @@ const styles = StyleSheet.create({
   half: { aspectRatio: 1, flexBasis: '49%', flexGrow: 1 },
   tall: { flexBasis: '100%', aspectRatio: undefined, height: 118 },
   fill: { flex: 1 },
-  video: { alignItems: 'center', backgroundColor: colors.ink, flex: 1, justifyContent: 'center', gap: 4 },
-  play: { color: '#fff', fontSize: 28 },
-  length: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  video: { alignItems: 'center', backgroundColor: colors.night, flex: 1, justifyContent: 'center', gap: 4 },
+  play: { color: colors.onNight, fontSize: 28 },
+  length: { color: colors.onNight, fontSize: 13, fontWeight: '600' },
 });

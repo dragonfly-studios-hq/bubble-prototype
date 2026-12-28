@@ -3,12 +3,13 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAgentOn } from '@/agent/useAgent';
 import { formatWhen } from '@/feed/rules';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
 import { Divider } from '@/ui/Divider';
-import { Backdrop } from '@/ui/Glass';
+import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { ScreenTitle } from '@/ui/ScreenTitle';
 import { initialOf, threadPreviewLine, unreadLabel } from '@/messages/rules';
@@ -18,6 +19,7 @@ import { useInbox } from '@/messages/useInbox';
 export default function Inbox() {
   const router = useRouter();
   const inbox = useInbox();
+  const agentOn = useAgentOn();
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(
@@ -51,6 +53,15 @@ export default function Inbox() {
           </Pressable>
         }
       />
+      {agentOn ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Ask bubbled" onPress={() => router.push('/agent')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Icon name="bubbles.and.sparkles" size={26} color={colors.ink} />
+          <View style={styles.text}>
+            <Text style={styles.name}>bubbled</Text>
+            <Text style={styles.preview}>Ask me to remind you of something</Text>
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
   return (
@@ -85,7 +96,7 @@ export default function Inbox() {
               accessibilityLabel={`${item.other.displayName}, ${item.unread > 0 ? `${unreadLabel(item.unread)}, ` : ''}${threadPreviewLine(item)}`}
               onPress={() => router.push({ pathname: '/messages/[userId]', params: { userId: item.other.userId } })}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <Avatar initial={initialOf(item.other.displayName)} />
+              <Avatar initial={initialOf(item.other.displayName)} seed={item.other.userId} />
               <View style={styles.text}>
                 <View style={styles.top}>
                   <Text numberOfLines={1} style={[styles.name, item.unread > 0 && styles.bold]}>

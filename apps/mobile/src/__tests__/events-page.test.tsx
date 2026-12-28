@@ -29,21 +29,21 @@ describe('Plans page', () => {
     mockAccount.bubbles = [];
     render(<Events />);
     expect(await screen.findByText('Join or create a bubble to plan something.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('plans straight away in the only bubble', async () => {
     mockAccount.bubbles = [{ id: B1, name: 'Book club' }];
     render(<Events />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create plan' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Make a plan' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B1 } });
   });
 
   it('asks which bubble when there are several', async () => {
     mockAccount.bubbles = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
     render(<Events />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Create plan' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Make a plan' }));
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Plan in Hiking' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });

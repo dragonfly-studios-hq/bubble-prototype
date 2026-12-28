@@ -68,7 +68,7 @@ describe('what a notification says and where it leads', () => {
     });
     expect(describeNotification(note({ kind: 'invitation', postId: null }))).toMatchObject({
       title: 'Cara invited you to Book club',
-      href: '/join',
+      href: '/',
     });
     const event = { id: 'e1', title: 'Picnic', startsAt: '2030-06-01T18:00:00Z', timeZone: 'UTC' };
     expect(describeNotification(note({ kind: 'reminder', detail: '1h', event, actor: null }))).toMatchObject({
@@ -107,9 +107,19 @@ describe('what a notification says and where it leads', () => {
     expect(pushDestination({ kind: 'event_updated' })).toBe('/notifications');
   });
 
+  it('says a chat has new messages without saying what', () => {
+    expect(describeNotification(note({ kind: 'chat', postId: null, replyId: null }))).toEqual({
+      title: 'New messages in Book club',
+      detail: null,
+      href: { pathname: '/feed/[id]', params: { id: 'b1' } },
+    });
+  });
+
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
-    expect(pushDestination({ kind: 'invitation' })).toBe('/join');
+    expect(pushDestination({ kind: 'invitation' })).toBe('/');
+    expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b1' } });
+    expect(pushDestination({ kind: 'chat' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');
     expect(pushDestination({ kind: 'surprise' })).toBeNull();
@@ -130,7 +140,8 @@ describe('notifications screen', () => {
     fireEvent.press(await screen.findByLabelText('Unread, Cara replied to you, Book club'));
     expect(mockApi.markNotificationsRead).toHaveBeenCalledWith(['n1']);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p1' } });
-    await waitFor(() => expect(screen.queryByText('Mark all as read')).toBeNull());
+    // Compared as a boolean: printing a whole element on the first try can use up the wait on a busy computer.
+    await waitFor(() => expect(screen.queryByText('Mark all as read') === null).toBe(true));
   });
 
   it('marks everything read', async () => {

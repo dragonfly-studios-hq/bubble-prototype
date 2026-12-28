@@ -16,7 +16,7 @@ import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
-import { Backdrop, Glass } from '@/ui/Glass';
+import { Backdrop, Card } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { useAction } from '@/ui/useAction';
 
@@ -157,7 +157,7 @@ function Form({ event }: { event: EventDetail }) {
       <SafeAreaView edges={['bottom']} style={styles.flex}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
           <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-            <Glass style={styles.card}>
+            <Card style={styles.card}>
               <Field label="Title" maxLength={120} onChangeText={setTitle} placeholder="Saturday brunch" value={title} />
 
               <Divider />
@@ -274,7 +274,7 @@ function Form({ event }: { event: EventDetail }) {
 
               <Divider />
               <Field label="Notes (optional)" maxLength={1000} multiline onChangeText={setNote} placeholder="Parking, what to bring…" value={note} />
-            </Glass>
+            </Card>
 
             {problem ? (
               <Text accessibilityRole="alert" style={styles.error}>
