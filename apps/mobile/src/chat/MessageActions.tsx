@@ -27,7 +27,7 @@ export function useMessageActions({ refresh, setReactions, removed }: Source) {
     [run, refresh, setReactions],
   );
   const confirmDelete = (message: ChatMessage) =>
-    Alert.alert('Delete this message?', message.thread ? 'It disappears for everyone, and the replies to it move to the chat.' : 'It disappears for everyone in the bubble.', [
+    Alert.alert(message.plan ? 'Take this card out of the chat?' : 'Delete this message?', message.plan ? 'The plan itself stays in Plans.' : message.thread ? 'It disappears for everyone, and the replies to it move to the chat.' : 'It disappears for everyone in the bubble.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -50,22 +50,30 @@ export function MessageActions({ bubble, userId, actions, onThread }: Props) {
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [sharing, setSharing] = useState<ChatUpdate | null>(null);
   const { menu, setMenu, react, confirmDelete } = actions;
+  const mine = menu?.senderId === userId;
+  // Somebody else's card is theirs to file: you can answer it, react or report it.
+  const words = menu && !menu.bet && !menu.update && !menu.plan;
   return (
     <>
       <MessageMenu
         canDelete={menu !== null && (menu.senderId === userId || bubble.role === 'admin')}
         message={menu}
-        mine={menu?.senderId === userId}
+        mine={mine}
         onAnswer={onThread && menu ? () => onThread(menu.id) : undefined}
+        onPrivate={
+          menu && !mine && !bubble.merge
+            ? () => router.push({ pathname: '/messages/[userId]', params: { userId: menu.senderId, chatId: menu.id, about: `${menu.senderName}’s ${words ? 'message' : 'card'}` } })
+            : undefined
+        }
         onClose={() => setMenu(null)}
         onDelete={() => menu && confirmDelete(menu)}
         onList={
-          menu && !menu.bet && !menu.update && !bubble.merge && fitsList(menu.body)
+          menu && words && !bubble.merge && fitsList(menu.body)
             ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
             : undefined
         }
         onKeep={
-          menu && !menu.lore && !bubble.merge
+          menu && !menu.lore && !menu.plan && !bubble.merge && (mine || !menu.update)
             ? () =>
                 router.push({
                   pathname: '/keep/[bubbleId]',

@@ -16,7 +16,7 @@ import { ReportSheet } from '@/safety/ReportSheet';
 import { sendBlockReason } from '@/messages/rules';
 import { useConversation } from '@/messages/useConversation';
 
-type Params = { userId: string; postId?: string; replyId?: string; about?: string };
+type Params = { userId: string; postId?: string; replyId?: string; chatId?: string; about?: string };
 
 export default function Conversation() {
   const params = useLocalSearchParams<Params>();
@@ -27,9 +27,9 @@ export default function Conversation() {
   const block = useAction();
   const [refreshing, setRefreshing] = useState(false);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
-  // A private reply starts from a post or reply; sending, or dropping it, makes later messages ordinary.
+  // A private reply starts from a post, a reply or a chat message; sending, or dropping it, makes later messages ordinary.
   const [replyingTo, setReplyingTo] = useState<PrivateReply | null>(
-    params.postId || params.replyId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, label: params.about ?? 'this post' } : null,
+    params.postId || params.replyId || params.chatId ? { postId: params.postId ?? null, replyId: params.replyId ?? null, chatId: params.chatId ?? null, label: params.about ?? 'this post' } : null,
   );
 
   const { thread } = convo;

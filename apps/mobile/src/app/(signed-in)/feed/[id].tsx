@@ -37,6 +37,12 @@ export default function BubbleScreen() {
   const { activity, refresh: refreshActivity } = useBubbleActivity();
   const [tab, setTab] = useState<BubbleTab>(asTab(asked));
   const [focused, setFocused] = useState(false);
+  // Making a plan comes back here and asks for the chat.
+  const [shownFor, setShownFor] = useState(asked);
+  if (asked !== shownFor) {
+    setShownFor(asked);
+    setTab(asTab(asked));
+  }
   const { down, refresh: refreshDown, change: setDown } = useDown(id);
   const now = useNow();
 

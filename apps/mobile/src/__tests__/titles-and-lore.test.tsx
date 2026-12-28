@@ -65,7 +65,7 @@ const sunday = (overrides: Partial<Sunday> = {}): Sunday => ({
 });
 const season = (overrides: Partial<Season> = {}): Season => ({ number: 1, from: '2030-01-01T19:00:00Z', to: '2030-02-26T19:00:00Z', marks: [true, true, false, true, true, true, false, true], gatherings: 9, photos: 212, titles: [settled({ from: null }), settled({ key: 'late', holder: ME, from: null })], ...overrides });
 const lore = (id: string, overrides: Partial<Lore> = {}): Lore => ({ id, bubbleId: 'b-1', text: 'I’ll be there in five.', context: 'Arrived 94 minutes later', saidBy: DEV, addedBy: ANA, saidAt: '2030-03-01T12:00:00Z', createdAt: '2030-03-02T12:00:00Z', canRemove: true, attachments: [], ...overrides });
-const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update: null, attachments: [], ...overrides });
+const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update: null, plan: null, attachments: [], ...overrides });
 
 const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 const pickLabel = (label: string): typeof ActionSheetIOS.showActionSheetWithOptions => (options, callback) => callback(options.options.indexOf(label));

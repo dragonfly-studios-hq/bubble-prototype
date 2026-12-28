@@ -29,7 +29,7 @@ const bubble = (id: string, name: string): Bubble => ({ id, name, description: '
 const theme = themeOf('b-1', look);
 const update: ChatUpdate = { postId: 'p-1', type: 'read', title: 'Dune', body: 'Sand everywhere', rating: 5, attachments: [] };
 const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({
-  id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-me', senderName: 'Ada', body: 'Dune', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update, attachments: [], ...overrides,
+  id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-me', senderName: 'Ada', body: 'Dune', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update, plan: null, attachments: [], ...overrides,
 });
 
 beforeEach(() => {

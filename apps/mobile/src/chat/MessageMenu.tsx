@@ -15,6 +15,8 @@ type Props = {
   onReact(key: ReactionKey, on: boolean): void;
   /** Left out inside a thread, where the text field already answers. */
   onAnswer?(): void;
+  /** Answers only the person who said it; for somebody else's message. */
+  onPrivate?(): void;
   /** Shares a card with your other bubbles; only for whoever made it. */
   onShare?(): void;
   /** Puts it on the List; left out when the message couldn't be the name of something. */
@@ -26,7 +28,7 @@ type Props = {
 };
 
 /** What you can do with one message, opened by pressing and holding it. */
-export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onShare, onList, onKeep, onDelete, onReport }: Props) {
+export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onPrivate, onShare, onList, onKeep, onDelete, onReport }: Props) {
   const lines = useLines();
   const { bottom } = useSafeAreaInsets();
   const pick = (run: () => void) => () => {
@@ -57,6 +59,7 @@ export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnsw
             })}
           </View>
           {onAnswer ? <Row label="Reply in a thread" onPress={pick(onAnswer)} /> : null}
+          {onPrivate ? <Row label="Reply privately" onPress={pick(onPrivate)} /> : null}
           {onShare ? <Row label="Share to other bubbles" onPress={pick(onShare)} /> : null}
           {onList ? <Row label="Put it on the List" onPress={pick(onList)} /> : null}
           {onKeep ? <Row label="Make it Lore" onPress={pick(onKeep)} /> : null}

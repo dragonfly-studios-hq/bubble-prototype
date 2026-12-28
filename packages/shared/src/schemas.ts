@@ -629,11 +629,11 @@ export const dmThread = z.object({
 });
 /** What a private reply was about, resolved under your current access; unavailable when it was deleted or you lost access. */
 export const dmSource = z.discriminatedUnion('available', [
-  z.object({ kind: z.enum(['post', 'reply']), available: z.literal(false) }),
+  z.object({ kind: z.enum(['post', 'reply', 'chat']), available: z.literal(false) }),
   z.object({
-    kind: z.enum(['post', 'reply']),
+    kind: z.enum(['post', 'reply', 'chat']),
     available: z.literal(true),
-    postId: id,
+    postId: id.nullable(),
     replyId: id.nullable(),
     bubbleId: id,
     bubbleName: z.string(),
@@ -712,6 +712,8 @@ export const chatMessage = z.object({
   lore: z.boolean(),
   bet: bet.nullable(),
   update: chatUpdate.nullable(),
+  /** A plan made in this bubble. */
+  plan: eventSummary.nullable(),
   attachments: z.array(attachment),
 });
 /** A thread, oldest first. The first message is missing if you can't read it. */
@@ -974,8 +976,8 @@ export const introductionAnswer = z.object({
 });
 /** `stillConnected` is true when you also share a bubble, so you can keep messaging. */
 export const removeConnectionResult = z.object({ userId: id, stillConnected: z.boolean() });
-/** A message the sender chose to start from a post or a reply. Both ids are optional; a reply implies its post. */
-export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
+/** A message the sender chose to start from a post, a reply or a chat message. Set one; a reply implies its post. */
+export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish(), chatId: id.nullish() });
 
 // The List: one ranking a bubble builds together, kept in five parts because a film and a taco can't be compared.
 export const listCategory = z.enum(['food', 'watch', 'books', 'music', 'places', 'other']);

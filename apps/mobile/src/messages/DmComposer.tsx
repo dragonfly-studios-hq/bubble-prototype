@@ -2,12 +2,12 @@ import { api } from '@/lib/supabase';
 import { AnswerBar } from './AnswerBar';
 import { Composer } from './Composer';
 
-export type PrivateReply = { postId: string | null; replyId: string | null; label: string };
+export type PrivateReply = { postId: string | null; replyId: string | null; chatId: string | null; label: string };
 
 type Props = {
   recipientId: string;
   recipientName: string;
-  /** Set when this message answers a post or a reply; the person can drop it to send an ordinary message. */
+  /** Set when this message answers a post, a reply or a chat message; the person can drop it to send an ordinary message. */
   replyingTo: PrivateReply | null;
   onDropReply(): void;
   onSent(sent: Awaited<ReturnType<typeof api.sendDm>>): void;
@@ -19,7 +19,7 @@ export function DmComposer({ recipientId, recipientName, replyingTo, onDropReply
     <Composer
       target={{ recipientId }}
       name={recipientName}
-      scope={`${replyingTo?.postId ?? ''}|${replyingTo?.replyId ?? ''}`}
+      scope={`${replyingTo?.postId ?? ''}|${replyingTo?.replyId ?? ''}|${replyingTo?.chatId ?? ''}`}
       context={
         replyingTo ? (
           <AnswerBar
@@ -30,7 +30,7 @@ export function DmComposer({ recipientId, recipientName, replyingTo, onDropReply
         ) : null
       }
       onSend={async (draft) => {
-        const source = replyingTo ? { postId: replyingTo.postId, replyId: replyingTo.replyId } : null;
+        const source = replyingTo ? { postId: replyingTo.postId, replyId: replyingTo.replyId, chatId: replyingTo.chatId } : null;
         onSent(await api.sendDm({ recipientId, ...draft, source }));
         if (replyingTo) onDropReply();
       }}

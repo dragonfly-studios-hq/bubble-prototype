@@ -1,4 +1,4 @@
-import type { Bet, ChatMessage, ReactionKey } from '@bubble/shared';
+import type { Bet, ChatMessage, EventSummary, ReactionKey } from '@bubble/shared';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { UpdateCard } from '@/updates/UpdateCard';
 import { Avatar } from '@/ui/Avatar';
 import { Faces } from '@/ui/Faces';
 import { useLines } from '@/ui/useLines';
+import { PlanCard } from './PlanCard';
 import { chatSummary, chatTime, repliesLine, type Row } from './rules';
 
 type Props = {
@@ -41,12 +42,13 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
   });
   const answer = message.replyTo && message.replyTo.id !== rootId ? message.replyTo : null;
   const { thread } = message;
+  const card = !!(message.bet || message.update || message.plan);
   return (
-    <View style={(first || message.bet || message.update) && styles.first}>
+    <View style={(first || card) && styles.first}>
       {time ? <Text style={styles.time}>{time}</Text> : null}
       <View style={[styles.line, mine && styles.lineMine]}>
         {mine ? null : <View style={styles.face}>{last ? <Avatar initial={initialOf(message.senderName)} seed={message.senderId} size={30} /> : null}</View>}
-        <View style={[styles.column, mine && styles.columnMine, (message.bet || message.update) && styles.wide]}>
+        <View style={[styles.column, mine && styles.columnMine, card && styles.wide]}>
           {message.bet ? <Text style={styles.name}>{mine ? 'You' : message.senderName} called it</Text> : first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
           {message.bet ? (
             <View style={styles.bet}>
@@ -54,6 +56,8 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
             </View>
           ) : message.update ? (
             <UpdateCard name={mine ? 'You' : message.senderName} onHold={onMenu} theme={theme} update={message.update} />
+          ) : message.plan ? (
+            <PlanCard message={message as ChatMessage & { plan: EventSummary }} name={mine ? 'You' : message.senderName} onChange={onChange} onHold={onMenu} onStale={onStale} theme={theme} />
           ) : (
           <Pressable
             accessibilityRole="button"

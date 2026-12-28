@@ -474,12 +474,12 @@ export function createApi(client: RpcClient) {
         s.dmConversation,
       ),
     /** Text and/or ready files (see beginDmUpload). Retrying with the same requestId sends once.
-     *  `source` marks a private reply to a post or a reply. */
+     *  `source` marks a private reply to a post, a reply or a chat message. */
     sendDm: async (input: {
       recipientId: string;
       body: string;
       mediaIds?: string[];
-      source?: { postId?: string | null; replyId?: string | null } | null;
+      source?: { postId?: string | null; replyId?: string | null; chatId?: string | null } | null;
       requestId: string;
     }) => {
       const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
@@ -492,6 +492,7 @@ export function createApi(client: RpcClient) {
           p_request: parseInput(s.requestId, input.requestId),
           p_source_post: source?.postId ?? null,
           p_source_reply: source?.replyId ?? null,
+          p_source_chat: source?.chatId ?? null,
           p_media: mediaIds,
         },
         s.sentDm,

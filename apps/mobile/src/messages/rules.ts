@@ -35,7 +35,7 @@ export function sendBlockReason(thread: DmThread): string | null {
 /** The quote shown above a private reply, or null for an ordinary message. */
 export function sourceQuote(source: DmSource | null): { heading: string; excerpt: string | null } | null {
   if (!source) return null;
-  const what = source.kind === 'reply' ? 'reply' : 'post';
+  const what = source.kind === 'chat' ? 'message' : source.kind;
   if (!source.available) return { heading: `Replying to a ${what} that’s no longer available`, excerpt: null };
   return {
     heading: `Replying to ${source.authorName}’s ${what} in ${source.bubbleName}`,

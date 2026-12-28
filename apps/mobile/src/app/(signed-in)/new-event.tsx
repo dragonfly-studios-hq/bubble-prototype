@@ -1,7 +1,7 @@
 import { schemas, type PlanCover } from '@bubble/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -29,6 +29,7 @@ import { CoverSheet, CoverTile } from '@/events/CoverSheet';
 import { DateSheet } from '@/events/DateSheet';
 import { AddRow, Divider, Section } from '@/events/FormParts';
 import { tomorrow } from '@/events/PickerRows';
+import { titleIdeas } from '@/events/read';
 import { PlaceSheet } from '@/events/PlaceSheet';
 import { addDays, COMMON_ZONES, deviceTimeZone, formatDeadline } from '@/events/rules';
 import { MIN_DESCRIPTION, useAutofill } from '@/events/useAutofill';
@@ -107,6 +108,7 @@ export default function NewPlan() {
     changed(set)(value);
   };
 
+  const ideas = titleIdeas(description);
   const placePoll = kind === 'in_person' && places.length > 1;
   const datePoll = slots.length > 1;
   const polling = datePoll || placePoll;
@@ -150,7 +152,7 @@ export default function NewPlan() {
     const inPerson = kind === 'in_person';
     const input = {
       bubbleId,
-      title: title.trim() || titleFromDescription(description),
+      title: title.trim() || ideas[0] || titleFromDescription(description),
       description,
       note,
       locationKind: kind,
@@ -181,11 +183,11 @@ export default function NewPlan() {
       return;
     }
     setFieldProblem(null);
-    let eventId: string | null = null;
     const ok = await action.run(async () => {
-      eventId = (await api.createEvent(input)).id;
+      await api.createEvent(input);
     });
-    if (ok && eventId) router.replace({ pathname: '/event/[eventId]', params: { eventId } });
+    // Back to the chat, where the plan is now a card.
+    if (ok) router.dismissTo({ pathname: '/feed/[id]', params: { id: bubbleId, tab: 'chat' } });
   }
 
   const problem = fieldProblem ?? action.problem;
@@ -219,7 +221,28 @@ export default function NewPlan() {
                   </Pressable>
                 </View>
               ) : null}
-              <Field label="Title" maxLength={120} onChangeText={edits('title', setTitle)} placeholder="Optional" value={title} />
+              {ideas.length > 0 && (title === '' || ideas.includes(title)) ? (
+                <View accessibilityLabel="Title ideas" style={styles.ideas}>
+                  {ideas.map((idea) => {
+                    const on = idea === title;
+                    return (
+                      <Pressable
+                        key={idea}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Use the title ${idea}`}
+                        accessibilityState={{ selected: on }}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          edits('title', setTitle)(on ? '' : idea);
+                        }}
+                        style={({ pressed }) => [styles.idea, on && styles.ideaOn, pressed && styles.dim]}>
+                        <Text style={[styles.ideaText, on && styles.ideaTextOn]}>{idea}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <Field label="Title" maxLength={120} onChangeText={edits('title', setTitle)} placeholder={ideas[0] ?? 'Optional'} value={title} />
 
               <Pressable accessibilityRole="button" accessibilityLabel={cover ? 'Change cover' : 'Add a cover'} onPress={openCovers} style={styles.coverRow}>
                 {cover ? (
@@ -413,6 +436,12 @@ const styles = StyleSheet.create({
   status: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: -6 },
   statusText: { flex: 1 },
   undo: { color: colors.ink, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  idea: { backgroundColor: colors.wash, borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 14 },
+  ideaOn: { backgroundColor: colors.ink },
+  ideaText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  ideaTextOn: { color: colors.canvas },
+  dim: { opacity: 0.7 },
   coverRow: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 44 },
   thumb: { borderRadius: 10, height: 40, overflow: 'hidden', width: 64 },
   menus: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

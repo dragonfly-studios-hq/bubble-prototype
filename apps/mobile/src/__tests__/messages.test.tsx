@@ -231,7 +231,7 @@ describe('conversation screen', () => {
     expect(await screen.findByText('Replying privately to Cara’s post. Only Cara will see this.')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Message Cara'), 'Count me in');
     fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(mockApi.sendDm).toHaveBeenCalledWith(expect.objectContaining({ source: { postId: 'p-1', replyId: null } })));
+    await waitFor(() => expect(mockApi.sendDm).toHaveBeenCalledWith(expect.objectContaining({ source: { postId: 'p-1', replyId: null, chatId: null } })));
     await waitFor(() => expect(screen.queryByText(/Replying privately/)).toBeNull());
   });
 

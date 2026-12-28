@@ -59,7 +59,7 @@ jest.mock('react-native-maps', () => {
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
-    useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
+    useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
     useLocalSearchParams: () => ({ bubbleId: '00000000-0000-4000-8000-00000000b001', eventId: '00000000-0000-4000-8000-00000000e001' }),
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
     Stack: { Screen: () => null },
@@ -69,6 +69,7 @@ jest.mock('expo-router', () => {
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}` }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u-me' } } }) }));
@@ -261,7 +262,7 @@ describe('new event form', () => {
     fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
     addPlace('Luigi’s');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: '00000000-0000-4000-8000-00000000e001' } }));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: '00000000-0000-4000-8000-00000000b001', tab: 'chat' } }));
     const sent = mockApi.createEvent.mock.calls[0]![0];
     expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Dinner', locationKind: 'in_person', place: 'Luigi’s', link: null, choices: [], time: '18:00' });
     expect(sent.dates).toHaveLength(1);
@@ -485,19 +486,34 @@ describe('new event form', () => {
       }
     });
 
-    it('stays quiet when the service is not set up or fails', async () => {
+    it('offers titles as you type, and uses the first one when you skip it', async () => {
+      mockApi.createEvent.mockResolvedValue(detail());
+      render(<NewEvent />);
+      fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch on Saturday');
+      fireEvent.press(screen.getByRole('button', { name: 'Use the title Slow morning' }));
+      expect(screen.getByLabelText('Title').props.value).toBe('Slow morning');
+      fireEvent.press(screen.getByRole('button', { name: 'Use the title Slow morning' }));
+      addPlace('Tartine');
+      fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
+      await waitFor(() => expect(mockApi.createEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saturday brunch' })));
+    });
+
+    it('reads the day, time and place on the phone when the service is not set up or fails', async () => {
       fake();
       try {
         render(<NewEvent />);
         fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Saturday 11am');
         await settle();
         expect(mockAssist.autofill).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText(/Filled in|Filling in/)).toBeNull();
+        expect(await screen.findByText('Filled in dates and places')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Date option 1: Sat.*11:00/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Place option 1: Tartine' })).toBeTruthy();
         mockAssist.autofill.mockRejectedValue(new BubbleError('network', 'Wait a moment and try again.'));
         fireEvent.changeText(screen.getByLabelText('Describe your plan'), 'Brunch at Tartine Sunday 11am');
         await settle();
         expect(mockAssist.autofill).toHaveBeenCalledTimes(2);
-        expect(screen.queryByText(/Filled in|Filling in|Wait a moment/)).toBeNull();
+        expect(screen.getByRole('button', { name: /^Date option 1: Sun.*11:00/ })).toBeTruthy();
+        expect(screen.queryByText(/Filling in|Wait a moment/)).toBeNull();
       } finally {
         jest.useRealTimers();
       }

@@ -411,7 +411,7 @@ export type Database = {
 { Args: { "p_body": string,"p_bubble": string,"p_media"?: (string)[],"p_reply_to"?: string,"p_request": string }; Returns: Json
                            },
 "send_dm":
-{ Args: { "p_body": string,"p_media"?: (string)[],"p_recipient": string,"p_request": string,"p_source_post"?: string,"p_source_reply"?: string }; Returns: Json
+{ Args: { "p_body": string,"p_media"?: (string)[],"p_recipient": string,"p_request": string,"p_source_chat"?: string,"p_source_post"?: string,"p_source_reply"?: string }; Returns: Json
                            },
 "set_block":
 { Args: { "p_blocked": boolean,"p_user": string }; Returns: Json
