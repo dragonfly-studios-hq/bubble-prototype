@@ -1,6 +1,6 @@
 import { toBubbleError, type Album, type AlbumFile, type ReportTarget } from '@bubble/shared';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,7 +28,7 @@ const STEP = 30;
 
 /** A night, as everyone who was there saw it. */
 export default function AlbumScreen() {
-  const { eventId } = useLocalSearchParams<{ eventId: string }>();
+  const { eventId, add } = useLocalSearchParams<{ eventId: string; /** Open the photo picker straight away. */ add?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { account } = useAccount();
@@ -56,6 +56,12 @@ export default function AlbumScreen() {
   );
   useLive(['events'], load, album?.bubbleId);
   const adding = useAddToAlbum(eventId, album?.bubbleId, load);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!add || !album || asked.current) return;
+    asked.current = true;
+    if (album.open && albumSlots(album.files.length) > 0) void adding.choose(album.files.length);
+  }, [add, album, adding]);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const bubble = account?.bubbles.find((b) => b.id === album?.bubbleId);

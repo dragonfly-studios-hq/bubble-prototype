@@ -27,7 +27,7 @@ type Props = {
   /** Turns the plus into a menu of more than files. `choose` opens the photos, and is missing once no more fit. */
   onPlus?(choose: (() => void) | undefined): void;
   /** Shown just above the text while it is being written: something to do with it instead of sending it. */
-  offer?(draft: { body: string; files: PreparedFile[]; clear(): void }): ReactNode;
+  offer?(draft: { body: string; files: PreparedFile[]; /** The files that have arrived, and whether that is all of them. */ mediaIds: string[]; ready: boolean; clear(): void }): ReactNode;
   /** Colours of the send button. */
   tint?: { background: string; text: string };
   /** Sends the draft. Throwing keeps it in place to try again. */
@@ -89,7 +89,7 @@ export function Composer({ target, name, scope = '', context, tint, offer, onPlu
       {uploads.items.length > 0 ? (
         <AttachmentTray items={uploads.items} onPick={choose} onRetry={uploads.retry} onRemove={uploads.remove} />
       ) : null}
-      {offer?.({ body, files: uploads.items.map((item) => item.file), clear })}
+      {offer?.({ body, files: uploads.items.map((item) => item.file), mediaIds: uploads.mediaIds, ready: !uploads.uploading && !uploads.stuck, clear })}
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"

@@ -1,4 +1,4 @@
-import type { AlbumCard, AlbumFile, EventDetail } from '@bubble/shared';
+import type { AlbumCard, AlbumFile, EventDetail, EventSummary } from '@bubble/shared';
 
 import { listNames } from '@/hosting/rules';
 import { describeAttachments, isVideoFile } from '@/media/rules';
@@ -19,6 +19,13 @@ export function fillLine(card: Pick<AlbumCard, 'photos' | 'videos' | 'people' | 
   const from = card.people > 1 ? ` from ${card.people} people` : card.mine > 0 ? ' from you' : '';
   return `${describeAttachments(files)}${from}`;
 }
+
+/** Whether a plan's album is open: it opens when the plan starts. */
+export const hasStarted = (plan: Pick<EventSummary, 'status' | 'startsAt'>, now = Date.now()) => plan.status === 'confirmed' && plan.startsAt !== null && Date.parse(plan.startsAt) <= now;
+
+const FRESH = 7 * 24 * 60 * 60 * 1000;
+/** The album photos added now most likely belong in: the latest plan, if it was in the past week. */
+export const freshAlbum = (albums: AlbumCard[], now = Date.now()) => albums.find((album) => Date.parse(album.at) <= now && Date.parse(album.at) > now - FRESH) ?? null;
 
 export const nightLine = (at: string) => new Date(at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 

@@ -106,7 +106,7 @@ export function LoreTab({ bubble, userId, albumsOnly, onFold, onGone }: { bubble
           item.kind === 'lore' ? (
             <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
           ) : item.kind === 'album' ? (
-            <AlbumTile album={item.album} bubble={bubble} onPress={() => router.push({ pathname: '/album/[eventId]', params: { eventId: item.album.eventId } })} />
+            <AlbumTile album={item.album} bubble={bubble} onAdd={() => router.push({ pathname: '/album/[eventId]', params: { eventId: item.album.eventId, add: '1' } })} onPress={() => router.push({ pathname: '/album/[eventId]', params: { eventId: item.album.eventId } })} />
           ) : item.kind === 'merge' ? (
             <PastMergeRow merge={item.merge} onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: item.merge.id } })} />
           ) : (

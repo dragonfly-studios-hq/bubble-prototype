@@ -94,8 +94,7 @@ export function UpdateSheet({ bubble, theme, text, from, files, onClose, onMade 
     });
 
   const area = listFor(type);
-  const listed = area !== 'other' ? `Goes on the List under ${categoryLabel(area)}.` : rating ? 'Goes on the List.' : null;
-  const where = [listed, photos.length > 0 ? 'Photos join the albums.' : null].filter(Boolean).join(' ');
+  const listed = area !== 'other' ? `Goes on the List under ${categoryLabel(area)}.` : rating ? 'Goes on the List.' : 'Rate it to put it on the List.';
   const shown = problem ?? action.problem;
   return (
     <Modal animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet" visible>
@@ -159,7 +158,7 @@ export function UpdateSheet({ bubble, theme, text, from, files, onClose, onMade 
           ) : null}
           <View style={styles.send}>
             <Button busy={action.busy} disabled={title.trim() === ''} label="Spill it" onPress={share} />
-            {where ? <Text style={styles.where}>{where}</Text> : null}
+            {listed ? <Text style={styles.listed}>{listed}</Text> : null}
           </View>
         </ScrollView>
       </View>
@@ -181,6 +180,6 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 30, fontWeight: '700', letterSpacing: -0.6, paddingBottom: 4, paddingTop: 16 },
   details: { color: colors.ink, fontSize: 17, lineHeight: 23, minHeight: 48, paddingTop: 4, textAlignVertical: 'top' },
   send: { gap: 10 },
-  where: { color: colors.quiet, fontSize: 14, textAlign: 'center' },
+  listed: { color: colors.quiet, fontSize: 14, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 15 },
 });

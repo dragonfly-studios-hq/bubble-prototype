@@ -7,8 +7,8 @@ import Compare from '@/app/(signed-in)/compare/[bubbleId]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
 import QuestionScreen from '@/app/(signed-in)/question/[bubbleId]';
 import WriteQuestion from '@/app/(signed-in)/write-question/[bubbleId]';
-import { api } from '@/lib/supabase';
-import { filled, fitsList, standing } from '@/list/rules';
+import { api, media } from '@/lib/supabase';
+import { filled, fitsList, photoOf, standing, starsLine, takersOf } from '@/list/rules';
 import { answeredLine, askedWhen, cardFor, dayLabel, inOneLine, nextQuestion, tally } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
@@ -49,10 +49,20 @@ const bubble = (role: 'admin' | 'member', names = ['Mary', 'Dev']): Bubble => ({
   members: [{ userId: 'u-me', displayName: 'Ada', role }, ...names.map((displayName) => ({ userId: `u-${displayName.toLowerCase()}`, displayName, role: 'member' as const }))],
 });
 const item = (title: string, overrides: Partial<ListItem> = {}): ListItem => ({
-  id: `i-${title}`, category: 'food', title, rank: null, picks: 0, wins: 0, postId: null, createdAt: '2030-01-01T00:00:00Z', addedBy: { userId: 'u-mary', displayName: 'Mary' }, ...overrides,
+  id: `i-${title}`, category: 'food', title, rank: null, picks: 0, wins: 0, postId: null, createdAt: '2030-01-01T00:00:00Z', addedBy: { userId: 'u-mary', displayName: 'Mary' }, takes: [], ...overrides,
 });
 const mott = item('Mott', { rank: 1, picks: 5, wins: 4 });
 const joe = item('Joe', { rank: 2, picks: 3, wins: 1, addedBy: { userId: 'u-me', displayName: 'Ada' } });
+const take = (who: string, overrides: Partial<ListItem['takes'][number]> = {}): ListItem['takes'][number] => ({
+  postId: `p-${who}`, by: { userId: `u-${who.toLowerCase()}`, displayName: who }, body: '', rating: null, createdAt: '2030-01-01T00:00:00Z', attachments: [], ...overrides,
+});
+const dune = item('Dune', {
+  category: 'books',
+  takes: [
+    take('Dev', { rating: 4, body: 'Slow start', attachments: [{ id: 'f-1', path: 'b-1/f-1', contentType: 'image/jpeg', byteSize: 1, durationMs: null, width: 3, height: 4 }] }),
+    take('Mary', { rating: 5 }),
+  ],
+});
 const question = (overrides: Partial<Question> = {}): Question => ({
   id: 'q-1', bubbleId: 'b-1', day: '2030-01-02', open: true, kind: 'who', prompt: 'Who would you call at 3am?', author: null,
   options: [{ key: 'u-me', label: 'Ada' }, { key: 'u-dev', label: 'Dev' }, { key: 'u-mary', label: 'Mary' }], mine: null, answered: 1, answers: null, ...overrides,
@@ -74,6 +84,7 @@ beforeEach(() => {
   mockApi.listQuestions.mockResolvedValue([question()]);
   mockApi.listPastQuestions.mockResolvedValue([]);
   mockApi.getList.mockResolvedValue([]);
+  jest.mocked(media.signedUrls).mockResolvedValue({});
   alert.mockImplementation(() => undefined);
 });
 
@@ -87,6 +98,16 @@ describe('list rules', () => {
     expect(standing(mott)).toBe('Won 4 of 5');
     expect(standing(item('New'))).toBe('Not compared yet');
     expect([fitsList('Lucali'), fitsList('  '), fitsList('x'.repeat(81))]).toEqual([true, false, false]);
+  });
+});
+
+describe('what people said about a thing', () => {
+  it('sums it up in one line', () => {
+    expect(starsLine(dune)).toBe('★ 4.5 from 2 people');
+    expect(starsLine({ takes: [take('Dev', { rating: 4 })] })).toBe('★ 4');
+    expect(starsLine({ takes: [take('Dev')] })).toBeNull();
+    expect(takersOf(dune, 'u-dev')).toBe('You and Mary');
+    expect([photoOf(dune)?.id, photoOf(mott)]).toEqual(['f-1', null]);
   });
 });
 
@@ -175,6 +196,19 @@ describe('the List in a bubble', () => {
     sheet.mockImplementationOnce(pickLabel('Take it off the List'));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: /^Number 2/ })));
     expect(mockApi.removeListItem).toHaveBeenCalledWith('i-Joe');
+  });
+
+  it('opens what everyone said about a thing, and can still take it to a comparison', async () => {
+    mockApi.getList.mockResolvedValue([dune, item('Emma', { category: 'books' })]);
+    jest.mocked(media.signedUrls).mockResolvedValue({ 'b-1/f-1': 'https://files/f-1' });
+    render(<BubbleScreen />);
+    expect(await screen.findByText('★ 4.5 from 2 people · Dev and Mary')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'New, Dune, ★ 4.5 from 2 people' }));
+    expect(screen.getByText('Slow start')).toBeTruthy();
+    expect(screen.getByText('Really good')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Photo 1 of 1. Open' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rank it' })).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('adds a message from the chat', async () => {

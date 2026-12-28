@@ -3,11 +3,13 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { AlbumOffer } from '@/albums/AlbumOffer';
 import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import type { Theme } from '@/looks/looks';
 import { Composer } from '@/messages/Composer';
 import { colors } from '@/theme';
+import { draftFrom } from '@/updates/draft';
 import { Offer } from '@/updates/Offer';
 import { Button } from '@/ui/Button';
 import { AddSheet, type AddItem } from './AddSheet';
@@ -108,7 +110,12 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
       ) : null}
       <Composer
         name={bubble.merge ? 'everyone' : bubble.name}
-        offer={bubble.merge ? undefined : (draft) => <Offer bubble={bubble} draft={draft} onMade={chat.sent} theme={theme} />}
+        offer={bubble.merge ? undefined : (draft) => (
+          <>
+            <Offer bubble={bubble} draft={draft} onMade={chat.sent} theme={theme} />
+            {draft.files.length > 0 && !draftFrom(draft.body) ? <AlbumOffer bubbleId={bubble.id} draft={draft} /> : null}
+          </>
+        )}
         onPlus={(choose) => setAdding([...(choose ? [{ icon: 'photo.on.rectangle', label: 'Photo or video', after: true, run: choose }] : []), ...extras])}
         onSend={async (draft) => {
           chat.sent(await api.sendChat({ bubbleId: bubble.id, ...draft }));

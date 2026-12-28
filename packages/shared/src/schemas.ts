@@ -996,6 +996,8 @@ export const listItem = z.object({
   postId: id.nullable(),
   createdAt: timestamp,
   addedBy: namedPerson,
+  /** What people said about it on their cards, newest first. */
+  takes: z.array(z.object({ postId: id, by: namedPerson, body: z.string(), rating: rating.nullable(), createdAt: timestamp, attachments: z.array(attachment) })),
 });
 /** Someone's page: only what the viewer shares with them. On your own, that is everything. */
 export const personPage = z.object({

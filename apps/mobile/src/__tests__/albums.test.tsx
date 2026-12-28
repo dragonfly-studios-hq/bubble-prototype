@@ -4,7 +4,8 @@ import { BubbleError, type Album, type AlbumCard, type AlbumFile, type Bubble } 
 
 import AlbumScreen from '@/app/(signed-in)/album/[eventId]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
-import { albumSlots, cardOf, columnsOf, fillLine, peopleIn, pileOf, waitLine } from '@/albums/rules';
+import { AlbumOffer } from '@/albums/AlbumOffer';
+import { albumSlots, cardOf, columnsOf, fillLine, freshAlbum, hasStarted, peopleIn, pileOf, waitLine } from '@/albums/rules';
 import { shareFile } from '@/albums/save';
 import { api, media } from '@/lib/supabase';
 import { historyOf } from '@/lore/rules';
@@ -126,6 +127,44 @@ describe('albums in Lore', () => {
     mockParams = { id: 'b-1', tab: 'albums' };
     await render(<BubbleScreen />);
     await press(/^Karaoke.*2 photos from 2 people\. Open the album$/);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/album/[eventId]', params: { eventId: 'e-1' } });
+  });
+});
+
+describe('getting photos into an album', () => {
+  it('goes straight to choosing them from the list of albums', async () => {
+    mockParams = { id: 'b-1', tab: 'albums' };
+    mockApi.listAlbums.mockResolvedValue([card(), card({ eventId: 'e-2', title: 'Picnic', photos: 0, people: 0, mine: 0, front: [] })]);
+    await render(<BubbleScreen />);
+    await press('Add photos to Karaoke');
+    await press(/^Picnic.*Add some$/);
+    expect(mockPush.mock.calls.map(([to]) => to.params)).toEqual([{ eventId: 'e-1', add: '1' }, { eventId: 'e-2', add: '1' }]);
+  });
+
+  it('opens the picker once when asked to', async () => {
+    mockParams = { eventId: 'e-1', add: '1' };
+    jest.mocked(pickFiles).mockResolvedValue(picked(1));
+    await render(<AlbumScreen />);
+    await waitFor(() => expect(mockApi.addEventMedia).toHaveBeenCalledTimes(1));
+    expect(pickFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows which plan the photos are probably from', () => {
+    const now = Date.parse('2030-01-06T12:00:00Z');
+    expect(freshAlbum([card({ eventId: 'next', at: '2030-01-07T00:00:00Z' }), card()], now)?.eventId).toBe('e-1');
+    expect(freshAlbum([card({ at: '2029-12-20T00:00:00Z' })], now)).toBeNull();
+    expect([hasStarted({ status: 'confirmed', startsAt: '2030-01-06T11:00:00Z' }, now), hasStarted({ status: 'cancelled', startsAt: '2030-01-06T11:00:00Z' }, now), hasStarted({ status: 'confirmed', startsAt: '2030-01-06T13:00:00Z' }, now)]).toEqual([true, false, false]);
+  });
+
+  it('moves photos meant for the chat into the album', async () => {
+    const clear = jest.fn();
+    mockApi.listAlbums.mockResolvedValue([card({ at: new Date(Date.now() - 3600_000).toISOString() })]);
+    const { rerender } = await render(<AlbumOffer bubbleId="b-1" draft={{ mediaIds: [], ready: false, clear }} />);
+    expect(await screen.findByRole('button', { name: 'Put them in the Karaoke album' })).toBeDisabled();
+    await rerender(<AlbumOffer bubbleId="b-1" draft={{ mediaIds: ['m-1'], ready: true, clear }} />);
+    await press('Put them in the Karaoke album');
+    expect(mockApi.addEventMedia).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'e-1', mediaIds: ['m-1'] }));
+    expect(clear).toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/album/[eventId]', params: { eventId: 'e-1' } });
   });
 });

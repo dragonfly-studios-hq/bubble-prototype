@@ -1,5 +1,8 @@
 import type { ListCategory, ListItem } from '@bubble/shared';
 
+import { listNames } from '@/hosting/rules';
+import { isVideoFile } from '@/media/rules';
+
 export const CATEGORIES: { key: ListCategory; label: string; example: string }[] = [
   { key: 'food', label: 'Food', example: 'The dumpling place on Mott' },
   { key: 'watch', label: 'Watching', example: 'That heist film' },
@@ -22,6 +25,29 @@ export function filled(items: ListItem[]): ListCategory[] {
 
 /** "Won 5 of 7", or an invitation to compare it. */
 export const standing = (item: ListItem) => (item.rank === null ? 'Not compared yet' : `Won ${item.wins} of ${item.picks}`);
+
+/** The average of what people gave it, or null when nobody rated it. */
+export function average(item: Pick<ListItem, 'takes'>): number | null {
+  const given = item.takes.flatMap((take) => (take.rating === null ? [] : [take.rating]));
+  return given.length === 0 ? null : given.reduce((sum, n) => sum + n, 0) / given.length;
+}
+
+/** "★ 4.5 from 2 people" */
+export function starsLine(item: Pick<ListItem, 'takes'>): string | null {
+  const stars = average(item);
+  if (stars === null) return null;
+  const people = new Set(item.takes.filter((take) => take.rating !== null).map((take) => take.by.userId)).size;
+  return `★ ${Number(stars.toFixed(1))}${people > 1 ? ` from ${people} people` : ''}`;
+}
+
+/** Who has been, read or watched it, newest first: "You, Dev and Zoe". */
+export function takersOf(item: Pick<ListItem, 'takes'>, userId: string): string {
+  const names = new Map(item.takes.map((take) => [take.by.userId, take.by.userId === userId ? 'You' : take.by.displayName]));
+  return listNames([...names.values()]);
+}
+
+/** The newest photo anyone put on a card about it. */
+export const photoOf = (item: Pick<ListItem, 'takes'>) => item.takes.flatMap((take) => take.attachments).find((file) => !isVideoFile(file)) ?? null;
 
 /** Whether a chat message is short enough to be the name of something. */
 export const fitsList = (text: string) => text.trim().length > 0 && text.trim().length <= 80;

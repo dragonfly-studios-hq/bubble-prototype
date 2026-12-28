@@ -347,8 +347,6 @@ export function createApi(client: RpcClient) {
         },
         s.chatMessage,
       ),
-    /** The photos and videos on a bubble's cards, newest first. */
-    listUpdatePhotos: async (bubbleId: string) => call('list_update_photos', { p_bubble: parseInput(z.guid(), bubbleId) }, z.array(s.attachment)),
     sendChat: async (input: { bubbleId: string; body: string; mediaIds?: string[]; replyToId?: string | null; requestId: string }) => {
       const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
       return call(

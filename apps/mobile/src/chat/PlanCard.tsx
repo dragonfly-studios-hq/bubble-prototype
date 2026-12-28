@@ -2,6 +2,7 @@ import type { ChatMessage, EventSummary, RsvpResponse } from '@bubble/shared';
 import { useRouter } from 'expo-router';
 import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { hasStarted } from '@/albums/rules';
 import { describeWhere } from '@/events/rules';
 import { PlanCover } from '@/events/PlanCover';
 import { inViewerZone } from '@/home/rules';
@@ -35,6 +36,9 @@ export function PlanCard({ message, name, theme, onHold, onChange, onStale }: Pr
   const when = off ? 'Called off' : voting ? 'Vote on a date' : whenSoon(shown);
   const where = describeWhere(shown);
   const night = nightStatus(plan);
+  // Once it has started, the card is the way into its album.
+  const started = hasStarted(plan);
+  const album = (more: { add?: string }) => router.push({ pathname: '/album/[eventId]', params: { eventId: plan.id, ...more } });
   const status = rsvpStatus(plan.myResponse);
   const open = () => router.push({ pathname: '/event/[eventId]', params: { eventId: plan.id } });
 
@@ -94,8 +98,13 @@ export function PlanCard({ message, name, theme, onHold, onChange, onStale }: Pr
         <View style={styles.foot}>
           {voting ? (
             button('Vote', `Vote on a date for ${plan.title}`, true, open)
+          ) : started ? (
+            <>
+              {button('Add photos', `Add photos to the ${plan.title} album`, true, () => album({ add: '1' }))}
+              {button('Album', `Open the ${plan.title} album`, false, () => album({}))}
+            </>
           ) : night ? (
-            button(night, `${night}. Open ${plan.title}`, plan.phase === 'open', open)
+            button(night, `${night}. Open ${plan.title}`, false, open)
           ) : plan.myResponse ? (
             button(status.text, `${status.text}. Change your answer to ${plan.title}`, false, more)
           ) : (
@@ -104,7 +113,7 @@ export function PlanCard({ message, name, theme, onHold, onChange, onStale }: Pr
               {button('Not sure', `Not sure about ${plan.title}`, false, more)}
             </>
           )}
-          {plan.counts.yes > 0 ? <Text style={styles.count}>{plan.counts.yes} going</Text> : null}
+          {plan.counts.yes > 0 && !started ? <Text style={styles.count}>{plan.counts.yes} going</Text> : null}
         </View>
       )}
       {action.problem ? (
