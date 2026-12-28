@@ -37,7 +37,7 @@ export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
 
 // Events. Limits mirror the server so forms fail fast.
-export const EVENT_LIMITS = { maxDates: 10, maxChoices: 10, maxPictures: 20, picturesPerAdd: 4 } as const;
+export const EVENT_LIMITS = { maxDates: 10, maxChoices: 10, maxPictures: 200, picturesPerAdd: 20 } as const;
 export const eventLocationKind = z.enum(['in_person', 'online']);
 export const eventRepeat = z.enum(['daily', 'weekly', 'fortnightly', 'monthly']);
 export const eventScope = z.enum(['upcoming', 'proposed', 'past']);
@@ -56,7 +56,7 @@ const eventLength = z.number().int().min(15, 'Choose a length between 15 minutes
 export const eventMediaIds = z
   .array(z.guid())
   .min(1, 'Choose at least one file.')
-  .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 4 files at a time.');
+  .max(EVENT_LIMITS.picturesPerAdd, 'Use up to 20 files at a time.');
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 
 const eventDetails = {
@@ -609,6 +609,35 @@ export const season = z.object({
 });
 export const seasons = z.array(season);
 export const loreContext = z.string().trim().max(120, 'Use up to 120 characters for the story.');
+/** A night's photos and videos, kept by the whole bubble. It belongs to a get-together, so nobody has to make one. */
+export const albumCard = z.object({
+  eventId: id,
+  bubbleId: id,
+  title: z.string(),
+  at: timestamp,
+  photos: z.number(),
+  videos: z.number(),
+  /** How many people have added something, and how many of the files are the viewer's. */
+  people: z.number(),
+  mine: z.number(),
+  /** Up to five for the front, the photo of the night first and videos last. */
+  front: z.array(attachment),
+});
+export const albumCards = z.array(albumCard);
+export const albumFile = attachment.extend({
+  by: person,
+  /** How many chose it as their photo of the night, and whether the viewer did. */
+  picks: z.number(),
+  picked: z.boolean(),
+  canRemove: z.boolean(),
+});
+export const album = albumCard.extend({
+  /** Takes new files, from the start of the night on. */
+  open: z.boolean(),
+  files: z.array(albumFile),
+  /** Who was there and hasn't added anything yet. */
+  waitingFor: z.array(person),
+});
 export const lore = z.object({
   id,
   bubbleId: id,
@@ -977,5 +1006,8 @@ export type MergeAsk = z.infer<typeof mergeAsk>;
 export type MergeOffer = z.infer<typeof mergeOffer>;
 export type Merges = z.infer<typeof merges>;
 export type PastMerge = z.infer<typeof pastMerge>;
+export type AlbumCard = z.infer<typeof albumCard>;
+export type AlbumFile = z.infer<typeof albumFile>;
+export type Album = z.infer<typeof album>;
 export type LoreCursor = z.infer<typeof loreCursor>;
 export type WriteLoreInput = z.input<typeof writeLoreInput>;

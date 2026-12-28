@@ -317,8 +317,8 @@ select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests
 select throws_ilike($$select public.add_event_media(tests.get('e1'), '{}', tests.req(44))$$, 'Choose at least one file.', 'at least one file is needed');
 select tests.act_as(2);
 select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests.get('m3'), tests.get('m3')], tests.req(45))$$, 'Choose each file once.', 'a file is chosen once');
-select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests.get('m3'), tests.get('m4'), tests.get('m5'), tests.get('m6'), tests.get('m3')], tests.req(46))$$,
-  'Use up to 4 files%', 'four pictures at a time');
+select throws_ilike($$select public.add_event_media(tests.get('e1'), (select array_agg(gen_random_uuid()) from generate_series(1, 21)), tests.req(46))$$,
+  'Use up to 20 files%', 'twenty pictures at a time');
 select tests.act_as(3);
 select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests.get('m3')], tests.req(47))$$, 'Event not found.', 'an outsider cannot add pictures');
 select is(bubble_media.can_read(tests.get('bubble')::text || '/' || tests.get('m1')::text), false, 'or read them');
@@ -338,13 +338,23 @@ select is(jsonb_array_length(public.remove_event_media(tests.get('a1'))->'attach
 select tests.act_as(2);
 select throws_ilike($$select public.remove_event_media(tests.get('m6'))$$, 'Picture not found.', 'removing an unattached file finds nothing');
 select is(public.add_event_media(tests.get('e1'), array[tests.get('m3')], tests.req(48))->'attachments'->1->>'id', tests.get('m3')::text, 'a new picture goes at the end');
--- The 20 picture limit
+-- Filling one up
 insert into tests.kv select 'x' || n, tests.ready() from generate_series(1, 17) n;
 select lives_ok($$select public.add_event_media(tests.get('e1'), array[tests.get('x1'), tests.get('x2'), tests.get('x3'), tests.get('x4')], tests.req(50))$$, 'four more pictures are accepted');
 select lives_ok($$select public.add_event_media(tests.get('e1'), array[tests.get('x5'), tests.get('x6'), tests.get('x7'), tests.get('x8')], tests.req(51))$$, 'and four more');
 select lives_ok($$select public.add_event_media(tests.get('e1'), array[tests.get('x9'), tests.get('x10'), tests.get('x11'), tests.get('x12')], tests.req(52))$$, 'and four more');
 select lives_ok($$select public.add_event_media(tests.get('e1'), array[tests.get('x13'), tests.get('x14'), tests.get('x15'), tests.get('x16')], tests.req(53))$$, 'up to eighteen');
-select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests.get('x17'), tests.get('m4'), tests.get('m5')], tests.req(54))$$, 'Use up to 20 pictures%', 'a gathering holds at most 20 pictures');
+reset role;
+insert into tests.kv select 'f' || n, gen_random_uuid() from generate_series(1, 181) n;
+insert into bubble_private.media_objects (id, bubble_id, owner_id, content_type, byte_size, state)
+  select v::uuid, tests.get('bubble'), tests.uid(2), 'image/png', 1000, 'ready' from tests.kv where k ~ '^f[0-9]+$';
+insert into bubble_private.attachments (media_id, occurrence_id, position)
+  select v::uuid, tests.get('e1'), 100 + row_number() over () from tests.kv where k ~ '^f[0-9]+$';
+select tests.act_as(2);
+select throws_ilike($$select public.add_event_media(tests.get('e1'), array[tests.get('x17'), tests.get('m4')], tests.req(54))$$, 'Use up to 200 pictures%', 'a gathering holds at most 200 pictures');
+reset role;
+delete from bubble_private.attachments where media_id in (select v::uuid from tests.kv where k ~ '^f[0-9]+$');
+select tests.act_as(2);
 select is(jsonb_array_length(public.get_event(tests.get('e1'))->'attachments'), 18, 'a rejected batch adds none of its files');
 -- The organizer or an admin may remove anyone's picture
 select tests.act_as(1);

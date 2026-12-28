@@ -95,7 +95,7 @@ export default function BubbleScreen() {
       />
       {folded ? null : (
         <View style={styles.tabs}>
-          <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' ? 'lore' : at} onChange={setTab} />
+          <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' || at === 'albums' ? 'lore' : at} onChange={setTab} />
         </View>
       )}
       {/* Only ever one line above the chat, whichever matters most right now. */}
@@ -106,20 +106,21 @@ export default function BubbleScreen() {
       ) : question ? (
         <TodayStrip question={question} onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} />
       ) : null}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: at === 'lore' ? 0 : insets.bottom }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.fill, { marginBottom: at === 'lore' || at === 'albums' ? 0 : insets.bottom }]}>
         <View style={styles.fill}>
           {/* The chat stays in place behind the other tabs, so a half-written message is still there on the way back. */}
           <View style={at === 'chat' ? styles.fill : styles.away}>
             <ChatTab bubble={bubble} userId={userId} theme={theme} extras={extras} watching={focused && at === 'chat'} onFold={fold} onGone={onGone} />
           </View>
           {at === 'list' ? <ListTab bubble={bubble} userId={userId} onFold={fold} onGone={onGone} /> : null}
-          {at === 'lore' || at === 'posts' ? (
+          {at === 'lore' || at === 'albums' || at === 'posts' ? (
             <View style={styles.kept}>
               <Chips<BubbleTab>
-                label="Lore or posts"
+                label="Lore, albums or posts"
                 options={[
                   { key: 'lore', label: 'Lore' },
-                  { key: 'posts', label: at === 'lore' && newPosts > 0 ? `Posts (${newPosts} new)` : 'Posts' },
+                  { key: 'albums', label: 'Albums' },
+                  { key: 'posts', label: at !== 'posts' && newPosts > 0 ? `Posts (${newPosts} new)` : 'Posts' },
                 ]}
                 value={at}
                 onChange={setTab}
@@ -129,7 +130,7 @@ export default function BubbleScreen() {
               ) : null}
             </View>
           ) : null}
-          {at === 'lore' ? <LoreTab bubble={bubble} userId={userId} onFold={fold} onGone={onGone} /> : null}
+          {at === 'lore' || at === 'albums' ? <LoreTab bubble={bubble} albumsOnly={at === 'albums'} userId={userId} onFold={fold} onGone={onGone} /> : null}
           {at === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onFold={fold} onGone={onGone} /> : null}
           {at === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onFold={fold} onGone={onGone} /> : null}
         </View>

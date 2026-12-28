@@ -18,7 +18,7 @@ import { becauseLine, inWords, metLine, moveLine, movesFor, nextLine, raceLine, 
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
+    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listAlbums', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -90,6 +90,7 @@ beforeEach(() => {
   jest.mocked(media.signedUrls).mockResolvedValue({} as never);
   mockApi.listSeasons.mockResolvedValue([]);
   mockApi.listPastMerges.mockResolvedValue([]);
+  mockApi.listAlbums.mockResolvedValue([]);
   mockApi.listLore.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.getChat.mockResolvedValue({ messages: [message()], nextBefore: null, readSeq: 1, unread: 0 });
   mockApi.listFeed.mockResolvedValue({ items: [], nextCursor: null });

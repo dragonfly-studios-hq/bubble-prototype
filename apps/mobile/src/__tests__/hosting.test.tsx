@@ -146,9 +146,15 @@ describe('being a guest', () => {
     unmount();
     const picture = (id: string, ownerId: string) => ({ id, ownerId, path: `b-1/${id}`, contentType: 'image/jpeg', width: 4, height: 3, durationMs: null }) as unknown as EventDetail['attachments'][number];
     mockApi.getEvent.mockResolvedValue(night({ phase: 'over', attachments: [picture('p-1', 'me'), picture('p-2', 'dev')], house: house({ thanks: [{ ...me, note: 'Lovely' }, { ...dev, note: 'Rude' }] }) }));
-    render(<EventScreen />);
+    const over = render(<EventScreen />);
     expect(await send('Options for Dev’s thank-you', 'Report this thank-you note')).toEqual({ words: 'thanks', id: 'e-1', authorId: 'dev' });
     expect(screen.queryByRole('button', { name: 'Options for Ada’s thank-you' })).toBeNull();
+    // By then the photos are in the album, which has its own way to report one. Before the night they are still here.
+    expect(screen.getByRole('button', { name: /^Dinner.*2 photos from 2 people\. Open the album$/ })).toBeTruthy();
+    over.unmount();
+    mockApi.getEvent.mockResolvedValue(night({ attachments: [picture('p-1', 'me'), picture('p-2', 'dev')] }));
+    render(<EventScreen />);
+    await screen.findByRole('button', { name: 'Photo 1 of 2. Open' });
     const before = sheet.mock.calls.length;
     fireEvent(screen.getByRole('button', { name: 'Photo 1 of 2. Open' }), 'longPress');
     expect(sheet.mock.calls).toHaveLength(before);

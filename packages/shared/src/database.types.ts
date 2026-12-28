@@ -134,6 +134,9 @@ export type Database = {
 "forget_media":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
+"get_album":
+{ Args: { "p_event": string }; Returns: Json
+                           },
 "get_account":
 { Args: { "p_invite_token"?: string }; Returns: Json
                            },
@@ -193,6 +196,9 @@ export type Database = {
                            },
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
+                           },
+"list_albums":
+{ Args: { "p_bubble": string }; Returns: Json
                            },
 "list_bets":
 { Args: { "p_bubble": string }; Returns: Json
@@ -295,6 +301,9 @@ export type Database = {
                            },
 "pick_list_item":
 { Args: { "p_loser": string,"p_winner": string }; Returns: undefined
+                           },
+"pick_photo":
+{ Args: { "p_media": string,"p_on": boolean }; Returns: Json
                            },
 "pick_side":
 { Args: { "p_message": string,"p_side": string }; Returns: Json

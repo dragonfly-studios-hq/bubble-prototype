@@ -163,8 +163,8 @@ describe('event rules', () => {
 
   it('allows up to 4 pictures at a time and 20 in total', () => {
     expect(pictureSlots(0)).toBe(4);
-    expect(pictureSlots(17)).toBe(3);
-    expect(pictureSlots(20)).toBe(0);
+    expect(pictureSlots(197)).toBe(3);
+    expect(pictureSlots(200)).toBe(0);
   });
 
   it('appends older pages without repeating events', () => {

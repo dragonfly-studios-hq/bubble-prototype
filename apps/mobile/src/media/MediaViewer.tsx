@@ -77,7 +77,7 @@ export function MediaViewer({ attachments, index, urls, onClose, onIndex }: Prop
  * Videos are saved to the cache before playing. A signed link only lives a minute, which is too short to
  * stream a whole clip or scrub through it, and a saved copy also replays without another download.
  */
-function VideoStage({ item }: { item: Attachment }) {
+export function VideoStage({ item }: { item: Attachment }) {
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 

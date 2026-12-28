@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AlbumTile } from '@/albums/AlbumTile';
+import { cardOf } from '@/albums/rules';
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
 import { optionLabel, PollView } from '@/events/PollView';
@@ -245,9 +247,14 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
     report({ words: 'picture', id: picture.id });
   }
 
-  const pictures =
-    !cancelled || event.attachments.length > 0 ? (
-      <Section key="pictures" title={over ? 'The morning after' : 'Pictures'} hint={over && event.attachments.length === 0 ? 'Add what you took. Everyone here can see it.' : undefined}>
+  // From the start of the night on, its pictures live in the album.
+  const started = !cancelled && (over || event.phase === 'open' || (event.startsAt !== null && Date.parse(event.startsAt) <= now));
+  const pictures = started ? (
+      <Section key="pictures" title={over ? 'The morning after' : 'Tonight’s album'}>
+        <AlbumTile album={cardOf(event, userId)} bubble={bubble} onPress={() => router.push({ pathname: '/album/[eventId]', params: { eventId: event.id } })} />
+      </Section>
+    ) : !cancelled || event.attachments.length > 0 ? (
+      <Section key="pictures" title="Pictures">
         <MediaGrid attachments={event.attachments} onHold={holdPicture} />
         {!cancelled && room ? (
           <>

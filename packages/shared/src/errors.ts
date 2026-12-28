@@ -63,7 +63,8 @@ export function toBubbleError(error: unknown): BubbleError {
     return new BubbleError('unauthenticated', 'Your session has ended. Sign in again.');
   }
   for (const [pattern, mapped] of byMessage) if (pattern.test(message)) return new BubbleError(mapped, message);
-  if (/fetch|network|timed? ?out/i.test(message)) {
+  // The last three come from the gateway when a service behind it is down.
+  if (/fetch|network|timed? ?out|name resolution|upstream|service unavailable/i.test(message)) {
     return new BubbleError('network', 'Could not reach bubbled. Check your connection and try again.');
   }
   return new BubbleError('unknown', message || 'Something went wrong. Try again.');

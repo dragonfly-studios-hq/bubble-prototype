@@ -67,6 +67,7 @@ function Gate() {
         {/* Dark in both modes, like a cover. */}
         <Stack.Screen name="sunday/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
         <Stack.Screen name="season/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
+        <Stack.Screen name="album/[eventId]" />
         <Stack.Screen name="keep/[bubbleId]" options={{ headerShown: true, title: 'Make it Lore', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="merged/[mergeId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
         <Stack.Screen name="call-it/[bubbleId]" options={{ headerShown: true, title: 'Call it', headerBackTitle: 'Cancel' }} />

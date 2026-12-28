@@ -712,7 +712,7 @@ export function createApi(client: RpcClient) {
     /** With following, this gathering and every later one in its series are cancelled. */
     cancelEvent: async (eventId: string, version: number, following = false) =>
       call('cancel_event', { p_event: eventId, p_version: version, p_following: following }, s.eventDetail),
-    /** Adds ready uploads (see beginUpload) to a gathering: up to 4 at a time, 20 in all. */
+    /** Adds ready uploads (see beginUpload) to a gathering: up to 20 at a time, 200 in all. */
     addEventMedia: async (input: { eventId: string; mediaIds: string[]; requestId: string }) =>
       call(
         'add_event_media',
@@ -725,6 +725,11 @@ export function createApi(client: RpcClient) {
       ),
     /** The uploader, the organizer or a bubble admin can remove a picture. */
     removeEventMedia: async (mediaId: string) => call('remove_event_media', { p_media: mediaId }, s.eventDetail),
+    /** Every night with photos in it, newest first, and recent ones still waiting for their first. */
+    listAlbums: async (bubbleId: string) => call('list_albums', { p_bubble: parseInput(z.guid(), bubbleId) }, s.albumCards),
+    getAlbum: async (eventId: string) => call('get_album', { p_event: parseInput(z.guid(), eventId) }, s.album),
+    /** Your photo of the night. Choosing another one moves it. */
+    pickPhoto: async (mediaId: string, on: boolean) => call('pick_photo', { p_media: parseInput(z.guid(), mediaId), p_on: on }, s.album),
   };
 }
 

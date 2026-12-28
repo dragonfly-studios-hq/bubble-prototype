@@ -403,7 +403,7 @@ describe('events against the real migration', () => {
     expect(await code(api.setRsvp(bubbleId, 'perhaps' as never))).toBe('invalid_input');
     expect(await code(api.listEvents(bubbleId, 'someday' as never))).toBe('invalid_input');
     expect(await code(api.addEventMedia({ eventId: bubbleId, mediaIds: [], requestId: newRequestId() }))).toBe('invalid_input');
-    expect(await code(api.addEventMedia({ eventId: bubbleId, mediaIds: Array.from({ length: 5 }, () => uid(1)), requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(api.addEventMedia({ eventId: bubbleId, mediaIds: Array.from({ length: 21 }, () => uid(1)), requestId: newRequestId() }))).toBe('invalid_input');
     expect(rpc).not.toHaveBeenCalled();
   });
 });

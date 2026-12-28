@@ -3,6 +3,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { AlbumsTab } from '@/albums/AlbumsTab';
+import { AlbumTile } from '@/albums/AlbumTile';
 import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import { PastMergeRow } from '@/merges/PastMergeRow';
@@ -18,8 +20,8 @@ import { useLore } from './useLore';
 // Errors that mean this bubble is no longer available to the person.
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
-/** What the group keeps: the lines and photos worth repeating, and every season it has finished. */
-export function LoreTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; userId: string; onFold?(away: boolean): void; onGone(): void }) {
+/** What the group keeps: the lines worth repeating, an album for every night, and every season it has finished. */
+export function LoreTab({ bubble, userId, albumsOnly, onFold, onGone }: { bubble: Bubble; userId: string; /** Just the photos and videos. */ albumsOnly?: boolean; onFold?(away: boolean): void; onGone(): void }) {
   const router = useRouter();
   const swipes = useSwipes(onFold);
   const lore = useLore(bubble.id);
@@ -70,7 +72,8 @@ export function LoreTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; us
       </View>
     );
   }
-  const rows = historyOf(lore.items, lore.seasons, lore.next === null, lore.merges);
+  if (albumsOnly) return <AlbumsTab albums={lore.albums} bubble={bubble} problem={lore.problem} refreshing={refreshing} onFold={onFold} onRefresh={() => void onRefresh()} />;
+  const rows = historyOf(lore.items, lore.seasons, lore.next === null, lore.merges, lore.albums);
   if (rows.length === 0) {
     return (
       <View style={styles.center}>
@@ -102,6 +105,8 @@ export function LoreTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; us
         renderItem={({ item }) =>
           item.kind === 'lore' ? (
             <LoreCard bubble={bubble} first={item.key === newest} lore={item.lore} onMenu={() => menu(item.lore)} userId={userId} />
+          ) : item.kind === 'album' ? (
+            <AlbumTile album={item.album} bubble={bubble} onPress={() => router.push({ pathname: '/album/[eventId]', params: { eventId: item.album.eventId } })} />
           ) : item.kind === 'merge' ? (
             <PastMergeRow merge={item.merge} onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: item.merge.id } })} />
           ) : (
