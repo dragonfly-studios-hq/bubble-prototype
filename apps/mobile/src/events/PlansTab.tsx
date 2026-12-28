@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { useSwipes } from '@/bubbles/useFold';
 import { Chips } from '@/feed/Chips';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -20,8 +21,9 @@ const EMPTY: Record<EventScope, string> = {
 };
 
 /** One bubble's get-togethers: coming up, still being decided, and past. */
-export function PlansTab({ bubble, initial = 'upcoming', onSeen, onGone }: { bubble: Bubble; initial?: EventScope; onSeen?(): void; onGone(): void }) {
+export function PlansTab({ bubble, initial = 'upcoming', onSeen, onFold, onGone }: { bubble: Bubble; initial?: EventScope; onSeen?(): void; onFold?(away: boolean): void; onGone(): void }) {
   const router = useRouter();
+  const swipes = useSwipes(onFold);
   const [scope, setScope] = useState<EventScope>(initial);
   const events = useEvents(bubble.id, scope);
   const [refreshing, setRefreshing] = useState(false);
@@ -57,6 +59,7 @@ export function PlansTab({ bubble, initial = 'upcoming', onSeen, onGone }: { bub
         </View>
       ) : (
         <FlatList
+          {...swipes}
           data={events.items}
           keyExtractor={(event) => event.id}
           contentContainerStyle={styles.list}

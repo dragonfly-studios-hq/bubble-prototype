@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Chips } from '@/feed/Chips';
+import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import { Cover, Grain } from '@/looks/Cover';
 import { nameFont } from '@/looks/looks';
@@ -19,8 +20,9 @@ import { useList } from './useList';
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** The List: what this group thinks is best, one ranking at a time. */
-export function ListTab({ bubble, userId, onGone }: { bubble: Bubble; userId: string; onGone(): void }) {
+export function ListTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; userId: string; onFold?(away: boolean): void; onGone(): void }) {
   const router = useRouter();
+  const swipes = useSwipes(onFold);
   const list = useList(bubble.id);
   const action = useAction();
   const [chosen, setChosen] = useState<ListCategory | null>(null);
@@ -105,6 +107,7 @@ export function ListTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
   return (
     <View style={styles.fill}>
       <FlatList
+        {...swipes}
         data={rest}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}

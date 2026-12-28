@@ -2,7 +2,7 @@ import type { Bubble, EventDetail, RsvpResponse } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CoverIcon } from '@/bubbles/BubbleHeader';
+import { CoverIcon } from '@/ui/CoverIcon';
 import { describeWhere } from '@/events/rules';
 import { inViewerZone } from '@/home/rules';
 import { Cover, Grain } from '@/looks/Cover';

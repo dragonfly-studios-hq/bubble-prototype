@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useLive } from '@/live/LiveProvider';
+import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -15,8 +16,9 @@ import { useFeed } from './useFeed';
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** What people have shared in one bubble, newest first. Looking at it marks the bubble's posts and plans seen. */
-export function PostsTab({ bubble, onSeen, onGone }: { bubble: Bubble; onSeen(): void; onGone(): void }) {
+export function PostsTab({ bubble, onSeen, onFold, onGone }: { bubble: Bubble; onSeen(): void; onFold?(away: boolean): void; onGone(): void }) {
   const router = useRouter();
+  const swipes = useSwipes(onFold);
   const feed = useFeed(bubble.id);
   const action = useAction();
   const [refreshing, setRefreshing] = useState(false);
@@ -68,6 +70,7 @@ export function PostsTab({ bubble, onSeen, onGone }: { bubble: Bubble; onSeen():
         </View>
       ) : (
         <FlatList
+          {...swipes}
           data={feed.items}
           keyExtractor={(post) => post.id}
           contentContainerStyle={styles.list}

@@ -34,12 +34,12 @@ export default function BubbleScreen() {
   const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { folded, fold } = useFold();
   const { account, refresh: refreshAccount } = useAccount();
   const { session } = useAuth();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
   const [tab, setTab] = useState<BubbleTab>(asTab(asked));
   const [focused, setFocused] = useState(false);
+  const { folded, fold } = useFold(focused);
   const { questions, refresh: refreshQuestion } = useQuestions(id);
   const question = questions[0];
   const { down, refresh: refreshDown, change: setDown } = useDown(id);
@@ -83,25 +83,23 @@ export default function BubbleScreen() {
   // A merge is one night long, so it has a chat and a plan and nothing to keep up.
   const tabs = bubble.merge ? [all[0], plans] : all;
   const at: BubbleTab = bubble.merge && tab !== 'plans' ? 'chat' : tab;
-  // Swiping up through the chat puts the tabs away, and swiping down brings them back.
-  const away = folded && at === 'chat';
-
   return (
     <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
       <BubbleBar
         bubble={bubble}
+        folded={folded}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
         onStyle={bubble.role === 'admin' && !bubble.merge ? () => router.push({ pathname: '/customise/[id]', params: { id } }) : undefined}
         top={insets.top}
       />
-      {away ? null : (
+      {folded ? null : (
         <View style={styles.tabs}>
           <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' ? 'lore' : at} onChange={setTab} />
         </View>
       )}
       {/* Only ever one line above the chat, whichever matters most right now. */}
-      {at !== 'chat' || away ? null : bubble.merge ? (
+      {at !== 'chat' || folded ? null : bubble.merge ? (
         <Text style={styles.pops}>{popsLine(bubble.merge, now)}</Text>
       ) : down?.on ? (
         <DownStrip down={down} onPlan={() => router.push({ pathname: '/new-event', params: { bubbleId: id, tonight: '1' } })} onTakeBack={() => void setDown(false)} />
@@ -114,7 +112,7 @@ export default function BubbleScreen() {
           <View style={at === 'chat' ? styles.fill : styles.away}>
             <ChatTab bubble={bubble} userId={userId} theme={theme} extras={extras} watching={focused && at === 'chat'} onFold={fold} onGone={onGone} />
           </View>
-          {at === 'list' ? <ListTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
+          {at === 'list' ? <ListTab bubble={bubble} userId={userId} onFold={fold} onGone={onGone} /> : null}
           {at === 'lore' || at === 'posts' ? (
             <View style={styles.kept}>
               <Chips<BubbleTab>
@@ -131,9 +129,9 @@ export default function BubbleScreen() {
               ) : null}
             </View>
           ) : null}
-          {at === 'lore' ? <LoreTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
-          {at === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
-          {at === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onGone={onGone} /> : null}
+          {at === 'lore' ? <LoreTab bubble={bubble} userId={userId} onFold={fold} onGone={onGone} /> : null}
+          {at === 'posts' ? <PostsTab bubble={bubble} onSeen={markSeen} onFold={fold} onGone={onGone} /> : null}
+          {at === 'plans' ? <PlansTab bubble={bubble} onSeen={markSeen} onFold={fold} onGone={onGone} /> : null}
         </View>
       </KeyboardAvoidingView>
     </Backdrop>

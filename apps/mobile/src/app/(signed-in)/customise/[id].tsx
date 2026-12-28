@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { BubbleHeader } from '@/bubbles/BubbleHeader';
+import { BubbleBarPreview } from '@/bubbles/BubbleBar';
 import { api } from '@/lib/supabase';
 import { Living } from '@/looks/Living';
 import { backdropOf, BACKDROPS, COVERS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
@@ -71,7 +71,7 @@ function Form({ bubble }: { bubble: Bubble }) {
       <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
         <View accessibilityLabel="Preview" style={styles.preview}>
           <Living kind={backdrop} theme={theme} />
-          <BubbleHeader bubble={{ ...bubble, look }} members={bubble.members} photoUri={photo?.uri} />
+          <BubbleBarPreview bubble={{ ...bubble, look }} members={bubble.members} photoUri={photo?.uri} />
           <View style={styles.sample}>
             <View style={styles.theirs}>
               <Text style={styles.theirsText}>who’s bringing the speaker</Text>

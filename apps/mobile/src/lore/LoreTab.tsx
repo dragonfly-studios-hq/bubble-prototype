@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import { PastMergeRow } from '@/merges/PastMergeRow';
 import { ReportSheet } from '@/safety/ReportSheet';
@@ -18,8 +19,9 @@ import { useLore } from './useLore';
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** What the group keeps: the lines and photos worth repeating, and every season it has finished. */
-export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: string; onGone(): void }) {
+export function LoreTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; userId: string; onFold?(away: boolean): void; onGone(): void }) {
   const router = useRouter();
+  const swipes = useSwipes(onFold);
   const lore = useLore(bubble.id);
   const action = useAction();
   const [refreshing, setRefreshing] = useState(false);
@@ -82,6 +84,7 @@ export function LoreTab({ bubble, userId, onGone }: { bubble: Bubble; userId: st
   return (
     <>
       <FlatList
+        {...swipes}
         data={rows}
         keyExtractor={(row) => row.key}
         contentContainerStyle={styles.list}

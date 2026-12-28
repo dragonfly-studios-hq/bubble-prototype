@@ -1,8 +1,9 @@
 import type { Bubble, ChatMessage, ReactionKey, ReportTarget } from '@bubble/shared';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
 import { fitsList } from '@/list/rules';
 import type { Theme } from '@/looks/looks';
@@ -43,7 +44,8 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
   const [adding, setAdding] = useState<AddItem[] | null>(null);
   const [answering, setAnswering] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
-  const dragFrom = useRef<number | null>(null);
+  // The list is drawn from the bottom, so it scrolls the other way round.
+  const swipes = useSwipes(onFold, true);
   const rows = useMemo(() => rowsOf(chat.messages), [chat.messages]);
   const { run } = action;
   const { refresh, setReactions, replace, removed } = chat;
@@ -112,15 +114,7 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
           keyboardShouldPersistTaps="handled"
           ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
-          // The list is upside down, so a finger moving up makes the offset smaller. Only the finger counts, not the glide or the bounce after it.
-          onScroll={({ nativeEvent }) => {
-            if (dragFrom.current === null) return;
-            const moved = nativeEvent.contentOffset.y - dragFrom.current;
-            if (Math.abs(moved) > 24) onFold(moved < 0);
-          }}
-          onScrollBeginDrag={({ nativeEvent }) => (dragFrom.current = nativeEvent.contentOffset.y)}
-          onScrollEndDrag={() => (dragFrom.current = null)}
-          scrollEventThrottle={16}
+          {...swipes}
           onEndReached={() => void chat.loadOlder()}
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => (

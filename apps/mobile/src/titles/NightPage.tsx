@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CoverIcon } from '@/bubbles/BubbleHeader';
+import { CoverIcon } from '@/ui/CoverIcon';
 import { Cover, Grain } from '@/looks/Cover';
 import { nameFont, type Dressed } from '@/looks/looks';
 import { colors } from '@/theme';
