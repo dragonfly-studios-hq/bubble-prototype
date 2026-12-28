@@ -112,6 +112,13 @@ export const planCoversReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), covers: z.array(coverOption).min(1).max(3) }),
 ]);
+/** One step the agent suggests. Nothing happens until the person agrees to it. */
+export const agentStep = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('move_plan'), date: eventDate, time: eventTime }),
+  z.object({ kind: z.literal('remind'), words: z.string().min(1).max(140), date: eventDate, time: eventTime }),
+  z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
+]);
+export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
@@ -1247,6 +1254,7 @@ export type ChatThread = z.infer<typeof chatThread>;
 export type Suggestion = z.infer<typeof suggestion>;
 export type Birthday = z.infer<typeof birthday>;
 export type Nudge = z.infer<typeof nudge>;
+export type AgentStep = z.infer<typeof agentStep>;
 export type PersonPage = z.infer<typeof personPage>;
 export type AlbumFile = z.infer<typeof albumFile>;
 export type Album = z.infer<typeof album>;

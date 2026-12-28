@@ -59,6 +59,7 @@ function Gate() {
         <Stack.Screen name="bubble/[id]" />
         <Stack.Screen name="person/[userId]" />
         <Stack.Screen name="thread/[messageId]" />
+        <Stack.Screen name="agent" options={{ headerShown: true, title: 'bubbled', headerBackTitle: 'Chats' }} />
         <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'You' }} />
         <Stack.Screen name="bring/[bubbleId]" options={{ headerShown: true, title: 'Bring someone in', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />

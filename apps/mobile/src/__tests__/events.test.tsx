@@ -25,6 +25,7 @@ import { api, media, places, planAssist } from '@/lib/supabase';
 import { pickFiles, pickPhoto } from '@/media/pick';
 
 jest.mock('@/lib/supabase', () => ({
+  agent: { isOn: jest.fn(async () => false) },
   places: { searchPlaces: jest.fn() },
   planAssist: { autofill: jest.fn(), makeCovers: jest.fn() },
   api: {

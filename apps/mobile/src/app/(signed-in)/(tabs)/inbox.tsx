@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAgentOn } from '@/agent/useAgent';
 import { formatWhen } from '@/feed/rules';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
@@ -18,6 +19,7 @@ import { useInbox } from '@/messages/useInbox';
 export default function Inbox() {
   const router = useRouter();
   const inbox = useInbox();
+  const agentOn = useAgentOn();
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(
@@ -51,6 +53,15 @@ export default function Inbox() {
           </Pressable>
         }
       />
+      {agentOn ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Ask bubbled" onPress={() => router.push('/agent')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+          <Icon name="bubbles.and.sparkles" size={26} color={colors.ink} />
+          <View style={styles.text}>
+            <Text style={styles.name}>bubbled</Text>
+            <Text style={styles.preview}>Ask me to remind you of something</Text>
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   );
   return (

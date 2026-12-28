@@ -953,3 +953,25 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;
+
+/** The agent, through the agent function. It only suggests a step; the app carries it out once the person agrees. */
+export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke(body: Record<string, unknown>) {
+    let response;
+    try {
+      response = await client.functions.invoke('agent', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = s.agentReply.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from agent.');
+    return parsed.data;
+  }
+  return {
+    /** False until the service has a key and is switched on. */
+    isOn: async () => (await invoke({ action: 'status' })).available,
+    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null }) => (await invoke(input)).step ?? null,
+  };
+}
+export type AgentApi = ReturnType<typeof createAgentApi>;

@@ -44,6 +44,7 @@ export type {
   AlbumCard,
   Birthday,
   ChatThread,
+  AgentStep,
   Nudge,
   PersonPage,
   Suggestion,

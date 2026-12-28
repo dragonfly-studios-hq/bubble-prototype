@@ -418,7 +418,7 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
 
           {over ? null : pictures}
 
-          {thread && session ? <PlanConversation thread={thread} userId={userId} isAdmin={isAdmin} refresh={refreshThread} /> : null}
+          {thread && session ? <PlanConversation thread={thread} event={event} userId={userId} isAdmin={isAdmin} refresh={refreshThread} onChanged={() => void reload()} /> : null}
         </View>
       </ScrollView>
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />

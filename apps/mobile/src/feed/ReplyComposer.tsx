@@ -15,9 +15,11 @@ type Props = {
   replyingTo: Reply | null;
   onCancelReplyingTo(): void;
   onSent(): void | Promise<void>;
+  /** Takes over what was written, and says whether it did: something said to the agent isn't a reply. */
+  onAsk?(text: string): boolean;
 };
 
-export function ReplyComposer({ postId, replyingTo, onCancelReplyingTo, onSent }: Props) {
+export function ReplyComposer({ postId, replyingTo, onCancelReplyingTo, onSent, onAsk }: Props) {
   const action = useAction();
   const request = useRequestId(replyingTo?.id ?? '');
   const [body, setBody] = useState('');
@@ -30,6 +32,7 @@ export function ReplyComposer({ postId, replyingTo, onCancelReplyingTo, onSent }
       return;
     }
     setFieldProblem(null);
+    if (onAsk?.(parsed.data)) return setBody('');
     const ok = await action.run(async () => {
       await api.addReply({ postId, parentId: replyingTo?.id ?? null, body: parsed.data, requestId: request.id });
     });
