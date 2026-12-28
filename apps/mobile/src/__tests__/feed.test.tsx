@@ -121,8 +121,8 @@ describe('new post', () => {
   it('keeps one request id across a retry, and gets a new one once the text changes', async () => {
     mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.')).mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Big day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await screen.findByText('Could not reach bubbled.');
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
@@ -133,11 +133,11 @@ describe('new post', () => {
     screen.unmount();
     mockApi.createPost.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     render(<NewPost />);
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Big day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await screen.findByText('Could not reach bubbled.');
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Big day!');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Big day!');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(4));
     expect(mockApi.createPost.mock.calls[3]![0].requestId).not.toBe(mockApi.createPost.mock.calls[2]![0].requestId);
   });
@@ -145,13 +145,13 @@ describe('new post', () => {
   it('sends the chosen post type and refuses an empty post', async () => {
     mockApi.createPost.mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText('Use 1–2000 characters for a post.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByRole('radio', { name: 'Major life update' }));
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'We moved!');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Piping hot' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'We moved!');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({ bubbleId: 'b-1', kind: 'major_update', body: 'We moved!' });
   });
@@ -159,15 +159,15 @@ describe('new post', () => {
   it('shares an activity as just sharing unless a recommendation is chosen', async () => {
     mockApi.createPost.mockResolvedValue(post());
     render(<NewPost />);
-    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Did a thing' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText('Use 1–120 characters for what you did.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: 'Just sharing' }).props.accessibilityState.selected).toBe(true);
 
     fireEvent.press(screen.getByRole('radio', { name: 'I watched' }));
     fireEvent.changeText(screen.getByLabelText('What did you watch?'), ' Dune 3 ');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(1));
     expect(mockApi.createPost.mock.calls[0]![0]).toMatchObject({
       kind: 'activity',
@@ -178,10 +178,10 @@ describe('new post', () => {
     // The first post went out, which closes the screen; start another with a recommendation.
     screen.unmount();
     render(<NewPost />);
-    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Did a thing' }));
     fireEvent.changeText(screen.getByLabelText('Where did you eat?'), 'Ramen');
     fireEvent.press(screen.getByRole('radio', { name: 'Highly recommend' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalledTimes(2));
     expect(mockApi.createPost.mock.calls[1]![0].activity).toMatchObject({ verdict: 'highly_recommend' });
     expect(mockApi.createPost.mock.calls[1]![0].requestId).not.toBe(mockApi.createPost.mock.calls[0]![0].requestId);
@@ -204,15 +204,15 @@ describe('post thread', () => {
     mockApi.getPost.mockResolvedValue({ post: post(), replies: [] });
     const view = render(<PostThreadScreen />);
     await screen.findByText('Hello');
-    expect(screen.queryByRole('button', { name: 'Edit post' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete post' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     view.unmount();
 
     mockRole = 'admin';
     render(<PostThreadScreen />);
     await screen.findByText('Hello');
-    expect(screen.queryByRole('button', { name: 'Edit post' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Delete post' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
   it('reloads after an edit conflict and tells the author', async () => {
@@ -221,13 +221,13 @@ describe('post thread', () => {
       .mockResolvedValue({ post: post({ authorId: mockUser.id, version: 2, body: 'Hello (changed elsewhere)' }), replies: [] });
     mockApi.editPost.mockRejectedValue(new BubbleError('version_conflict', 'This post was changed by someone else. Reload and try again.'));
     render(<PostThreadScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Edit post' }));
-    fireEvent.changeText(screen.getByLabelText('Edit your post'), 'My edit');
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.changeText(screen.getByLabelText('Edit your tea'), 'My edit');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/changed by someone else/)).toBeTruthy();
     await waitFor(() => expect(mockApi.getPost).toHaveBeenCalledTimes(2));
     expect(mockApi.editPost).toHaveBeenCalledWith('p-1', 'My edit', 1);
-    expect(screen.getByLabelText('Edit your post').props.value).toBe('My edit');
+    expect(screen.getByLabelText('Edit your tea').props.value).toBe('My edit');
   });
 
   it('offers a private reply to other people’s posts and replies, but not your own', async () => {
@@ -291,8 +291,8 @@ describe('post thread', () => {
     mockApi.getPost.mockResolvedValue({ post: activityPost, replies: [] });
     mockApi.editPost.mockResolvedValue({ ...activityPost, body: '' });
     const view = render(<PostThreadScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Edit post' }));
-    fireEvent.changeText(screen.getByLabelText('Edit your post'), '');
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.changeText(screen.getByLabelText('Edit your tea'), '');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockApi.editPost).toHaveBeenCalledWith('p-1', '', 1));
     view.unmount();
@@ -300,8 +300,8 @@ describe('post thread', () => {
     mockApi.editPost.mockClear();
     mockApi.getPost.mockResolvedValue({ post: post({ authorId: mockUser.id }), replies: [] });
     render(<PostThreadScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Edit post' }));
-    fireEvent.changeText(screen.getByLabelText('Edit your post'), '  ');
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.changeText(screen.getByLabelText('Edit your tea'), '  ');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Use 1–2000 characters for a post.')).toBeTruthy();
     expect(mockApi.editPost).not.toHaveBeenCalled();

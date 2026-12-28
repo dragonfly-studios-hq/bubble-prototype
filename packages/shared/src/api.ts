@@ -37,6 +37,8 @@ export function createApi(client: RpcClient) {
     getProfile: async (userId: string) => call('get_profile', { p_user: parseInput(z.guid(), userId) }, s.profile),
 
     /** Pass the same requestId when retrying the same attempt; the server then returns the original bubble. */
+    /** Someone's page, or your own. */
+    getPerson: async (userId: string) => call('get_person', { p_user: parseInput(z.guid(), userId) }, s.personPage),
     createBubble: async (input: s.CreateBubbleInput) => {
       const v = parseInput(s.createBubbleInput, input);
       return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId }, s.bubbleRef);
@@ -321,6 +323,23 @@ export function createApi(client: RpcClient) {
       );
     },
     /** Marks everything up to `seq` as read. Never moves backwards. Returns how many are still unread. */
+    /** A message and everything answered to it, from any message in the thread. */
+    getThread: async (messageId: string) => call('get_thread', { p_message: parseInput(z.guid(), messageId) }, s.chatThread),
+    listSuggestions: async (bubbleId: string) => call('list_suggestions', { p_bubble: parseInput(z.guid(), bubbleId) }, s.suggestions),
+    suggestFriend: async (input: { bubbleId: string; name: string; why: string; requestId: string }) =>
+      call(
+        'suggest_friend',
+        { p_bubble: input.bubbleId, p_name: parseInput(s.friendName, input.name), p_why: parseInput(s.friendWhy, input.why), p_request: parseInput(s.requestId, input.requestId) },
+        s.suggestions,
+      ),
+    /** The link for a friend a host said yes to. Each call makes a new one and ends the last. */
+    friendLink: async (suggestionId: string) => call('friend_link', { p_referral: parseInput(z.guid(), suggestionId) }, s.issuedInvitation),
+    setBirthday: async (birthday: s.Birthday | null) =>
+      call('set_birthday', { p_month: (birthday?.month ?? null) as number, p_day: (birthday?.day ?? null) as number }, s.birthday.nullable()),
+    listNudges: async () => call('list_nudges', {}, s.nudges),
+    setNudge: async (input: { words: string; at: string; requestId: string }) =>
+      call('set_nudge', { p_words: parseInput(s.nudgeWords, input.words), p_at: input.at, p_request: parseInput(s.requestId, input.requestId) }, s.nudges),
+    removeNudge: async (nudgeId: string) => call('remove_nudge', { p_nudge: parseInput(z.guid(), nudgeId) }, s.nudges),
     markChatRead: async (bubbleId: string, seq: number) =>
       call('mark_chat_read', { p_bubble: parseInput(z.guid(), bubbleId), p_seq: parseInput(z.number().int().min(0), seq) }, s.unreadCount),
     /** The author or a bubble admin. */

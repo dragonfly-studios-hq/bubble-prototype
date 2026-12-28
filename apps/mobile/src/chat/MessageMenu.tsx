@@ -13,7 +13,8 @@ type Props = {
   canDelete: boolean;
   onClose(): void;
   onReact(key: ReactionKey, on: boolean): void;
-  onAnswer(): void;
+  /** Left out inside a thread, where the text field already answers. */
+  onAnswer?(): void;
   /** Puts it on the List; left out when the message couldn't be the name of something. */
   onList?(): void;
   /** Keeps it as Lore; left out when it already is. */
@@ -53,7 +54,7 @@ export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnsw
               );
             })}
           </View>
-          <Row label="Answer" onPress={pick(onAnswer)} />
+          {onAnswer ? <Row label="Reply in a thread" onPress={pick(onAnswer)} /> : null}
           {onList ? <Row label="Put it on the List" onPress={pick(onList)} /> : null}
           {onKeep ? <Row label="Make it Lore" onPress={pick(onKeep)} /> : null}
           {canDelete ? <Row label="Delete for everyone" danger onPress={pick(onDelete)} /> : null}

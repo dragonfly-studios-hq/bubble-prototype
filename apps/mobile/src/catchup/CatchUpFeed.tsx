@@ -35,7 +35,7 @@ export function CatchUpFeed({ catchUp }: { catchUp: ReturnType<typeof useCatchUp
           <Button label="Try again" variant="quiet" onPress={() => void catchUp.refresh()} />
         </View>
       ) : null}
-      {status === 'ready' && items.length === 0 ? <Text style={styles.empty}>Posts, plans and messages will show up here.</Text> : null}
+      {status === 'ready' && items.length === 0 ? <Text style={styles.empty}>Tea, plans and messages will show up here.</Text> : null}
       {items.length > 0 ? <View style={styles.stream}>{items.map(renderItem)}</View> : null}
       {loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : null}
       {items.length > 0 && !hasMore ? <Text style={styles.end}>You’re all caught up</Text> : null}

@@ -24,3 +24,6 @@ export const standing = (item: ListItem) => (item.rank === null ? 'Not compared 
 
 /** Whether a chat message is short enough to be the name of something. */
 export const fitsList = (text: string) => text.trim().length > 0 && text.trim().length <= 80;
+
+/** The favorite in each ranking that has been compared, in the same order as the rankings. */
+export const winners = (items: ListItem[]) => filled(items).flatMap((key) => items.filter((item) => item.category === key && item.rank === 1).slice(0, 1));

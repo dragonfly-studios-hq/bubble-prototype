@@ -80,7 +80,7 @@ export function PostsTab({ bubble, onSeen, onFold, onGone }: { bubble: Bubble; o
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
           ListHeaderComponent={
             <View style={styles.header}>
-              <Button label="Share an update" onPress={() => router.push({ pathname: '/new-post', params: { bubbleId: bubble.id } })} />
+              <Button label="Spill the tea" onPress={() => router.push({ pathname: '/new-post', params: { bubbleId: bubble.id } })} />
               {problem ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {problem}
@@ -92,7 +92,7 @@ export function PostsTab({ bubble, onSeen, onFold, onGone }: { bubble: Bubble; o
             feed.status === 'loading' ? (
               <ActivityIndicator color={colors.brand} style={styles.spinner} />
             ) : (
-              <Text style={styles.empty}>No posts yet. Be the first to share something with {bubble.name}.</Text>
+              <Text style={styles.empty}>No tea yet. Somebody in {bubble.name} must know something.</Text>
             )
           }
           ListFooterComponent={feed.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}

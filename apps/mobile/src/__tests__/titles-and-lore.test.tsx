@@ -9,7 +9,7 @@ import SeasonPage from '@/app/(signed-in)/season/[bubbleId]';
 import SundayResults from '@/app/(signed-in)/sunday/[bubbleId]';
 import Titles from '@/app/(signed-in)/titles/[bubbleId]';
 import { asTab } from '@/bubbles/rules';
-import { MembersList } from '@/bubbles/MembersList';
+import { PeopleStrip } from '@/bubbles/PeopleStrip';
 import { api, media } from '@/lib/supabase';
 import { historyOf, keptBy, quoted } from '@/lore/rules';
 import { describeNotification, pushDestination } from '@/notifications/rules';
@@ -66,7 +66,7 @@ const sunday = (overrides: Partial<Sunday> = {}): Sunday => ({
 });
 const season = (overrides: Partial<Season> = {}): Season => ({ number: 1, from: '2030-01-01T19:00:00Z', to: '2030-02-26T19:00:00Z', marks: [true, true, false, true, true, true, false, true], gatherings: 9, photos: 212, titles: [settled({ from: null }), settled({ key: 'late', holder: ME, from: null })], ...overrides });
 const lore = (id: string, overrides: Partial<Lore> = {}): Lore => ({ id, bubbleId: 'b-1', text: 'I’ll be there in five.', context: 'Arrived 94 minutes later', saidBy: DEV, addedBy: ANA, saidAt: '2030-03-01T12:00:00Z', createdAt: '2030-03-02T12:00:00Z', canRemove: true, attachments: [], ...overrides });
-const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides });
+const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Soup is a drink', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides });
 
 const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 const pickLabel = (label: string): typeof ActionSheetIOS.showActionSheetWithOptions => (options, callback) => callback(options.options.indexOf(label));
@@ -92,7 +92,7 @@ beforeEach(() => {
   mockApi.listPastMerges.mockResolvedValue([]);
   mockApi.listAlbums.mockResolvedValue([]);
   mockApi.listLore.mockResolvedValue({ items: [], nextCursor: null });
-  mockApi.getChat.mockResolvedValue({ messages: [message()], nextBefore: null, readSeq: 1, unread: 0 });
+  mockApi.getChat.mockResolvedValue({ messages: [message()], nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0 });
   mockApi.listFeed.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.listBubbleActivity.mockResolvedValue([]);
@@ -211,8 +211,8 @@ describe('the titles page', () => {
   });
 
   it('puts titles under people’s names', () => {
-    render(<MembersList bubble={bubble()} userId="me" busy={false} titles={new Map([['ana', ['Best Host', 'Never On Time']]])} onSetRole={jest.fn()} onRemove={jest.fn()} />);
-    expect(screen.getByText('Best Host, Never On Time')).toBeTruthy();
+    render(<PeopleStrip bubble={bubble()} userId="me" busy={false} titles={new Map([['ana', ['Best Host', 'Never On Time']]])} onSetRole={jest.fn()} onRemove={jest.fn()} onOpen={jest.fn()} onMessage={jest.fn()} />);
+    expect(screen.getByText('Best Host')).toBeTruthy();
   });
 });
 
@@ -308,15 +308,15 @@ describe('Lore', () => {
     expect(sheet.mock.calls.at(-1)![0]).toMatchObject({ title: 'Kept by Ana', options: ['Report', 'Cancel'] });
     await choose(/^“I’ll be there/, 'Take it out of Lore');
     expect(mockApi.removeLore).toHaveBeenCalledWith('l-1');
-    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Posts' })));
-    expect(await screen.findByText(/^No posts yet/)).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'The Tea' })));
+    expect(await screen.findByText(/^No tea yet/)).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Lore', selected: true })).toBeTruthy();
   });
 
   it('lets a photo be held like any message, and leaves it openable once kept', async () => {
     const attachments = [{ id: 'a-1', kind: 'image', path: 'b-1/a-1.jpg', mime: 'image/jpeg', byteSize: 10, width: 4, height: 3, durationMs: null }] as unknown as ChatMessage['attachments'];
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ messages: [message({ body: '', attachments })], nextBefore: null, readSeq: 1, unread: 0 });
+    mockApi.getChat.mockResolvedValue({ messages: [message({ body: '', attachments })], nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0 });
     mockApi.listLore.mockResolvedValue({ items: [lore('l-1', { text: '', attachments })], nextCursor: null });
     render(<BubbleScreen />);
     const tiles = () => screen.getAllByRole('button', { name: 'Photo 1 of 1. Open' });
@@ -339,7 +339,7 @@ describe('Lore', () => {
 
   it('is one long press away in the chat, once per message', async () => {
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ messages: [message({ id: 'm-2', seq: 2, body: 'Old news', lore: true }), message()], nextBefore: null, readSeq: 2, unread: 0 });
+    mockApi.getChat.mockResolvedValue({ messages: [message({ id: 'm-2', seq: 2, body: 'Old news', lore: true }), message()], nextBefore: null, newestSeq: 2, readSeq: 2, unread: 0 });
     render(<BubbleScreen />);
     fireEvent(await button(/Soup is a drink$/), 'longPress');
     fireEvent.press(screen.getByRole('button', { name: 'Make it Lore' }));

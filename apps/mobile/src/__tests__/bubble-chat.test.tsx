@@ -51,9 +51,9 @@ const bubble = (role: 'admin' | 'member'): Bubble => ({
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m-${seq}`, bubbleId: 'b-1', seq, senderId: 'u-mary', senderName: 'Mary', body: `line ${seq}`,
-  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides,
+  createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides,
 });
-const page = (messages: ChatMessage[], overrides: Partial<ChatPage> = {}): ChatPage => ({ messages, nextBefore: null, readSeq: 0, unread: 0, ...overrides });
+const page = (messages: ChatMessage[], overrides: Partial<ChatPage> = {}): ChatPage => ({ messages, nextBefore: null, newestSeq: messages[0]?.seq ?? 0, readSeq: 0, unread: 0, ...overrides });
 const news = (overrides: Partial<BubbleActivity>): BubbleActivity => ({ bubbleId: 'b-1', unread: 0, last: null, chat: { unread: 0, last: null }, ...overrides });
 
 beforeEach(() => {
@@ -150,18 +150,22 @@ describe('a bubble’s chat', () => {
     expect(screen.getByLabelText('Message Supper').props.value).toBe('');
   });
 
-  it('answers a message, and quotes one that is gone as gone', async () => {
+  it('opens a thread to answer, and quotes a message that is gone as gone', async () => {
     mockApi.getChat.mockResolvedValue(page([message(2, { replyTo: { id: null, senderName: null, excerpt: null } }), message(1)]));
-    mockApi.sendChat.mockResolvedValue(message(3, { senderId: 'u-me' }));
     render(<BubbleScreen />);
     expect(await screen.findByText('A message that’s no longer here')).toBeTruthy();
     await hold(/line 1$/);
-    fireEvent.press(screen.getByRole('button', { name: 'Answer' }));
-    expect(screen.getByText('Answering Mary')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Message Supper'), 'yes');
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Send' })));
-    expect(mockApi.sendChat).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', body: 'yes', replyToId: 'm-1' }));
-    expect(screen.queryByText('Answering Mary')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Reply in a thread' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/thread/[messageId]', params: { messageId: 'm-1', bubbleId: 'b-1' } });
+  });
+
+  it('says how many replies a message has, and clears the count of what was said in threads', async () => {
+    const thread = { count: 2, lastAt: new Date(2030, 0, 1, 13).toISOString(), people: [{ userId: 'u-me', displayName: 'Ada' }] };
+    mockApi.getChat.mockResolvedValue(page([message(1, { thread })], { newestSeq: 3 }));
+    render(<BubbleScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: /^2 replies, last .* Open the thread$/ }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/thread/[messageId]', params: { messageId: 'm-1', bubbleId: 'b-1' } });
+    await waitFor(() => expect(mockApi.markChatRead).toHaveBeenCalledWith('b-1', 3));
   });
 
   it('reacts from the menu and takes it back with a tap', async () => {

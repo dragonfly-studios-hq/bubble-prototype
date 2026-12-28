@@ -9,8 +9,9 @@ import { MediaGrid } from '@/media/MediaGrid';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
+import { Faces } from '@/ui/Faces';
 import { useLines } from '@/ui/useLines';
-import { chatSummary, chatTime, type Row } from './rules';
+import { chatSummary, chatTime, repliesLine, type Row } from './rules';
 
 type Props = {
   row: Row;
@@ -21,10 +22,14 @@ type Props = {
   /** A bet changed: the message as it is now. */
   onChange(message: ChatMessage): void;
   onStale(): void;
+  /** Opens the thread. Left out inside one. */
+  onThread?(): void;
+  /** The message its thread started with, which answers don't have to quote. */
+  rootId?: string;
 };
 
 /** One line of the group chat: yours on the right in the bubble's colour, everyone else's on the left. */
-export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onReact, onChange, onStale }: Props) {
+export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onReact, onChange, onStale, onThread, rootId }: Props) {
   const lines = useLines();
   const { message, first, last, time } = row;
   const mine = message.senderId === userId;
@@ -33,7 +38,8 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
     const summary = message.reactions.find((m) => m.reaction === r.key);
     return summary && summary.count > 0 ? [{ ...r, ...summary }] : [];
   });
-  const answer = message.replyTo;
+  const answer = message.replyTo && message.replyTo.id !== rootId ? message.replyTo : null;
+  const { thread } = message;
   return (
     <View style={(first || message.bet) && styles.first}>
       {time ? <Text style={styles.time}>{time}</Text> : null}
@@ -92,6 +98,18 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
               ))}
             </View>
           ) : null}
+          {thread && onThread ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${repliesLine(thread.count)}, last ${chatTime(thread.lastAt)}. Open the thread`}
+              hitSlop={6}
+              onPress={onThread}
+              style={({ pressed }) => [styles.thread, pressed && styles.pressed]}>
+              <Faces people={thread.people} size={22} />
+              <Text style={styles.threadText}>{repliesLine(thread.count)}</Text>
+              <Text style={styles.threadTime}>{chatTime(thread.lastAt)}</Text>
+            </Pressable>
+          ) : null}
           {message.lore ? <Text style={styles.lore}>Lore</Text> : null}
         </View>
       </View>
@@ -122,6 +140,9 @@ const styles = StyleSheet.create({
   quoteText: { color: colors.ink, fontSize: 14, lineHeight: 18 },
   reactions: { flexDirection: 'row', gap: 4, marginTop: -5, paddingHorizontal: 8 },
   reaction: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 3, height: 26, paddingHorizontal: 7 },
+  thread: { alignItems: 'center', flexDirection: 'row', gap: 7, minHeight: 34, paddingHorizontal: 8, paddingTop: 4 },
+  threadText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  threadTime: { color: colors.quiet, fontSize: 13 },
   lore: { color: colors.quiet, fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingTop: 3 },
   emoji: { fontSize: 13 },
   count: { color: colors.ink, fontSize: 12, fontWeight: '600' },

@@ -65,7 +65,7 @@ beforeEach(() => {
   mockApi.listLore.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.listSeasons.mockResolvedValue([]);
   mockApi.listPastMerges.mockResolvedValue([]);
-  mockApi.getChat.mockResolvedValue({ messages: [], nextBefore: null, readSeq: 0, unread: 0 });
+  mockApi.getChat.mockResolvedValue({ messages: [], nextBefore: null, newestSeq: 0, readSeq: 0, unread: 0 });
   mockApi.listBubbleActivity.mockResolvedValue([]);
   mockApi.listQuestions.mockResolvedValue([]);
   mockApi.addEventMedia.mockResolvedValue({} as never);

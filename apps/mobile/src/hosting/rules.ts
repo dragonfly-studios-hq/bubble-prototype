@@ -59,6 +59,3 @@ export function nightStatus(event: EventSummary): string | null {
   if (event.phase === 'over') return event.hosting ? 'You hosted' : 'See how it went';
   return event.hosting ? 'You’re hosting' : null;
 }
-
-export const hostedLine = (nights: number, thanks: number) =>
-  `${nights} ${nights === 1 ? 'night' : 'nights'} hosted${thanks > 0 ? `, ${thanks} ${thanks === 1 ? 'thank-you' : 'thank-yous'}` : ''}`;

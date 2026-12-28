@@ -56,7 +56,11 @@ function Gate() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="invites" options={{ headerShown: true, title: 'Invitations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
-        <Stack.Screen name="bubble/[id]" options={{ headerShown: true, title: 'Bubble info', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="bubble/[id]" />
+        <Stack.Screen name="person/[userId]" />
+        <Stack.Screen name="thread/[messageId]" />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'You' }} />
+        <Stack.Screen name="bring/[bubbleId]" options={{ headerShown: true, title: 'Bring someone in', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="customise/[id]" options={{ headerShown: true, title: 'Make it yours', headerBackTitle: 'Back' }} />
         <Stack.Screen name="add-to-list/[bubbleId]" options={{ headerShown: true, title: 'Add to the List', headerBackTitle: 'Cancel' }} />
@@ -88,7 +92,7 @@ function Gate() {
             headerLeft: () => <HeaderAction label="Cancel" onPress={() => navigation.goBack()} />,
           })}
         />
-        <Stack.Screen name="new-post" options={{ headerShown: true, title: 'New post', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="new-post" options={{ headerShown: true, title: 'Spill the tea', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="messages/new" options={{ headerShown: true, title: 'New message', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="messages/[userId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />

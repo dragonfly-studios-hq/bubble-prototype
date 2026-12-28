@@ -66,9 +66,9 @@ const bubble = (overrides: Partial<Bubble> = {}): Bubble => ({
 const TOMORROW = toDateString(new Date(Date.now() + 86_400_000));
 const merged = bubble({ id: 'm-1', name: 'Supper × Gym', merge: { night: TOMORROW, popsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), from: ['Supper', 'Gym'], other: null } });
 const bet = (overrides: Partial<Bet> = {}): Bet => ({ stake: 'Loser brings dessert', closesAt: new Date(Date.now() + 3_600_000).toISOString(), mine: null, yes: [DEV], no: [], said: null, disputed: false, result: null, settledAt: null, ...overrides });
-const message = (over: Partial<Bet> | null = {}, overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'c-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Ana will be late', createdAt: '2030-01-01T00:00:00Z', replyTo: null, reactions: [], lore: false, bet: over && bet(over), attachments: [], ...overrides });
+const message = (over: Partial<Bet> | null = {}, overrides: Partial<ChatMessage> = {}): ChatMessage => ({ id: 'c-1', bubbleId: 'b-1', seq: 1, senderId: 'dev', senderName: 'Dev', body: 'Ana will be late', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: over && bet(over), attachments: [], ...overrides });
 const merges = (overrides: Partial<Merges> = {}): Merges => ({ asks: [], offers: [], popped: [], sent: [], ...overrides });
-const chat = (...messages: ChatMessage[]) => mockApi.getChat.mockResolvedValue({ messages, nextBefore: null, readSeq: 1, unread: 0 });
+const chat = (...messages: ChatMessage[]) => mockApi.getChat.mockResolvedValue({ messages, nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0 });
 
 const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 const pickLabel = (label: string): typeof ActionSheetIOS.showActionSheetWithOptions => (options, callback) => callback(options.options.indexOf(label));

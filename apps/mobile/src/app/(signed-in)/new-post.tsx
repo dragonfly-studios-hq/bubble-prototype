@@ -90,11 +90,11 @@ export default function NewPost() {
     // Report the title first: it's the first field an activity form asks for.
     const invalid = (parsedActivity && !parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
     if (chosen.length === 0) {
-      setFieldProblem('Choose where to post.');
+      setFieldProblem('Choose who hears it.');
       return;
     }
     if (invalid || !parsedBody.success) {
-      setFieldProblem(invalid?.issues[0]?.message ?? 'Check your post and try again.');
+      setFieldProblem(invalid?.issues[0]?.message ?? 'Check what you wrote and try again.');
       return;
     }
     setFieldProblem(null);
@@ -126,7 +126,7 @@ export default function NewPost() {
         if (error instanceof FileFailure && failure.code === 'invalid_input') {
           files.remove(error.fileKey);
           ids.current.clear();
-          setFieldProblem(`${failure.message} We removed it; add another or post without it.`);
+          setFieldProblem(`${failure.message} We removed it; add another or go without it.`);
           delete next[place.key];
           break;
         }
@@ -154,7 +154,7 @@ export default function NewPost() {
               onPress={() => setPicking((open) => !open)}
               style={styles.toRow}>
               <View style={styles.flex}>
-                <Text style={styles.toLabel}>Posting to</Text>
+                <Text style={styles.toLabel}>Spilling to</Text>
                 <Text style={styles.toValue}>{summarize(chosen)}</Text>
               </View>
               {locked ? null : <Text style={styles.toChange}>{picking ? 'Done' : 'Change'}</Text>}
@@ -187,7 +187,7 @@ export default function NewPost() {
             })}
           </View>
           <Text style={styles.hint}>
-            {people.length > 0 ? 'People get this as a message, so it goes out as a plain update.' : POST_KINDS.find((o) => o.key === kind)?.hint}
+            {people.length > 0 ? 'People get this as a message, so it goes out without a label.' : POST_KINDS.find((o) => o.key === kind)?.hint}
           </Text>
           {isActivity ? (
             <>
@@ -209,12 +209,12 @@ export default function NewPost() {
             </>
           ) : null}
           <Field
-            label={isActivity ? 'Comment (optional)' : 'Your post'}
+            label={isActivity ? 'Comment (optional)' : 'Your tea'}
             editable={!locked}
             maxLength={2000}
             multiline
             onChangeText={changed(setBody)}
-            placeholder={isActivity ? 'Anything to add?' : 'What’s happening?'}
+            placeholder={isActivity ? 'Anything to add?' : 'So, what happened?'}
             value={body}
           />
           <AttachmentTray
@@ -231,7 +231,7 @@ export default function NewPost() {
               <VerdictPicker value={verdict} onChange={changed(setVerdict)} disabled={locked} />
             </View>
           ) : null}
-          {sentTo.length > 0 ? <Text style={styles.hint}>{peopleOnly ? 'Sent' : 'Posted'} to {summarize(sentTo)}.</Text> : null}
+          {sentTo.length > 0 ? <Text style={styles.hint}>{peopleOnly ? 'Sent' : 'Spilled'} to {summarize(sentTo)}.</Text> : null}
           {failures.map((place) => (
             <Text key={place.key} accessibilityRole="alert" style={styles.error}>
               {chosen.length > 1 ? `${place.name}: ` : ''}
@@ -243,7 +243,7 @@ export default function NewPost() {
               {problem}
             </Text>
           ) : null}
-          <Button label={failures.length > 0 ? 'Try again' : peopleOnly ? 'Send' : 'Post'} busy={busy} onPress={submit} />
+          <Button label={failures.length > 0 ? 'Try again' : peopleOnly ? 'Send' : 'Spill it'} busy={busy} onPress={submit} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

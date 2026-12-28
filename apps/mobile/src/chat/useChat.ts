@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
-import { newestSeq, withNewest, withOlder } from '@/messages/rules';
+import { withNewest, withOlder } from '@/messages/rules';
 import { joinPages } from './rules';
 
 type State = {
@@ -12,11 +12,13 @@ type State = {
   messages: ChatMessage[];
   nextBefore: number | null;
   readSeq: number;
+  /** The last thing said, threads included, so reading the chat clears its count. */
+  newestSeq: number;
   problem: string | null;
   code: string | null;
 };
 
-const initial: State = { status: 'loading', messages: [], nextBefore: null, readSeq: 0, problem: null, code: null };
+const initial: State = { status: 'loading', messages: [], nextBefore: null, readSeq: 0, newestSeq: 0, problem: null, code: null };
 
 /**
  * A bubble's group chat, newest message first. While `watching`, what arrives is marked as read. A failed refresh keeps
@@ -38,6 +40,7 @@ export function useChat(bubbleId: string, watching: boolean) {
           messages: joined.messages,
           nextBefore: joined.keptOlder ? current.nextBefore : page.nextBefore,
           readSeq: page.readSeq,
+          newestSeq: page.newestSeq,
           problem: null,
           code: null,
         };
@@ -75,10 +78,9 @@ export function useChat(bubbleId: string, watching: boolean) {
   }, [state.nextBefore, bubbleId]);
 
   // Mark what is on screen as read, once per newest message.
-  const newest = newestSeq(state.messages);
-  const { readSeq } = state;
+  const { readSeq, newestSeq: newest } = state;
   useEffect(() => {
-    if (!watching || newest === null || newest <= readSeq || newest <= marked.current) return;
+    if (!watching || newest <= readSeq || newest <= marked.current) return;
     marked.current = newest;
     api.markChatRead(bubbleId, newest).catch(() => {
       // Try again on the next message; a dot that lingers is better than an error here.

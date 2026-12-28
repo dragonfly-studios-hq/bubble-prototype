@@ -116,11 +116,11 @@ export default function BubbleScreen() {
           {at === 'lore' || at === 'albums' || at === 'posts' ? (
             <View style={styles.kept}>
               <Chips<BubbleTab>
-                label="Lore, albums or posts"
+                label="Lore, albums or The Tea"
                 options={[
                   { key: 'lore', label: 'Lore' },
                   { key: 'albums', label: 'Albums' },
-                  { key: 'posts', label: at !== 'posts' && newPosts > 0 ? `Posts (${newPosts} new)` : 'Posts' },
+                  { key: 'posts', label: at !== 'posts' && newPosts > 0 ? `The Tea (${newPosts} new)` : 'The Tea' },
                 ]}
                 value={at}
                 onChange={setTab}

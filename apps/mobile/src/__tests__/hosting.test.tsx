@@ -251,11 +251,11 @@ describe('being the host', () => {
     mockApi.listHosted.mockResolvedValueOnce({ nights: 0, thanks: 0, items: [] });
     const first = render(<HostedNights />);
     await act(async () => undefined);
-    expect(screen.queryByText('Your nights')).toBeNull();
+    expect(screen.queryByText('Nights you’ve hosted')).toBeNull();
     first.unmount();
     mockApi.listHosted.mockResolvedValueOnce({ nights: 2, thanks: 1, items: [{ id: 'e-9', title: 'Dinner', bubbleId: 'b-1', localDate: '2030-03-02', guests: 4, thanks: 1 }] });
     render(<HostedNights />);
-    expect(await screen.findByText('2 nights hosted, 1 thank-you')).toBeTruthy();
+    expect(await screen.findByText('Nights you’ve hosted')).toBeTruthy();
     expect(screen.getByText('Sat, Mar 2 · 4 guests')).toBeTruthy();
   });
 });

@@ -36,7 +36,7 @@ const photo = { uri: 'file:///a.jpg', contentType: 'image/jpeg' as const, byteSi
 
 describe('compose rules', () => {
   it('names the chosen places', () => {
-    expect(summarize([])).toBe('Choose where to post');
+    expect(summarize([])).toBe('Choose who hears it');
     expect(summarize([place('Book Club')])).toBe('Book Club');
     expect(summarize([place('Book Club'), place('Hiking')])).toBe('Book Club and Hiking');
     expect(summarize([place('A'), place('B'), place('C')])).toBe('A, B and C');
@@ -78,10 +78,10 @@ describe('composing to several places', () => {
 
   it('starts with nothing chosen, and will not post until a place is', async () => {
     render(<NewPost />);
-    expect(screen.getByText('Choose where to post')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Hello');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
-    expect(await screen.findByText('Choose where to post.')).toBeTruthy();
+    expect(screen.getByText('Choose who hears it')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Hello');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
+    expect(await screen.findByText('Choose who hears it.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
   });
 
@@ -90,8 +90,8 @@ describe('composing to several places', () => {
     tick('Post to Book Club');
     tick('Post to Hiking');
     expect(screen.getByText('Book Club and Hiking')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Trail day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Trail day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     const [a, b] = mockApi.createPost.mock.calls.map(([input]) => input);
     expect([a!.bubbleId, b!.bubbleId]).toEqual(['b-1', 'b-2']);
@@ -103,8 +103,8 @@ describe('composing to several places', () => {
   it('does not tie a post to anything when it goes to one bubble', async () => {
     render(<NewPost />);
     tick('Post to Hiking');
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Just here');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Just here');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.createPost.mock.calls[0]![0].crosspostId).toBeNull();
   });
@@ -117,8 +117,8 @@ describe('composing to several places', () => {
     tick('Message Mary');
     fireEvent.press(screen.getByRole('button', { name: 'Add photos or videos' }));
     await screen.findByLabelText('photo 1, ready');
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Look at this');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Look at this');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.beginUpload).toHaveBeenCalledTimes(1);
     expect(mockApi.beginDmUpload).toHaveBeenCalledWith(expect.objectContaining({ recipientId: 'u-mary' }));
@@ -129,11 +129,11 @@ describe('composing to several places', () => {
   it('keeps post types and people apart, since a message is plain text', async () => {
     render(<NewPost />);
     await screen.findByRole('checkbox', { name: 'Message Mary' });
-    fireEvent.press(screen.getByRole('radio', { name: 'Activity' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Did a thing' }));
     expect(screen.getByRole('checkbox', { name: 'Message Mary' }).props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(screen.getByRole('radio', { name: 'Update' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Tea' }));
     tick('Message Mary');
-    expect(screen.getByRole('radio', { name: 'Activity' }).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Did a thing' }).props.accessibilityState.disabled).toBe(true);
   });
 
   it('keeps what went out, retries only what did not, and then closes', async () => {
@@ -144,13 +144,13 @@ describe('composing to several places', () => {
     render(<NewPost />);
     tick('Post to Book Club');
     tick('Post to Hiking');
-    fireEvent.changeText(screen.getByLabelText('Your post'), 'Trail day');
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.changeText(screen.getByLabelText('Your tea'), 'Trail day');
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText('Hiking: Could not reach bubbled.')).toBeTruthy();
-    expect(screen.getByText('Posted to Book Club.')).toBeTruthy();
+    expect(screen.getByText('Spilled to Book Club.')).toBeTruthy();
     expect(mockBack).not.toHaveBeenCalled();
     // What already went out is frozen, so both places keep the same words.
-    expect(screen.getByLabelText('Your post').props.editable).toBe(false);
+    expect(screen.getByLabelText('Your tea').props.editable).toBe(false);
 
     fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());

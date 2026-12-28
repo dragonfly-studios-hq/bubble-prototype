@@ -70,10 +70,21 @@ select is(jsonb_array_length(public.claim_push_jobs()), 0, 'a message already re
 -- Answers, reactions ----------------------------------------------------------------------------------------------------
 select tests.act_as(2);
 select is(public.send_chat(tests.b(), 'Hi Alice', tests.req(4), (tests.msg(1) ->> 'id')::uuid) -> 'replyTo' ->> 'excerpt', 'Hello all', 'an answer quotes the original');
-select is(public.set_chat_reaction((tests.msg(2) ->> 'id')::uuid, 'love', true) -> 0 ->> 'count', '1', 'members can react');
-select is(public.set_chat_reaction((tests.msg(2) ->> 'id')::uuid, 'love', true) -> 0 ->> 'count', '1', 'once each');
-select is(jsonb_array_length(public.set_chat_reaction((tests.msg(2) ->> 'id')::uuid, 'love', false)), 0, 'and take it back');
-select throws_ok($$ select public.set_chat_reaction((tests.msg(2) ->> 'id')::uuid, 'boo', true) $$, 'Choose a reaction.');
+select is(jsonb_array_length(public.get_chat(tests.b()) -> 'messages'), 1, 'and stays out of the chat');
+select is(tests.msg(1) -> 'thread' ->> 'count', '1', 'which says how many replies there are');
+select is(tests.msg(1) -> 'thread' -> 'people' -> 0 ->> 'displayName', 'Bob', 'and who replied');
+select is(public.get_chat(tests.b()) ->> 'newestSeq', '2', 'and how far the talk has got');
+select is(jsonb_array_length(public.get_thread((tests.msg(1) ->> 'id')::uuid) -> 'messages'), 2, 'the thread has both');
+select public.send_chat(tests.b(), 'And again', tests.req(41), (public.get_thread((tests.msg(1) ->> 'id')::uuid) -> 'messages' -> 1 ->> 'id')::uuid);
+select is(tests.msg(1) -> 'thread' ->> 'count', '2', 'answering an answer stays in the same thread');
+reset role;
+select is((select string_agg(distinct user_id::text, ',') from bubble_private.notifications where kind = 'thread'), tests.uid(1)::text, 'only people in the thread hear about it');
+delete from bubble_private.chat_messages where body = 'And again';
+select tests.act_as(2);
+select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', true) -> 0 ->> 'count', '1', 'members can react');
+select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', true) -> 0 ->> 'count', '1', 'once each');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', false)), 0, 'and take it back');
+select throws_ok($$ select public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'boo', true) $$, 'Choose a reaction.');
 
 -- Joining late, blocking ---------------------------------------------------------------------------------------------------
 reset role;
@@ -82,7 +93,7 @@ select tests.act_as(4);
 select is(jsonb_array_length(public.get_chat(tests.b()) -> 'messages'), 0, 'someone new sees nothing from before they joined');
 select is(tests.chat(1) -> 'last', 'null'::jsonb, 'not even a preview');
 select tests.act_as(2);
-select public.send_chat(tests.b(), 'Welcome Dan', tests.req(5), (tests.msg(2) ->> 'id')::uuid);
+select public.send_chat(tests.b(), 'Welcome Dan', tests.req(5), (tests.msg(1) ->> 'id')::uuid);
 select tests.act_as(4);
 select is(tests.msg(1) ->> 'body', 'Welcome Dan', 'but everything after');
 select is(tests.msg(1) -> 'replyTo' ->> 'excerpt', null, 'a quote from before they joined is hidden');

@@ -7,7 +7,6 @@ import { formatDay } from '@/events/rules';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Section } from '@/ui/Section';
-import { hostedLine } from './rules';
 
 /** The nights you've hosted, on your own page. Nothing at all until there is one. */
 export function HostedNights() {
@@ -21,7 +20,7 @@ export function HostedNights() {
   );
   if (!hosted || hosted.nights === 0) return null;
   return (
-    <Section title="Your nights" hint={hostedLine(hosted.nights, hosted.thanks)}>
+    <Section title="Nights you’ve hosted">
       {hosted.items.map((night) => (
         <Pressable
           key={night.id}

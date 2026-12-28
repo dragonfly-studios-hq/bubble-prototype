@@ -119,6 +119,32 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: 'Drop them in the album',
         href: n.event ? { pathname: '/album/[eventId]', params: { eventId: n.event.id } } : '/',
       };
+    case 'thread':
+      return {
+        title: `${who(n)} replied in a thread`,
+        detail: bubbleName(n),
+        href: n.bubble && n.detail ? { pathname: '/thread/[messageId]', params: { messageId: n.detail, bubbleId: n.bubble.id } } : toBubble(n),
+      };
+    case 'suggested':
+      return {
+        title: `${who(n)} wants to bring ${n.detail ?? 'a friend'} in`,
+        detail: `${bubbleName(n)} · You decide`,
+        href: n.bubble ? { pathname: '/bubble/[id]', params: { id: n.bubble.id } } : '/',
+      };
+    case 'suggestion_yes':
+      return {
+        title: `${n.detail ?? 'Your friend'} can join ${bubbleName(n)}`,
+        detail: 'Send them the link',
+        href: n.bubble ? { pathname: '/bring/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/',
+      };
+    case 'birthday':
+      return {
+        title: `It’s ${who(n)}’s birthday tomorrow`,
+        detail: 'Plan something?',
+        href: n.actor ? { pathname: '/person/[userId]', params: { userId: n.actor.userId } } : '/',
+      };
+    case 'nudge':
+      return { title: n.detail ?? 'You asked for a reminder', detail: 'You asked me to remind you', href: '/' };
     case 'reminder': {
       const soon = n.detail === '1h';
       const title = n.event?.title ?? 'A get-together';
@@ -136,7 +162,7 @@ export const unreadNotificationsLabel = (count: number) =>
 
 /** Where a tapped push alert goes. Alerts carry only a kind and an id, so most open the matching list. */
 export function pushDestination(data: unknown): Href | null {
-  const { kind, bubbleId, eventId } = (data && typeof data === 'object' ? data : {}) as { kind?: unknown; bubbleId?: unknown; eventId?: unknown };
+  const { kind, bubbleId, eventId, messageId } = (data && typeof data === 'object' ? data : {}) as { kind?: unknown; bubbleId?: unknown; eventId?: unknown; messageId?: unknown };
   switch (kind) {
     case 'message':
       return '/inbox';
@@ -165,6 +191,15 @@ export function pushDestination(data: unknown): Href | null {
     case 'arrived':
     case 'thanks':
       return typeof eventId === 'string' ? { pathname: '/event/[eventId]', params: { eventId } } : '/notifications';
+    case 'thread':
+      return typeof bubbleId === 'string' && typeof messageId === 'string' ? { pathname: '/thread/[messageId]', params: { messageId, bubbleId } } : '/notifications';
+    case 'suggested':
+      return typeof bubbleId === 'string' ? { pathname: '/bubble/[id]', params: { id: bubbleId } } : '/notifications';
+    case 'suggestion_yes':
+      return typeof bubbleId === 'string' ? { pathname: '/bring/[bubbleId]', params: { bubbleId } } : '/notifications';
+    case 'birthday':
+    case 'nudge':
+      return '/notifications';
     case 'album':
       return typeof eventId === 'string' ? { pathname: '/album/[eventId]', params: { eventId } } : '/notifications';
     case 'connected':

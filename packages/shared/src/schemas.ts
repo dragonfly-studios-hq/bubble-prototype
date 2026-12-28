@@ -171,7 +171,14 @@ export const sentInvitation = z.object({
 export const declineReasonMax = 144;
 export const declineReason = z.string().trim().max(declineReasonMax);
 export const inviteReply = z.object({ id, name: z.string().nullable(), reason: z.string().nullable(), at: timestamp });
-export const pendingReferral = z.object({ id, email: z.string(), referredBy: z.string(), createdAt: timestamp });
+/** Someone a member wants to bring in: a friend's name and why, or an email address. */
+export const pendingReferral = z.object({ id, email: z.string().nullable(), name: z.string().nullable(), why: z.string(), referredBy: z.string(), createdAt: timestamp });
+export const FRIEND_LIMITS = { name: 60, why: 140 } as const;
+export const friendName = text(1, FRIEND_LIMITS.name, 'Use 1–60 characters for their name.');
+export const friendWhy = z.string().trim().max(FRIEND_LIMITS.why, 'Use up to 140 characters for the reason.');
+/** Your own suggestions for a bubble. `canSend` means a host said yes and the link is yours to send. */
+export const suggestion = z.object({ id, name: z.string(), why: z.string(), status: z.enum(['pending', 'approved', 'declined', 'joined']), canSend: z.boolean() });
+export const suggestions = z.array(suggestion);
 export const bubble = z.object({
   id,
   name: z.string(),
@@ -208,7 +215,12 @@ export const invitationRef = z.object({ invitationId: id });
 // The raw token exists only in this response. Show or send it now; it cannot be recovered later.
 export const issuedInvitation = z.object({ invitationId: id, token: z.string(), expiresAt: timestamp });
 export const referralPending = z.object({ status: z.literal('pending') });
-export const referralReview = z.union([issuedInvitation, z.object({ status: z.literal('declined') })]);
+export const referralReview = z.union([issuedInvitation, z.object({ status: z.enum(['approved', 'declined']) })]);
+export const birthday = z.object({ month: z.number(), day: z.number() });
+/** Reminders you asked for that are still to come. */
+export const nudge = z.object({ id, words: z.string(), at: timestamp });
+export const nudges = z.array(nudge);
+export const nudgeWords = text(1, 140, 'Use 1–140 characters for the reminder.');
 
 export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
@@ -483,16 +495,24 @@ export const chatMessage = z.object({
   createdAt: timestamp,
   /** What it answers. The fields are null when that message was deleted or isn't yours to read. */
   replyTo: z.object({ id: id.nullable(), senderName: z.string().nullable(), excerpt: z.string().nullable() }).nullable(),
+  /** The message that started the thread it is in. */
+  threadId: id.nullable(),
+  /** The thread it started: how many answers, the last of them, and up to three people, latest first. */
+  thread: z.object({ count: z.number(), lastAt: timestamp, people: z.array(z.object({ userId: id, displayName: z.string() })) }).nullable(),
   reactions,
   /** Someone has kept it as Lore. */
   lore: z.boolean(),
   bet: bet.nullable(),
   attachments: z.array(attachment),
 });
-/** Newest first. Pass `nextBefore` back as `before` for older messages. */
+/** A thread, oldest first. The first message is missing if you can't read it. */
+export const chatThread = z.object({ rootId: id, bubbleId: id, messages: z.array(chatMessage) });
+/** Newest first, without what was said in threads. Pass `nextBefore` back as `before` for older messages. */
 export const chatPage = z.object({
   messages: z.array(chatMessage),
   nextBefore: z.number().nullable(),
+  /** The last thing said anywhere in the chat, threads included. */
+  newestSeq: z.number(),
   readSeq: z.number(),
   unread: z.number(),
 });
@@ -766,6 +786,32 @@ export const listItem = z.object({
   createdAt: timestamp,
   addedBy: namedPerson,
 });
+/** Someone's page: only what the viewer shares with them. On your own, that is everything. */
+export const personPage = z.object({
+  userId: id,
+  displayName: z.string(),
+  mine: z.boolean(),
+  /** The bubbles both of you are in, by name. */
+  bubbles: z.array(id),
+  /** Nights you were both at, nights they hosted, and how many times they were thanked. */
+  nights: z.number(),
+  hosted: z.number(),
+  thanks: z.number(),
+  /** How many introductions of yours worked out. Null on anyone else's page. */
+  introduced: z.number().nullable(),
+  /** A day and a month; for people who share a bubble with them. */
+  birthday: birthday.nullable(),
+  /** Who they came to each bubble with. */
+  broughtBy: z.array(z.object({ bubbleId: id, name: z.string() })),
+  introducedBy: person.nullable(),
+  last: z.object({ eventId: id, title: z.string(), at: timestamp }).nullable(),
+  titles: z.array(z.object({ bubbleId: id, key: titleKey, name: z.string().nullable() })),
+  photos: z.array(attachment),
+  /** What they brought to a List that ended up in its top three. */
+  finds: z.array(z.object({ id, title: z.string(), category: listCategory, bubbleId: id, rank: z.number() })),
+  /** Things they said that somebody kept as Lore. */
+  said: z.array(z.object({ id, text: z.string(), bubbleId: id })),
+});
 export const listItems = z.array(listItem);
 export const listPair = z.object({ a: listItem, b: listItem }).nullable();
 
@@ -817,14 +863,16 @@ export const home = z.object({
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat',
-  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album']);
+  'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album',
+  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge']);
 export const notification = z.object({
   id,
   kind: notificationKind,
   createdAt: timestamp,
   readAt: timestamp.nullable(),
   /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore` and bets: which
-   *  one. For a merge: the name of the other bubble. */
+   *  one. For a merge: the name of the other bubble. For a thread: the
+   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -1007,6 +1055,11 @@ export type MergeOffer = z.infer<typeof mergeOffer>;
 export type Merges = z.infer<typeof merges>;
 export type PastMerge = z.infer<typeof pastMerge>;
 export type AlbumCard = z.infer<typeof albumCard>;
+export type ChatThread = z.infer<typeof chatThread>;
+export type Suggestion = z.infer<typeof suggestion>;
+export type Birthday = z.infer<typeof birthday>;
+export type Nudge = z.infer<typeof nudge>;
+export type PersonPage = z.infer<typeof personPage>;
 export type AlbumFile = z.infer<typeof albumFile>;
 export type Album = z.infer<typeof album>;
 export type LoreCursor = z.infer<typeof loreCursor>;

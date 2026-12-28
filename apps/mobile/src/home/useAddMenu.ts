@@ -45,7 +45,7 @@ export function useAddMenu(bubbles: Bubble[], refresh: () => Promise<unknown>) {
   function open() {
     const actions = [
       ...(bubbles.length > 0 ? [{ label: 'Make a plan', run: plan }] : []),
-      ...(lasting(bubbles).length > 0 ? [{ label: 'Post an update', run: () => router.push('/new-post') }] : []),
+      ...(lasting(bubbles).length > 0 ? [{ label: 'Spill the tea', run: () => router.push('/new-post') }] : []),
       { label: 'Message someone', run: () => router.push('/messages/new') },
       ...(new Set(bubbles.flatMap((b) => b.members.map((m) => m.userId))).size > 2 ? [{ label: 'Introduce two people', run: () => router.push('/introduce') }] : []),
       { label: 'Create a bubble', run: () => router.push('/create-bubble') },

@@ -59,3 +59,5 @@ export function chatSummary(message: Pick<ChatMessage, 'body' | 'attachments' | 
   const files = message.attachments.length;
   return [message.body, files === 0 ? '' : files === 1 ? 'a photo or video' : `${files} photos or videos`].filter(Boolean).join(', ');
 }
+
+export const repliesLine = (count: number) => (count === 1 ? '1 reply' : `${count} replies`);

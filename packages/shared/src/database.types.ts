@@ -164,6 +164,9 @@ export type Database = {
 "get_merge":
 { Args: { "p_merge": string }; Returns: Json
                            },
+"get_person":
+{ Args: { "p_user": string }; Returns: Json
+                           },
 "get_post":
 { Args: { "p_post": string }; Returns: Json
                            },
@@ -172,6 +175,30 @@ export type Database = {
                            },
 "get_sunday":
 { Args: { "p_bubble": string,"p_zone"?: string }; Returns: Json
+                           },
+"get_thread":
+{ Args: { "p_message": string }; Returns: Json
+                           },
+"friend_link":
+{ Args: { "p_referral": string }; Returns: Json
+                           },
+"list_suggestions":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
+"suggest_friend":
+{ Args: { "p_bubble": string,"p_name": string,"p_request": string,"p_why": string }; Returns: Json
+                           },
+"set_birthday":
+{ Args: { "p_day": number,"p_month": number }; Returns: Json
+                           },
+"set_nudge":
+{ Args: { "p_at": string,"p_request": string,"p_words": string }; Returns: Json
+                           },
+"remove_nudge":
+{ Args: { "p_nudge": string }; Returns: Json
+                           },
+"list_nudges":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_titles":
 { Args: { "p_bubble": string,"p_zone"?: string }; Returns: Json

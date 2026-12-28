@@ -174,7 +174,7 @@ describe('home screen', () => {
   it('keeps everything you can start behind the plus', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
-    chooseFrom('Post an update');
+    chooseFrom('Spill the tea');
     expect(mockPush).toHaveBeenLastCalledWith('/new-post');
     chooseFrom('Message someone');
     expect(mockPush).toHaveBeenLastCalledWith('/messages/new');
@@ -376,7 +376,7 @@ describe('home screen', () => {
 
     it('says what to expect when there is nothing yet', async () => {
       render(<CatchUp />);
-      expect(await screen.findByText('Posts, plans and messages will show up here.')).toBeTruthy();
+      expect(await screen.findByText('Tea, plans and messages will show up here.')).toBeTruthy();
       expect(screen.queryByText('You’re all caught up')).toBeNull();
     });
   });

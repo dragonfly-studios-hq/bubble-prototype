@@ -99,7 +99,7 @@ describe('composer with files', () => {
     mockApi.createPost.mockResolvedValue({} as Post);
     await addPhoto();
     expect(mockMedia.uploadFile).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     await waitFor(() => expect(mockApi.createPost).toHaveBeenCalled());
     expect(mockApi.beginUpload).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', contentType: 'image/jpeg' }));
     expect(mockMedia.uploadFile).toHaveBeenCalledWith('b-1/m-1', expect.any(ArrayBuffer), 'image/jpeg');
@@ -111,7 +111,7 @@ describe('composer with files', () => {
     mockApi.createPost.mockResolvedValue({} as Post);
     mockMedia.uploadFile.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
     await addPhoto();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
     expect(mockApi.createPost).not.toHaveBeenCalled();
 
@@ -123,7 +123,7 @@ describe('composer with files', () => {
   it('removes a file the server refused and says so, without posting', async () => {
     mockMedia.finishUpload.mockRejectedValueOnce(new BubbleError('invalid_input', 'That file isn’t a supported photo or video.'));
     await addPhoto();
-    fireEvent.press(screen.getByRole('button', { name: 'Post' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
     expect(await screen.findByText(/That file isn’t a supported photo or video\. We removed it/)).toBeTruthy();
     expect(screen.queryByLabelText(/^photo 1/)).toBeNull();
     expect(mockApi.createPost).not.toHaveBeenCalled();

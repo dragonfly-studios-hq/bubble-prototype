@@ -12,9 +12,9 @@ export const REACTIONS: { key: ReactionKey; emoji: string; label: string }[] = [
 ];
 
 export const POST_KINDS = [
-  { key: 'update', label: 'Update', hint: 'Share something with your bubble.' },
-  { key: 'major_update', label: 'Major life update', hint: 'Big news your bubble should not miss.' },
-  { key: 'activity', label: 'Activity', hint: 'Share something you did. Add a recommendation only if you want it remembered.' },
+  { key: 'update', label: 'Tea', hint: 'What’s going on with you?' },
+  { key: 'major_update', label: 'Piping hot', hint: 'Big news. Your bubble will want to sit down for this.' },
+  { key: 'activity', label: 'Did a thing', hint: 'Somewhere you went or something you tried. Say if you’d recommend it.' },
 ] as const;
 
 export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; placeholder: string }[] = [
@@ -56,7 +56,7 @@ export function postSummary(post: Pick<Post, 'activity' | 'body' | 'attachments'
   return parts.filter(Boolean).join('. ');
 }
 
-export const kindLabel = (kind: Post['kind']) => POST_KINDS.find((k) => k.key === kind)?.label ?? 'Update';
+export const kindLabel = (kind: Post['kind']) => POST_KINDS.find((k) => k.key === kind)?.label ?? 'Tea';
 
 /** Only the author edits; the author or a bubble admin deletes. The server enforces the same rules. */
 export const canEdit = (item: { authorId: string }, userId: string) => item.authorId === userId;

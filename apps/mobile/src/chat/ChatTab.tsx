@@ -1,22 +1,18 @@
-import type { Bubble, ChatMessage, ReactionKey, ReportTarget } from '@bubble/shared';
+import type { Bubble } from '@bubble/shared';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
-import { fitsList } from '@/list/rules';
 import type { Theme } from '@/looks/looks';
-import { AnswerBar } from '@/messages/AnswerBar';
 import { Composer } from '@/messages/Composer';
-import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
-import { useAction } from '@/ui/useAction';
 import { AddSheet, type AddItem } from './AddSheet';
 import { ChatLine } from './ChatLine';
-import { MessageMenu } from './MessageMenu';
-import { chatSummary, rowsOf } from './rules';
+import { MessageActions, useMessageActions } from './MessageActions';
+import { rowsOf } from './rules';
 import { useChat } from './useChat';
 
 type Props = {
@@ -39,46 +35,19 @@ const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGone }: Props) {
   const router = useRouter();
   const chat = useChat(bubble.id, watching);
-  const action = useAction();
-  const [menu, setMenu] = useState<ChatMessage | null>(null);
   const [adding, setAdding] = useState<AddItem[] | null>(null);
-  const [answering, setAnswering] = useState<ChatMessage | null>(null);
-  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   // The list is drawn from the bottom, so it scrolls the other way round.
   const swipes = useSwipes(onFold, true);
   const rows = useMemo(() => rowsOf(chat.messages), [chat.messages]);
-  const { run } = action;
-  const { refresh, setReactions, replace, removed } = chat;
+  const { refresh, replace } = chat;
+  const actions = useMessageActions(chat);
 
   const gone = chat.code !== null && GONE.has(chat.code);
   useEffect(() => {
     if (gone) onGone();
   }, [gone, onGone]);
 
-  const react = useCallback(
-    (id: string, key: ReactionKey, on: boolean) =>
-      void run(
-        async () => setReactions(id, await api.setChatReaction(id, key, on)),
-        (error) => {
-          if (error.code === 'not_found') void refresh();
-        },
-      ),
-    [run, refresh, setReactions],
-  );
-
-  const confirmDelete = (message: ChatMessage) =>
-    Alert.alert('Delete this message?', 'It disappears for everyone in the bubble.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          void run(async () => {
-            await api.deleteChatMessage(message.id);
-            removed(message.id);
-          }),
-      },
-    ]);
+  const openThread = useCallback((id: string) => router.push({ pathname: '/thread/[messageId]', params: { messageId: id, bubbleId: bubble.id } }), [router, bubble.id]);
 
   if (chat.status === 'error') {
     return (
@@ -89,7 +58,7 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
     );
   }
 
-  const problem = action.problem ?? chat.problem;
+  const problem = actions.problem ?? chat.problem;
   return (
     <View style={styles.fill}>
       {chat.status === 'loading' ? (
@@ -120,9 +89,10 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
           renderItem={({ item }) => (
             <ChatLine
               onChange={replace}
-              onMenu={() => setMenu(item.message)}
-              onReact={(key, on) => react(item.message.id, key, on)}
+              onMenu={() => actions.setMenu(item.message)}
+              onReact={(key, on) => actions.react(item.message.id, key, on)}
               onStale={() => void refresh()}
+              onThread={() => openThread(item.message.id)}
               row={item}
               theme={theme}
               userId={userId}
@@ -136,52 +106,16 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
         </Text>
       ) : null}
       <Composer
-        context={
-          answering ? (
-            <AnswerBar
-              dropLabel="Stop answering this message"
-              excerpt={chatSummary(answering)}
-              onDrop={() => setAnswering(null)}
-              title={`Answering ${answering.senderId === userId ? 'yourself' : answering.senderName}`}
-            />
-          ) : null
-        }
         name={bubble.merge ? 'everyone' : bubble.name}
         onPlus={(choose) => setAdding([...(choose ? [{ icon: 'photo.on.rectangle', label: 'Photo or video', after: true, run: choose }] : []), ...extras])}
         onSend={async (draft) => {
-          chat.sent(await api.sendChat({ bubbleId: bubble.id, replyToId: answering?.id ?? null, ...draft }));
-          setAnswering(null);
+          chat.sent(await api.sendChat({ bubbleId: bubble.id, ...draft }));
         }}
-        scope={answering?.id ?? ''}
         target={bubble.id}
         tint={{ background: theme.mine, text: theme.onMine }}
       />
       <AddSheet items={adding} onClose={() => setAdding(null)} />
-      <MessageMenu
-        canDelete={menu !== null && (menu.senderId === userId || bubble.role === 'admin')}
-        message={menu}
-        mine={menu?.senderId === userId}
-        onAnswer={() => setAnswering(menu)}
-        onClose={() => setMenu(null)}
-        onDelete={() => menu && confirmDelete(menu)}
-        onList={
-          menu && !menu.bet && !bubble.merge && fitsList(menu.body)
-            ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
-            : undefined
-        }
-        onKeep={
-          menu && !menu.lore && !bubble.merge
-            ? () =>
-                router.push({
-                  pathname: '/keep/[bubbleId]',
-                  params: { bubbleId: bubble.id, messageId: menu.id, quote: menu.body, by: menu.senderId === userId ? 'You' : menu.senderName },
-                })
-            : undefined
-        }
-        onReact={(key, on) => menu && react(menu.id, key, on)}
-        onReport={() => menu && setReporting({ chatMessageId: menu.id })}
-      />
-      <ReportSheet onClose={() => setReporting(null)} target={reporting} />
+      <MessageActions actions={actions} bubble={bubble} onThread={openThread} userId={userId} />
     </View>
   );
 }

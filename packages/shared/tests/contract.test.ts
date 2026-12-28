@@ -1095,11 +1095,27 @@ describe('Group chat and looks against the real migration', () => {
     expect(answer.replyTo).toEqual({ id: first.id, senderName: 'Alice', excerpt: 'ok where are we eating' });
     expect(await host.setChatReaction(answer.id, 'love', true)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
     const page = await host.getChat(club, { limit: 1 });
-    expect(page.messages.map((m) => m.id)).toEqual([answer.id]);
-    expect((await host.getChat(club, { before: page.nextBefore })).messages.map((m) => m.id)).toEqual([first.id]);
+    expect(page).toMatchObject({ newestSeq: answer.seq, nextBefore: null, messages: [{ id: first.id, thread: { count: 1, people: [{ displayName: answer.senderName }] } }] });
+    expect(await host.getThread(answer.id)).toMatchObject({ rootId: first.id, bubbleId: club, messages: [{ id: first.id }, { id: answer.id, threadId: first.id }] });
     expect(await code(guest.deleteChatMessage(first.id))).toBe('forbidden');
     await host.deleteChatMessage(first.id);
     expect((await guest.getChat(club)).messages[0]!.replyTo).toEqual({ id: null, senderName: null, excerpt: null });
+  });
+
+  it('brings a friend in with one host’s yes, and knows birthdays and reminders', async () => {
+    const [asked] = await guest.suggestFriend({ bubbleId: club, name: 'Sam', why: 'Funny', requestId: newRequestId() });
+    expect(asked).toMatchObject({ name: 'Sam', status: 'pending', canSend: false });
+    const [waiting] = (await host.getAccount()).bubbles.find((b) => b.id === club)!.referrals;
+    expect(waiting).toMatchObject({ name: 'Sam', why: 'Funny', email: null });
+    expect(await host.reviewReferral(waiting!.id, 'approve')).toEqual({ status: 'approved' });
+    expect((await guest.listSuggestions(club))[0]).toMatchObject({ status: 'approved', canSend: true });
+    expect((await guest.friendLink(asked!.id)).token).toMatch(/^[0-9a-f]{64}$/);
+    expect(await guest.setBirthday({ month: 2, day: 29 })).toEqual({ month: 2, day: 29 });
+    expect(await host.getPerson(uid(2))).toMatchObject({ birthday: { month: 2, day: 29 }, broughtBy: [] });
+    expect(await guest.setBirthday(null)).toBeNull();
+    const [nudge] = await guest.setNudge({ words: 'Cake', at: new Date(Date.now() + 3_600_000).toISOString(), requestId: newRequestId() });
+    expect(nudge).toMatchObject({ words: 'Cake' });
+    expect(await guest.removeNudge(nudge!.id)).toEqual([]);
   });
 
   it('keeps outsiders out and sends reports to hosts', async () => {

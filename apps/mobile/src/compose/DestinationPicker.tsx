@@ -73,7 +73,7 @@ export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, dis
       {bubbles.length > 0 ? <Text style={styles.heading}>Bubbles</Text> : null}
       {bubbles.map((bubble) => row(bubbleDestination(bubble), '', false))}
       <Text style={styles.heading}>People</Text>
-      {peopleLocked ? <Text style={styles.detail}>Switch to Update to send this to people.</Text> : null}
+      {peopleLocked ? <Text style={styles.detail}>Switch to Tea to send this to people.</Text> : null}
       {people.status === 'loading' ? <Text style={styles.detail}>Loading people…</Text> : null}
       {people.status === 'error' ? <Text style={styles.detail}>We couldn’t load your people. {people.problem}</Text> : null}
       {people.status === 'ready' && people.contacts.length > PEOPLE_SHOWN ? (
