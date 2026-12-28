@@ -6,7 +6,7 @@ export type Theme = { key: BubbleTheme; label: string; a: string; b: string; dee
 /** Ready-made sets, so words stay readable whatever a group picks. `mine` is your own chat message, and `deep` and `pale` are what cards are made of in the dark and in the light. */
 export const THEMES: Theme[] = [
   { key: 'pearl', label: 'Pearl', a: '#f3a9cf', b: '#9ccdf5', deep: '#57405a', pale: '#ecdae7', mine: '#6b3f63', onMine: '#ffffff' },
-  { key: 'midnight', label: 'Midnight', a: '#3f63ff', b: '#7a4dff', deep: '#2b305f', pale: '#d0d6ed', mine: '#2f4fd8', onMine: '#ffffff' },
+  { key: 'midnight', label: 'Midnight', a: '#3f63ff', b: '#7a4dff', deep: '#2b305f', pale: '#ddd0f3', mine: '#2f4fd8', onMine: '#ffffff' },
   { key: 'lagoon', label: 'Lagoon', a: '#1fc7c1', b: '#2b8be0', deep: '#1c474d', pale: '#cbe3e2', mine: '#0b6f78', onMine: '#ffffff' },
   { key: 'cherry', label: 'Cherry', a: '#ff2f62', b: '#b0246e', deep: '#682036', pale: '#f1d0d8', mine: '#b3123f', onMine: '#ffffff' },
   { key: 'moss', label: 'Moss', a: '#79b956', b: '#2f8a6c', deep: '#384a34', pale: '#d7e3cd', mine: '#3b6833', onMine: '#ffffff' },
