@@ -14,10 +14,10 @@ import { colors } from '@/theme';
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a grainy card in the bubble's colour. */
-export function CoverCard({ bubble, title, lines, children, onPress, label }: { bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+export function CoverCard({ bubble, pale, title, lines, children, onPress, label }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
   return (
     <View style={styles.card}>
-      <Paper bubble={bubble} />
+      <Paper bubble={bubble} pale={pale} />
       <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.words}>
         <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, 32)]}>
           {title}
