@@ -45,6 +45,11 @@ describe('name ideas', () => {
     expect(ideasFor('hi')).toEqual([]);
   });
 
+  it('has ideas from the first short word, with a theme of its own when there is one', () => {
+    expect(ideasFor('gym')).toContain('Pace Setters');
+    expect(ideasFor('friday football')).toContain('Home Team');
+  });
+
   it('falls back to the main word of an unfamiliar description', () => {
     expect(ideasFor('Fermenting kombucha together')[0]).toBe('Fermenting Club');
   });
@@ -80,6 +85,15 @@ describe('CreateBubble', () => {
     pressCreate();
     await waitFor(() => expect(mockReplace).toHaveBeenCalled());
     expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail' }));
+  });
+
+  it('keeps the name you picked while you go on typing', async () => {
+    render(<CreateBubble />);
+    type('Description', 'hiking');
+    fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }));
+    type('Description', 'board games');
+    expect(await screen.findByRole('button', { name: 'Name it Game Night Gang' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Name it Summit Seekers' })).toHaveProp('accessibilityState', { selected: true });
   });
 
   it('shows no name ideas until there is a description', () => {

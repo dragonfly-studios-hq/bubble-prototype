@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { suggestNames } from './names';
 
-const PAUSE_MS = 500;
+// Long enough that names don't flicker between letters, short enough to feel like they come as you type.
+const PAUSE_MS = 200;
 
-/** Three name ideas for the description, refreshed once the writer pauses; `shuffle` asks for another set. */
+/** Three name ideas for the description, refreshed as you type; `shuffle` asks for another set. */
 export function useNameSuggestions(description: string) {
   const [round, setRound] = useState(0);
   const [ideas, setIdeas] = useState<string[]>([]);

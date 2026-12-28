@@ -67,8 +67,9 @@ export default function CreateBubble() {
   const [requestId] = useState(() => randomUUID());
   const { ideas, shuffle } = useNameSuggestions(description);
 
-  // Only a name that is on offer, or one you typed yourself, counts; ideas that have gone from the screen don't.
-  const chosenName = ideas.length === 0 ? '' : writing ? name : ideas.includes(name) ? name : '';
+  const chosenName = ideas.length === 0 ? '' : name;
+  // The name you picked stays on offer while you go on typing and the other ideas change.
+  const offered = writing || chosenName === '' || ideas.includes(chosenName) ? ideas : [chosenName, ...ideas.slice(0, -1)];
 
   function toggle(person: Contact) {
     setChosen((current) => {
@@ -148,7 +149,7 @@ export default function CreateBubble() {
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
           <View style={styles.hero}>
             <Text accessibilityRole="header" style={styles.line}>
               What’s your bubble about?
@@ -174,25 +175,26 @@ export default function CreateBubble() {
                     <Text style={styles.shuffle}>Shuffle</Text>
                   </Pressable>
                 </View>
-                {ideas.map((idea) => {
-                  const on = !writing && chosenName === idea;
-                  return (
-                    <Pressable
-                      key={idea}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Name it ${idea}`}
-                      accessibilityState={{ selected: on }}
-                      onPress={() => {
-                        setName(idea);
-                        setWriting(false);
-                        Keyboard.dismiss();
-                      }}
-                      style={({ pressed }) => [styles.idea, on && lines.chosen, pressed && styles.dim]}>
-                      <Text style={styles.ideaText}>{idea}</Text>
-                      {on ? <Icon name="checkmark.circle.fill" size={22} color={colors.brand} /> : null}
-                    </Pressable>
-                  );
-                })}
+                <View style={styles.ideas}>
+                  {offered.map((idea) => {
+                    const on = !writing && chosenName === idea;
+                    return (
+                      <Pressable
+                        key={idea}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Name it ${idea}`}
+                        accessibilityState={{ selected: on }}
+                        onPress={() => {
+                          setName(idea);
+                          setWriting(false);
+                          Keyboard.dismiss();
+                        }}
+                        style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.dim]}>
+                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{idea}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 <View style={[styles.idea, writing && lines.chosen]}>
                   <TextInput
                     accessibilityLabel="Write my own name"
@@ -232,11 +234,12 @@ export default function CreateBubble() {
             </Text>
           ) : null}
         </ScrollView>
-        <View style={styles.footer}>
-          <Text style={styles.note}>You’ll be its first host. Invitations go out when you create it.</Text>
-          <Button label="Create bubble" busy={action.busy} onPress={submit} />
-        </View>
       </KeyboardAvoidingView>
+      {/* Outside the keyboard's view, so the names have the room while you type. */}
+      <View style={styles.footer}>
+        <Text style={styles.note}>You’ll be its first host. Invitations go out when you create it.</Text>
+        <Button label="Create bubble" busy={action.busy} onPress={submit} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -274,7 +277,11 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 16,
   },
-  ideaText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { backgroundColor: colors.wash, borderRadius: 22, justifyContent: 'center', minHeight: 44, paddingHorizontal: 16 },
+  chipOn: { backgroundColor: colors.ink },
+  chipText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  chipTextOn: { color: colors.canvas },
   dim: { opacity: 0.7 },
   ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
   linkRow: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
