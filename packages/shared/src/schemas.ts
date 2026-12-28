@@ -359,6 +359,10 @@ export const receivedInvitation = z.object({
   invitedBy: z.string().nullable(),
   expiresAt: timestamp,
   fromLink: z.boolean().nullable(),
+  /** Enough about the bubble to decide on. */
+  bubble: z.object({ id, name: z.string(), look: bubbleLook }),
+  description: z.string(),
+  members: z.number().int(),
 });
 export const account = z.object({
   email: z.string(),

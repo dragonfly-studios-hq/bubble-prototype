@@ -7,13 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
 import { useAuth } from '@/auth/AuthProvider';
-import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
+import { rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { Block } from '@/home/Block';
 import { BubbleRow } from '@/home/BubbleRow';
 import { dailyLine } from '@/home/dailyLine';
 import { InvitesBlock } from '@/home/InvitesBlock';
-import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
 import { PlanLine } from '@/home/PlanLine';
 import { comingUp } from '@/home/rules';
@@ -41,12 +40,11 @@ import { Wordmark } from '@/ui/Wordmark';
 import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
-const NEWS_SHOWN = 5;
 // More than are shown, so a repeating plan doesn't crowd out the rest.
 const PLANS_LOADED = 8;
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
 
-/** The one main page: a card to create or join a bubble, your bubbles in a row, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** The one main page: a card to create or join a bubble, your bubbles in a row, one card for the next plan, Sunday's results or today's question. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -68,9 +66,9 @@ export default function Home() {
   const now = useNow();
   // The question answered on this visit stays up with its answers until you leave Home.
   const [answered, setAnswered] = useState<string | null>(null);
-  const { activity, ready, refresh: refreshActivity } = useBubbleActivity();
+  const { activity, refresh: refreshActivity } = useBubbleActivity();
   const bubbles = account?.bubbles ?? [];
-  const add = useAddMenu(bubbles, refreshAccount);
+  const add = useAddMenu(bubbles);
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -124,7 +122,6 @@ export default function Home() {
   }
 
   const ordered = rowOrder(bubbles, pinnedIds, activity, now);
-  const news = sinceYouLeft(bubbles, activity);
   const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
   const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
   const question = daily.questions.find((q) => q.id === answered) ?? nextQuestion(daily.questions, ordered);
@@ -134,6 +131,7 @@ export default function Home() {
   const popped = together.merges.popped[0];
   const card = plans.status === 'loading' || !daily.ready || !results.ready || !together.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday, now, popped);
   const later = card ? comingUp(plans.items, card === 'plan' ? next?.id : undefined, bubbles) : [];
+  const invited = account.invitations.length;
   const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
 
   return (
@@ -174,7 +172,7 @@ export default function Home() {
 
           <CoverCard bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
-            <CoverButton label="Join a bubble" quiet onPress={add.askForLink} />
+            <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>
 
           {bubbles.length > 0 ? (
@@ -187,7 +185,7 @@ export default function Home() {
             />
           ) : null}
 
-          <InvitesBlock invitations={account.invitations} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
+          <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 
           {bubbles.length === 0 ? null : card === 'popped' && popped ? (
             <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>
@@ -224,25 +222,6 @@ export default function Home() {
             <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
               <CoverButton label="Make a plan" onPress={add.plan} />
             </CoverCard>
-          ) : null}
-
-          {bubbles.length > 0 && ready ? (
-            <Block
-              title="Since you left"
-              action={
-                <Pressable accessibilityRole="button" accessibilityLabel="See everything" hitSlop={10} onPress={() => router.push('/catch-up')}>
-                  <Text style={styles.link}>See everything</Text>
-                </Pressable>
-              }>
-              {news.length === 0 ? <Text style={styles.copy}>You’re all caught up.</Text> : null}
-              {news.slice(0, NEWS_SHOWN).map((item) => (
-                <NewsLine
-                  key={item.bubble.id}
-                  news={item}
-                  onPress={() => router.push({ pathname: '/feed/[id]', params: { id: item.bubble.id, tab: item.latest.tab } })}
-                />
-              ))}
-            </Block>
           ) : null}
 
           {later.length > 0 ? (

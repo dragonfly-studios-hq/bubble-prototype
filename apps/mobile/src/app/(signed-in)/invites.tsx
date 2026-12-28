@@ -3,14 +3,17 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAccount } from '@/account/AccountProvider';
 import { orderInvitations } from '@/account/invitations';
 import { InviteRow } from '@/account/InviteRow';
+import { useJoinLink } from '@/account/useJoinLink';
 import { EmptyInvites } from '@/home/InvitesBlock';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Backdrop, Card } from '@/ui/Backdrop';
+import { Button } from '@/ui/Button';
 
-// Every invitation waiting on this person, newest link first.
+/** Where joining starts: the invitations waiting for you, and a place to paste a link. */
 export default function Invites() {
   const { account } = useAccount();
+  const askForLink = useJoinLink();
   const invitations = account ? orderInvitations(account.invitations) : [];
   return (
     <Backdrop>
@@ -26,12 +29,13 @@ export default function Invites() {
             ))}
           </Card>
         )}
+        <Button label="I have an invite link" variant="quiet" onPress={askForLink} />
       </ScrollView>
     </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: 20 },
+  body: { gap: 16, padding: 20 },
   divider: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth },
 });

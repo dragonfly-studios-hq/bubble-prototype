@@ -57,7 +57,8 @@ function Gate() {
       </Stack.Protected>
       <Stack.Protected guard={!needsName}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="invites" options={{ headerShown: true, title: 'Invitations', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="invites" options={{ headerShown: true, title: 'Join a bubble', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="invite-to/[invitationId]" options={{ presentation: 'formSheet', contentStyle: { backgroundColor: colors.canvas }, sheetAllowedDetents: [0.62, 1], sheetGrabberVisible: true, sheetCornerRadius: 28 }} />
         <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="bubble/[id]" />
         <Stack.Screen name="person/[userId]" />

@@ -1,111 +1,35 @@
 import type { ReceivedInvitation } from '@bubble/shared';
-import { schemas, toBubbleError } from '@bubble/shared';
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useAccount } from '@/account/AccountProvider';
-import { acceptTarget } from '@/account/invitations';
-import { api } from '@/lib/supabase';
-import { colors, radius } from '@/theme';
-import { Button } from '@/ui/Button';
-import { Choice } from '@/ui/Choice';
+import { SoapBubble } from '@/looks/SoapBubble';
+import { colors } from '@/theme';
+import { Icon } from '@/ui/Icon';
 
-/** One invitation with a tick and a cross. Declining opens an optional note for the host. */
+/** One invitation waiting. Tapping it opens what the bubble is, where it can be answered. */
 export function InviteRow({ invitation }: { invitation: ReceivedInvitation }) {
-  const { linkToken, refresh, dismissLink } = useAccount();
-  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function resolve(action: 'accept' | 'decline') {
-    setBusy(action);
-    setProblem(null);
-    try {
-      if (action === 'accept') await api.acceptInvite(acceptTarget(invitation, linkToken));
-      else await api.declineInvite(invitation.id, reason);
-      if (invitation.fromLink) await dismissLink();
-      await refresh();
-    } catch (error) {
-      const failure = toBubbleError(error);
-      setProblem(failure.message);
-      // An invitation that is no longer valid should leave the list rather than keep failing.
-      if (failure.code === 'invitation_unavailable') await refresh();
-    } finally {
-      setBusy(null);
-    }
-  }
-
+  const router = useRouter();
+  const from = invitation.invitedBy ? `Invited by ${invitation.invitedBy}` : 'Invited you';
   return (
-    <View style={styles.row}>
-      <View style={styles.top}>
-        <View style={styles.text}>
-          <Text style={styles.title}>{invitation.bubbleName}</Text>
-          <Text style={styles.copy}>{invitation.invitedBy ? `Invited by ${invitation.invitedBy}` : 'Invited you'}</Text>
-        </View>
-        {declining ? null : (
-          <View style={styles.choices}>
-            <Choice label={`Decline invitation to ${invitation.bubbleName}`} glyph="❌" disabled={busy !== null} onPress={() => setDeclining(true)} />
-            <Choice label={`Accept invitation to ${invitation.bubbleName}`} glyph="✅" disabled={busy !== null} onPress={() => resolve('accept')} />
-          </View>
-        )}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${invitation.bubbleName}. ${from}`}
+      onPress={() => router.push({ pathname: '/invite-to/[invitationId]', params: { invitationId: invitation.id } })}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <SoapBubble bubble={invitation.bubble} size={48} />
+      <View style={styles.text}>
+        <Text style={styles.title}>{invitation.bubbleName}</Text>
+        <Text style={styles.copy}>{from}</Text>
       </View>
-      {declining ? (
-        <View style={styles.reason}>
-          <TextInput
-            accessibilityLabel="Reason for declining"
-            editable={busy === null}
-            maxLength={schemas.declineReasonMax}
-            multiline
-            onChangeText={setReason}
-            placeholder="Reason (optional). Only the host sees it."
-            placeholderTextColor={colors.quiet}
-            style={styles.input}
-            value={reason}
-          />
-          <Text style={styles.count}>
-            {reason.length}/{schemas.declineReasonMax}
-          </Text>
-          <View style={styles.confirm}>
-            <View style={styles.grow}>
-              <Button label="Back" variant="quiet" disabled={busy !== null} onPress={() => setDeclining(false)} />
-            </View>
-            <View style={styles.grow}>
-              <Button label="Decline" variant="danger" busy={busy === 'decline'} disabled={busy !== null} onPress={() => resolve('decline')} />
-            </View>
-          </View>
-        </View>
-      ) : null}
-      {problem ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {problem}
-        </Text>
-      ) : null}
-    </View>
+      <Icon name="chevron.right" size={14} color={colors.quiet} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
-  top: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   text: { flex: 1, gap: 2 },
   title: { color: colors.ink, fontSize: 17, fontWeight: '600' },
   copy: { color: colors.quiet, fontSize: 15 },
-  choices: { flexDirection: 'row', gap: 10 },
-  reason: { gap: 6 },
-  input: {
-    backgroundColor: colors.card,
-    borderColor: colors.edge,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    color: colors.ink,
-    fontSize: 16,
-    minHeight: 72,
-    padding: 12,
-    textAlignVertical: 'top',
-  },
-  count: { alignSelf: 'flex-end', color: colors.quiet, fontSize: 13 },
-  confirm: { flexDirection: 'row', gap: 8 },
-  grow: { flex: 1 },
-  error: { color: colors.danger, fontSize: 15 },
+  pressed: { opacity: 0.6 },
 });

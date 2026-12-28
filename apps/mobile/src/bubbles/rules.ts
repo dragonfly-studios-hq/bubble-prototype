@@ -86,20 +86,6 @@ export function rowOrder(bubbles: Bubble[], pinnedIds: string[], activity: Map<s
   return [...all.filter(soon), ...all.filter((bubble) => !soon(bubble))];
 }
 
-export type News = { bubble: Bubble; latest: Latest; count: number };
-
-/** What happened while you were away, one line for each bubble with something new, newest first. */
-export function sinceYouLeft(bubbles: Bubble[], activity: Map<string, BubbleActivity>): News[] {
-  return bubbles
-    .flatMap((bubble) => {
-      const entry = activity.get(bubble.id);
-      const count = newsCount(entry);
-      const latest = latestOf(entry);
-      return count > 0 && latest ? [{ bubble, latest, count }] : [];
-    })
-    .sort((a, b) => Date.parse(b.latest.at) - Date.parse(a.latest.at));
-}
-
 /** "Mary: Next book picked", "You: On my way" or "Mary planned Yoga"; says so when nothing has happened yet. */
 export function activityLine(last: BubbleActivity['last']): string {
   if (!last) return 'Nothing yet';

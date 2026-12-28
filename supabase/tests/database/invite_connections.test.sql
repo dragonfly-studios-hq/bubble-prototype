@@ -63,6 +63,9 @@ select is((select string_agg(i ->> 'kind' || ':' || (i ->> 'name'), ',' order by
 select tests.act_as(3);
 select is(public.get_account() -> 'invitations' -> 0 ->> 'bubbleName', 'Brunch', 'it appears in their Invitations');
 select is(public.get_account() -> 'invitations' -> 0 ->> 'invitedBy', 'Alice', 'from the host who asked');
+select is(public.get_account() -> 'invitations' -> 0 -> 'bubble' ->> 'name', 'Brunch', 'with the look of the bubble');
+select ok((public.get_account() -> 'invitations' -> 0 ->> 'members')::int > 0, 'and how many are in it');
+select ok(not (public.get_account() -> 'invitations' -> 0)::text like '%displayName%', 'but not who they are');
 select is(tests.notified(3), 1, 'and they are notified');
 select tests.act_as(2);
 select is(jsonb_array_length(public.get_account() -> 'invitations'), 0, 'nobody else sees it');

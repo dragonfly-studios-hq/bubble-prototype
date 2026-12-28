@@ -1,6 +1,6 @@
 import type { Bubble, BubbleActivity } from '@bubble/shared';
 
-import { activityLine, latestOf, newsCount, sectionBubbles, shortAge, sinceYouLeft } from '@/bubbles/rules';
+import { activityLine, latestOf, newsCount, sectionBubbles, shortAge } from '@/bubbles/rules';
 
 const B1 = '00000000-0000-4000-8000-00000000b001';
 const B2 = '00000000-0000-4000-8000-00000000b002';
@@ -47,11 +47,6 @@ describe('chat counts as news', () => {
     expect(latestOf({ ...posted, chat: talk('2026-01-03T10:00:00Z', 1, '') })!.line).toBe('Mary sent a photo or video');
     expect(latestOf(undefined)).toBeNull();
     expect(newsCount(posted)).toBe(5);
-  });
-
-  it('gives each bubble with news one line, newest first', () => {
-    const activity = byId(posted, entry(B1, 2, said('2026-01-04T10:00:00Z', 'Yo')), entry(B3, 0, said('2026-01-05T10:00:00Z', 'Seen')));
-    expect(sinceYouLeft(list, activity).map((n) => [n.bubble.name, n.count])).toEqual([['Book club', 2], ['Hiking', 5]]);
   });
 });
 
