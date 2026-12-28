@@ -1,14 +1,15 @@
 import type { Bet, BetResult, BetSide, ChatMessage } from '@bubble/shared';
-import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActionSheetIOS, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
 import type { Theme } from '@/looks/looks';
-import { colors } from '@/theme';
+import { colors, plain } from '@/theme';
 import { SmallButton } from '@/ui/SmallButton';
 import { useAction } from '@/ui/useAction';
 import { useNow } from '@/ui/useNow';
-import { Faces } from '@/ui/Faces';
-import { awaitsYou, betLine, canSettle, ENDINGS, sideLabel } from './rules';
+import { Press } from './Press';
+import { awaitsYou, betLine, canSettle, ENDINGS, sideLabel, sideNames, wallAt } from './rules';
 
 type Props = {
   message: ChatMessage & { bet: Bet };
@@ -25,6 +26,8 @@ type Props = {
 export function BetCard({ message, userId, theme, onChange, onStale, onHold }: Props) {
   const action = useAction();
   const now = useNow();
+  const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const [width, setWidth] = useState(0);
   const { bet } = message;
   const called = message.senderId === userId;
   const open = !bet.result && !bet.said && !bet.disputed && Date.parse(bet.closesAt) > now;
@@ -45,6 +48,11 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
       },
     );
 
+  const at = wallAt(bet);
+  // Your side, or the winning one once it's over, takes the bubble's color.
+  const strongSide = bet.result ?? bet.mine;
+  const fill = (key: BetSide) => (strongSide === key ? theme.mine : plain(colors.card, mode));
+
   const side = (key: BetSide) => {
     const people = bet[key];
     const mine = bet.mine === key;
@@ -52,7 +60,7 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
     const lost = bet.result !== null && !won;
     // Whoever called it is on yes for good.
     const fixed = !open || called;
-    const strong = bet.result ? won : mine;
+    const on = strongSide === key ? { color: theme.onMine } : null;
     return (
       <Pressable
         accessibilityRole="button"
@@ -61,9 +69,11 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
         disabled={fixed || action.busy}
         onLongPress={onHold}
         onPress={() => pick(key)}
-        style={({ pressed }) => [styles.side, strong && { backgroundColor: theme.mine }, (pressed || lost) && styles.dim]}>
-        <Text style={[styles.sideText, strong && { color: theme.onMine }]}>{key === 'yes' ? 'Yes' : 'No'}</Text>
-        <Faces people={people} />
+        style={({ pressed }) => [styles.side, { flex: key === 'yes' ? at : 1 - at }, key === 'no' && styles.right, (pressed || lost) && styles.dim]}>
+        <Text style={[styles.sideText, on]}>{key === 'yes' ? 'Yes' : 'No'}</Text>
+        <Text numberOfLines={1} style={[styles.people, on]}>
+          {sideNames(people, userId)}
+        </Text>
       </Pressable>
     );
   };
@@ -82,7 +92,8 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
         <Text style={styles.claim}>{message.body}</Text>
         {bet.stake ? <Text style={styles.stake}>{bet.stake}</Text> : null}
       </Pressable>
-      <View style={styles.sides}>
+      <View onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={styles.sides}>
+        {width > 0 ? <Press height={HEIGHT} lean={at} no={fill('no')} width={width} yes={fill('yes')} /> : null}
         {side('yes')}
         {side('no')}
       </View>
@@ -106,16 +117,20 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
   );
 }
 
+const HEIGHT = 74;
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, gap: 12, padding: 16 },
-  words: { gap: 3 },
-  claim: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.3, lineHeight: 25 },
+  card: { gap: 4 },
+  words: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 2, paddingHorizontal: 14, paddingVertical: 10 },
+  claim: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.3, lineHeight: 24 },
   stake: { color: colors.quiet, fontSize: 15, lineHeight: 20 },
-  sides: { flexDirection: 'row', gap: 8 },
-  side: { alignItems: 'center', backgroundColor: colors.wash, borderRadius: 16, flex: 1, flexDirection: 'row', gap: 6, justifyContent: 'space-between', minHeight: 46, paddingHorizontal: 13 },
-  sideText: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  sides: { flexDirection: 'row', height: HEIGHT },
+  side: { justifyContent: 'center', paddingHorizontal: 16 },
+  right: { alignItems: 'flex-end' },
+  sideText: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.3 },
+  people: { color: colors.quiet, fontSize: 13, lineHeight: 17 },
   dim: { opacity: 0.55 },
-  line: { color: colors.quiet, fontSize: 14, lineHeight: 19 },
-  buttons: { flexDirection: 'row', gap: 8 },
-  error: { color: colors.danger, fontSize: 14 },
+  line: { color: colors.quiet, fontSize: 13, lineHeight: 18, paddingHorizontal: 12, paddingTop: 2 },
+  buttons: { flexDirection: 'row', gap: 8, paddingTop: 4 },
+  error: { color: colors.danger, fontSize: 14, paddingHorizontal: 12 },
 });

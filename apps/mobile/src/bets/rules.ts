@@ -57,3 +57,24 @@ export const ENDINGS: { key: BetResult; label: string }[] = [
 
 /** A side for a screen reader: "Yes, Dev and Ana". */
 export const sideLabel = (side: BetSide, people: Bet['yes'], userId: string) => `${side === 'yes' ? 'Yes' : 'No'}, ${people.length > 0 ? names(people, userId) : 'nobody yet'}`;
+
+/** Where the wall between the two sides stands, from 0.33 to 0.67 of the way across. More people take more room. */
+export const wallAt = (bet: Pick<Bet, 'yes' | 'no'>) => 0.5 + Math.max(-0.17, Math.min(0.17, (bet.yes.length - bet.no.length) * 0.06));
+
+/** The outlines of the two sides, drawn as bubbles pressed together. `at` is `wallAt`. */
+export function pressed(width: number, height: number, at: number): [string, string] {
+  const [w, h, x] = [width, height, width * at];
+  const bow = (at - 0.5) * 60;
+  const [l, r] = [x - 1.5, x + 1.5];
+  const wall = (edge: number) => `${edge + bow * 0.3} ${h * 0.15}Q${edge + bow} ${h / 2} ${edge + bow * 0.3} ${h * 0.85}`;
+  return [
+    `M34 0H${l - 14}Q${l} 0 ${wall(l)}Q${l} ${h} ${l - 14} ${h}H34C-11 ${h} -11 0 34 0Z`,
+    `M${w - 34} 0H${r + 14}Q${r} 0 ${wall(r)}Q${r} ${h} ${r + 14} ${h}H${w - 34}C${w + 11} ${h} ${w + 11} 0 ${w - 34} 0Z`,
+  ];
+}
+
+/** The people on a side in a few words, you first: "You, Dev +2". */
+export function sideNames(people: Bet['yes'], userId: string): string {
+  const all = [...people.filter((p) => p.userId === userId).map(() => 'You'), ...people.filter((p) => p.userId !== userId).map((p) => p.displayName)];
+  return all.length === 0 ? 'Nobody yet' : all.length <= 2 ? all.join(', ') : `${all[0]}, ${all[1]} +${all.length - 2}`;
+}

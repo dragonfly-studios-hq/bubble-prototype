@@ -18,9 +18,8 @@ const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2
 /**
  * The slow, moving backdrop inside a bubble: walls of foam at the edges, or a soap film draining down from the top.
  * It rests while the screen is away and holds still for people who ask for less motion.
- * The film is at its brightest along the top, so it starts under any cover that is `below` tall.
  */
-export function Living({ kind, theme, below = 0 }: { kind: BubbleBackdrop; theme: Theme; below?: number }) {
+export function Living({ kind, theme }: { kind: BubbleBackdrop; theme: Theme }) {
   const dark = useColorScheme() === 'dark';
   const tint = useMemo(() => rgb(theme.a), [theme.a]);
   const [width, setWidth] = useState(0);
@@ -59,7 +58,7 @@ export function Living({ kind, theme, below = 0 }: { kind: BubbleBackdrop; theme
   // Without it the plain page still shows.
   if (!effect) return null;
   return (
-    <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, kind === 'film' && { top: below }]}>
+    <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
       {/* Drawn at half size and scaled up: soft shapes look the same and the phone does a quarter of the work. */}
       <View onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)} style={styles.half}>
         {width > 0 && (

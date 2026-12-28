@@ -1,6 +1,6 @@
 import type { Bubble, ChatMessage, ReactionKey, ReportTarget } from '@bubble/shared';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/supabase';
@@ -26,6 +26,8 @@ type Props = {
   extras: AddItem[];
   /** On screen right now, so new messages count as read. */
   watching: boolean;
+  /** A swipe up (true) or down (false) through the messages. */
+  onFold(away: boolean): void;
   /** The bubble turned out not to be available any more. */
   onGone(): void;
 };
@@ -33,7 +35,7 @@ type Props = {
 const GONE = new Set(['forbidden', 'not_found', 'not_member']);
 
 /** The bubble's group chat. */
-export function ChatTab({ bubble, userId, theme, extras, watching, onGone }: Props) {
+export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGone }: Props) {
   const router = useRouter();
   const chat = useChat(bubble.id, watching);
   const action = useAction();
@@ -41,6 +43,7 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onGone }: Pro
   const [adding, setAdding] = useState<AddItem[] | null>(null);
   const [answering, setAnswering] = useState<ChatMessage | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const dragFrom = useRef<number | null>(null);
   const rows = useMemo(() => rowsOf(chat.messages), [chat.messages]);
   const { run } = action;
   const { refresh, setReactions, replace, removed } = chat;
@@ -109,6 +112,15 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onGone }: Pro
           keyboardShouldPersistTaps="handled"
           ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
+          // The list is upside down, so a finger moving up makes the offset smaller. Only the finger counts, not the glide or the bounce after it.
+          onScroll={({ nativeEvent }) => {
+            if (dragFrom.current === null) return;
+            const moved = nativeEvent.contentOffset.y - dragFrom.current;
+            if (Math.abs(moved) > 24) onFold(moved < 0);
+          }}
+          onScrollBeginDrag={({ nativeEvent }) => (dragFrom.current = nativeEvent.contentOffset.y)}
+          onScrollEndDrag={() => (dragFrom.current = null)}
+          scrollEventThrottle={16}
           onEndReached={() => void chat.loadOlder()}
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => (

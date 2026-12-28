@@ -8,12 +8,11 @@ import { Cover, Grain } from '@/looks/Cover';
 import { nameFont, type Dressed } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
+import { whoLine } from './rules';
 
 /** The top of a bubble: its cover, and its name the way its hosts styled it. `photoUri` is a cover not uploaded yet. */
 export function BubbleHeader({ bubble, members, top = 0, left, right, onPress, photoUri }: { bubble: Dressed; members: Bubble['members']; top?: number; left?: ReactNode; right?: ReactNode; onPress?(): void; photoUri?: string }) {
   const userId = useAuth().session?.user.id;
-  const names = [...members.filter((m) => m.userId === userId).map(() => 'You'), ...members.filter((m) => m.userId !== userId).map((m) => m.displayName)];
-  const who = names.length <= 1 ? 'Just you so far' : names.length <= 4 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <Cover bubble={bubble} photoUri={photoUri} />
@@ -33,7 +32,7 @@ export function BubbleHeader({ bubble, members, top = 0, left, right, onPress, p
           {bubble.name}
         </Text>
         <Text numberOfLines={1} style={styles.who}>
-          {who}
+          {whoLine(members, userId)}
         </Text>
       </Pressable>
     </View>

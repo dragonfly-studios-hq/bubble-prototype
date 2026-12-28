@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
-import { BubbleHeader, CoverIcon } from '@/bubbles/BubbleHeader';
+import { BubbleBar } from '@/bubbles/BubbleBar';
 import { asTab, type BubbleTab } from '@/bubbles/rules';
 import { useBubbleMenu } from '@/bubbles/useBubbleMenu';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
+import { useFold } from '@/bubbles/useFold';
 import { ChatTab } from '@/chat/ChatTab';
 import { DownStrip } from '@/down/DownStrip';
 import { useDown } from '@/down/useDown';
@@ -33,7 +34,7 @@ export default function BubbleScreen() {
   const { id, tab: asked } = useLocalSearchParams<{ id: string; tab?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [cover, setCover] = useState(0);
+  const { folded, fold } = useFold();
   const { account, refresh: refreshAccount } = useAccount();
   const { session } = useAuth();
   const { activity, refresh: refreshActivity } = useBubbleActivity();
@@ -82,31 +83,25 @@ export default function BubbleScreen() {
   // A merge is one night long, so it has a chat and a plan and nothing to keep up.
   const tabs = bubble.merge ? [all[0], plans] : all;
   const at: BubbleTab = bubble.merge && tab !== 'plans' ? 'chat' : tab;
+  // Swiping up through the chat puts the tabs away, and swiping down brings them back.
+  const away = folded && at === 'chat';
 
   return (
-    <Backdrop below={cover} moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
-      <View onLayout={({ nativeEvent }) => setCover(nativeEvent.layout.height)}>
-        <BubbleHeader
-          bubble={bubble}
-          members={bubble.members}
-          top={insets.top}
-          left={<CoverIcon icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
-          right={
-            <>
-              {bubble.role === 'admin' && !bubble.merge ? (
-                <CoverIcon icon="paintbrush" label="Make it yours" onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} />
-              ) : null}
-              <CoverIcon icon="ellipsis" label="Members and settings" onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })} />
-            </>
-          }
-          onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
-        />
-      </View>
-      <View style={styles.tabs}>
-        <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' ? 'lore' : at} onChange={setTab} />
-      </View>
+    <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
+      <BubbleBar
+        bubble={bubble}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onPress={() => router.push({ pathname: '/bubble/[id]', params: { id } })}
+        onStyle={bubble.role === 'admin' && !bubble.merge ? () => router.push({ pathname: '/customise/[id]', params: { id } }) : undefined}
+        top={insets.top}
+      />
+      {away ? null : (
+        <View style={styles.tabs}>
+          <Segments<BubbleTab> label="In this bubble" role="tab" options={tabs} value={at === 'posts' ? 'lore' : at} onChange={setTab} />
+        </View>
+      )}
       {/* Only ever one line above the chat, whichever matters most right now. */}
-      {at !== 'chat' ? null : bubble.merge ? (
+      {at !== 'chat' || away ? null : bubble.merge ? (
         <Text style={styles.pops}>{popsLine(bubble.merge, now)}</Text>
       ) : down?.on ? (
         <DownStrip down={down} onPlan={() => router.push({ pathname: '/new-event', params: { bubbleId: id, tonight: '1' } })} onTakeBack={() => void setDown(false)} />
@@ -117,7 +112,7 @@ export default function BubbleScreen() {
         <View style={styles.fill}>
           {/* The chat stays in place behind the other tabs, so a half-written message is still there on the way back. */}
           <View style={at === 'chat' ? styles.fill : styles.away}>
-            <ChatTab bubble={bubble} userId={userId} theme={theme} extras={extras} watching={focused && at === 'chat'} onGone={onGone} />
+            <ChatTab bubble={bubble} userId={userId} theme={theme} extras={extras} watching={focused && at === 'chat'} onFold={fold} onGone={onGone} />
           </View>
           {at === 'list' ? <ListTab bubble={bubble} userId={userId} onGone={onGone} /> : null}
           {at === 'lore' || at === 'posts' ? (
@@ -148,7 +143,7 @@ export default function BubbleScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   away: { display: 'none' },
-  tabs: { paddingHorizontal: 12, paddingTop: 10 },
+  tabs: { paddingHorizontal: 12, paddingTop: 4 },
   pops: { color: colors.quiet, fontSize: 14, paddingBottom: 4, paddingHorizontal: 18, paddingTop: 12 },
   kept: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 6, paddingHorizontal: 16, paddingTop: 12 },
 });

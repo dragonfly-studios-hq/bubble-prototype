@@ -8,7 +8,7 @@ import CallIt from '@/app/(signed-in)/call-it/[bubbleId]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
 import Merge from '@/app/(signed-in)/merge/[bubbleId]';
 import Merged from '@/app/(signed-in)/merged/[mergeId]';
-import { awaitsYou, betLine, canSettle, closesWhen, sideLabel } from '@/bets/rules';
+import { awaitsYou, betLine, canSettle, closesWhen, sideLabel, sideNames, wallAt } from '@/bets/rules';
 import { rowOrder } from '@/bubbles/rules';
 import { downLine, startTonight } from '@/down/rules';
 import { toDateString } from '@/events/rules';
@@ -105,6 +105,14 @@ beforeEach(() => {
 describe('rules', () => {
   const now = new Date(2030, 0, 2, 12).getTime(); // a Wednesday
   const at = (day: number, hour: number, minute = 0) => new Date(2030, 0, day, hour, minute).toISOString();
+
+  it('gives the side with more people more room, up to a point', () => {
+    expect(wallAt({ yes: [DEV], no: [ME] })).toBe(0.5);
+    expect(wallAt({ yes: [DEV, ME], no: [] })).toBeCloseTo(0.62);
+    expect(wallAt({ yes: [], no: Array.from({ length: 20 }, () => DEV) })).toBeCloseTo(0.33);
+    expect(sideNames([], 'me')).toBe('Nobody yet');
+    expect(sideNames([DEV, ANA, ME], 'me')).toBe('You, Dev +1');
+  });
 
   it('says where a bet stands', () => {
     const line = (over: Partial<Bet>) => betLine(bet({ closesAt: at(2, 21), ...over }), 'me', now);

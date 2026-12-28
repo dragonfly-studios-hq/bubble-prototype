@@ -63,7 +63,7 @@ vec4 main(vec2 at){
     vec3 f=thin(th);
     float lu=dot(f,vec3(.35,.4,.25));
     f=mix(vec3(lu),f,.34)*vec3(1.05,.96,1.1);
-    float m=smoothstep(1.28,.12,u.y+.42*(r.y-.5));
+    float m=smoothstep(2.35,.1,u.y+.42*(r.y-.5));
     m*=.62;
     o=mix(base,mix(mix(vec3(1),f,.5)*vec3(1.,.985,1.),f*vec3(.60,.50,.70),D),m*mix(.9,.85,D));
   }
@@ -71,8 +71,8 @@ vec4 main(vec2 at){
   return vec4(o,1);
 }`;
 
-/** You sit in the middle room; its neighbours press in from every side. */
-const ROOMS = [[160, 350, 6], [160, -160, -150], [-90, -20, -196], [400, -10, -206], [-150, 300, 0], [480, 390, 0], [-60, 740, -206], [390, 730, -218], [160, 870, -150]] as const;
+/** You sit in the middle room; its neighbours press in from every side. The walls keep to the edges, clear of the words. */
+const ROOMS = [[160, 350, 6], [160, -158, -156], [-88, -18, -196], [422, 96, -206], [-166, 350, 16], [446, 350, -10], [-44, 740, -213], [390, 728, -206], [190, 864, -144]] as const;
 
 /** Where the foam rooms are at a moment: each drifts and breathes a little, out of step with the rest. */
 export function wallsAt(t: number): number[][] {

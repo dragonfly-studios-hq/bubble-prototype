@@ -104,6 +104,28 @@ describe('chat rules', () => {
 });
 
 describe('a bubble’s chat', () => {
+  it('puts the tabs away on a swipe up, and brings them back on a swipe down', async () => {
+    mockApi.getChat.mockResolvedValue(page([message(2), message(1)]));
+    render(<BubbleScreen />);
+    await screen.findByText('line 2');
+    const swipe = (from: number, to: number) => {
+      const list = screen.UNSAFE_getByType(FlatList).props;
+      const at = (y: number) => ({ nativeEvent: { contentOffset: { x: 0, y } } });
+      act(() => {
+        list.onScrollBeginDrag(at(from));
+        list.onScroll(at(to));
+        list.onScrollEndDrag(at(to));
+        // The glide after the finger lifts changes nothing.
+        list.onScroll(at(from));
+      });
+    };
+    swipe(200, 100);
+    expect(screen.queryByRole('tab', { name: 'List' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    swipe(100, 200);
+    expect(screen.getByRole('tab', { name: 'List' })).toBeTruthy();
+  });
+
   it('opens on the chat and marks it read', async () => {
     mockApi.getChat.mockResolvedValue(page([message(2), message(1)]));
     render(<BubbleScreen />);

@@ -7,11 +7,11 @@ import { Living } from '@/looks/Living';
 import { THEMES, type Theme } from '@/looks/looks';
 import { colors, radius } from '@/theme';
 
-/** The page behind every tab: near white or near black, with two soft pools of colour. Inside a bubble, `moving` takes their place; `below` is the height of a cover on top of it. */
-export function Backdrop({ children, theme = THEMES[0]!, moving, below }: { children: ReactNode; theme?: Theme; moving?: BubbleBackdrop; below?: number }) {
+/** The page behind every tab: near white or near black, with two soft pools of colour. Inside a bubble, `moving` takes their place. */
+export function Backdrop({ children, theme = THEMES[0]!, moving }: { children: ReactNode; theme?: Theme; moving?: BubbleBackdrop }) {
   return (
     <View style={styles.fill}>
-      {moving ? <Living below={below} kind={moving} theme={theme} /> : <Glows theme={theme} />}
+      {moving ? <Living kind={moving} theme={theme} /> : <Glows theme={theme} />}
       {children}
     </View>
   );

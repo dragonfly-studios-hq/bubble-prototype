@@ -119,3 +119,10 @@ export function shortAge(iso: string, now = Date.now()): string {
   if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
   return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
+
+/** Who is in a bubble, you first: "You, Dev, Kabir and 2 more". */
+export function whoLine(members: { userId: string; displayName: string }[], userId: string | undefined): string {
+  const names = [...members.filter((m) => m.userId === userId).map(() => 'You'), ...members.filter((m) => m.userId !== userId).map((m) => m.displayName)];
+  if (names.length <= 1) return 'Just you so far';
+  return names.length <= 4 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+}
