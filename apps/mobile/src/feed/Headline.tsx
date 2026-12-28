@@ -8,7 +8,7 @@ import { activityLabel } from './rules';
 type Link = Activity['links'][number];
 
 const target = (link: Link) =>
-  link.kind === 'book' ? link.url : `https://maps.apple.com/?ll=${link.lat},${link.lng}&q=${encodeURIComponent(link.text)}`;
+  link.kind === 'book' ? link.url : link.kind === 'place' ? `https://maps.apple.com/?ll=${link.lat},${link.lng}&q=${encodeURIComponent(link.text)}` : '';
 
 /** Splits a title around the words that carry a link, in the order they appear. A link whose words are gone is skipped. */
 export function splitTitle(title: string, links: Link[]): (string | Link)[] {
@@ -28,15 +28,23 @@ export function splitTitle(title: string, links: Link[]): (string | Link)[] {
   return parts;
 }
 
-/** The headline of an activity: its words, with books and places as links (a place gets a pin). */
-export function Headline({ activity, style }: { activity: Pick<Activity, 'type' | 'title' | 'links'>; style: TextStyle }) {
+/**
+ * The headline of an activity: its label, then its words, with books and places as links (a place gets a pin) and
+ * tagged people in bold.
+ */
+export function Headline({ activity, style }: { activity: Pick<Activity, 'type' | 'title' | 'links' | 'emoji'>; style: TextStyle }) {
   const sentence = activity.type === 'did' || activity.type === 'ask';
   return (
     <Text style={style}>
+      {activity.emoji ? `${activity.emoji} ` : ''}
       {sentence ? '' : `${activityLabel(activity.type)} `}
       {splitTitle(activity.title, activity.links ?? []).map((part, i) =>
         typeof part === 'string' ? (
           part
+        ) : part.kind === 'member' ? (
+          <Text key={i} style={{ fontWeight: '800' }}>
+            {part.text}
+          </Text>
         ) : (
           <Text
             key={i}

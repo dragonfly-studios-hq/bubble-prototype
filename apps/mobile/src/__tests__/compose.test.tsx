@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BubbleError, type Post } from '@bubble/shared';
+import { BubbleError, schemas, type Post } from '@bubble/shared';
 
 import NewPost from '@/app/(signed-in)/new-post';
-import { MAX_DESTINATIONS, selectablePeople, summarize, withToggled, type Destination } from '@/compose/rules';
+import { LABEL_CHOICES, labelFor } from '@/compose/label';
+import { MAX_DESTINATIONS, selectablePeople, summarize, taggable, withToggled, type Destination } from '@/compose/rules';
 import { ratingCue, titleType } from '@/compose/title';
-import { applySuggestion, findTrigger } from '@/compose/typeahead';
+import { applySuggestion, findTrigger, mentionSuggestions } from '@/compose/typeahead';
 import { api, books, media, places } from '@/lib/supabase';
 import { pickFiles, takePhoto } from '@/media/pick';
 
@@ -16,12 +17,22 @@ jest.mock('@/lib/supabase', () => ({
 }));
 jest.mock('@/media/pick', () => ({ pickFiles: jest.fn(), takePhoto: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }), useLocalSearchParams: () => ({}) }));
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u-me' } } }) }));
 jest.mock('@/account/AccountProvider', () => ({
   useAccount: () => ({
     account: {
       bubbles: [
-        { id: 'b-1', name: 'Book Club', role: 'member' },
-        { id: 'b-2', name: 'Hiking', role: 'member' },
+        {
+          id: 'b-1',
+          name: 'Book Club',
+          role: 'member',
+          members: [
+            { userId: 'u-me', displayName: 'Utkarsh Roy', role: 'admin' },
+            { userId: '00000000-0000-4000-8000-0000000000a1', displayName: 'Suhana Rao', role: 'member' },
+            { userId: '00000000-0000-4000-8000-0000000000a2', displayName: 'Sam Lee', role: 'member' },
+          ],
+        },
+        { id: 'b-2', name: 'Hiking', role: 'member', members: [{ userId: 'u-me', displayName: 'Utkarsh Roy', role: 'admin' }, { userId: '00000000-0000-4000-8000-0000000000a2', displayName: 'Sam Lee', role: 'member' }] },
       ],
     },
   }),
@@ -85,7 +96,7 @@ describe('compose rules', () => {
     expect(findTrigger('I ran in March', [])).toBeNull();
     expect(findTrigger('I ran in the morning', [])).toBeNull();
     expect(findTrigger('I read Dune ', [])).toBeNull();
-    const links = [1, 2, 3].map((n) => ({ kind: 'place' as const, text: `Spot ${n}`, lat: 1, lng: 1 }));
+    const links = [1, 2, 3, 4, 5].map((n) => ({ kind: 'place' as const, text: `Spot ${n}`, lat: 1, lng: 1 }));
     expect(findTrigger('I read Dune', links)).toBeNull();
   });
 
@@ -100,6 +111,46 @@ describe('compose rules', () => {
     expect(result).toEqual({ title: sentence, links: [dune.link] });
     // A linked name is not offered again.
     expect(findTrigger(sentence, result.links)).toBeNull();
+  });
+
+  it('finds an @ being typed and offers the people in the bubble who are not already tagged', () => {
+    const people = [
+      { userId: 'u-suhana', displayName: 'Suhana Rao' },
+      { userId: 'u-sam', displayName: 'Sam Lee' },
+      { userId: 'u-raj', displayName: 'Raj Suhani' },
+    ];
+    expect(findTrigger('Great run @', [])).toMatchObject({ kind: 'mention', query: '', start: 10 });
+    expect(findTrigger('email bob@sam', [])).toBeNull();
+    const trigger = findTrigger('@suh', [])!;
+    expect(mentionSuggestions(trigger, people, []).map((s) => s.label)).toEqual(['Suhana Rao', 'Raj Suhani']);
+    const tagged = { kind: 'member' as const, text: '@Suhana Rao', userId: 'u-suhana' };
+    expect(mentionSuggestions(trigger, people, [tagged]).map((s) => s.label)).toEqual(['Raj Suhani']);
+    expect(mentionSuggestions(findTrigger('@Sam', [])!, people, [])[0]).toMatchObject({
+      text: '@Sam Lee ',
+      link: { kind: 'member', text: '@Sam Lee', userId: 'u-sam' },
+    });
+    expect(applySuggestion('Thanks @sa', findTrigger('Thanks @sa', [])!, mentionSuggestions(findTrigger('Thanks @sa', [])!, people, [])[0]!, []).title).toBe('Thanks @Sam Lee ');
+  });
+
+  it('picks a label from the words, and every label can be saved', () => {
+    expect(labelFor('I am reading Dune', 'did')).toBe('📖');
+    expect(labelFor('I played soccer on Friday at Spark Social', 'did')).toBe('⚽');
+    expect(labelFor('Which dress looks better?', 'ask')).toBe('❓');
+    expect(labelFor('I sat quietly', 'did')).toBeNull();
+    // A tagged name does not pick the label.
+    expect(labelFor('@Hiker Joe sat quietly', 'did', [{ kind: 'member', text: '@Hiker Joe', userId: 'u-1' }])).toBeNull();
+    for (const emoji of LABEL_CHOICES) expect(schemas.postEmoji.safeParse(emoji).success).toBe(true);
+  });
+
+  it('lets you tag only people who are in every chosen bubble, other than you', () => {
+    const bubbles = [
+      { id: 'a', members: [{ userId: 'me', displayName: 'Me' }, { userId: 'x', displayName: 'X' }, { userId: 'y', displayName: 'Y' }] },
+      { id: 'b', members: [{ userId: 'me', displayName: 'Me' }, { userId: 'y', displayName: 'Y' }] },
+    ];
+    const at = (id: string): Destination => ({ key: `bubble:${id}`, kind: 'bubble', id, name: id });
+    expect(taggable(bubbles, [at('a')], 'me').map((p) => p.userId)).toEqual(['x', 'y']);
+    expect(taggable(bubbles, [at('a'), at('b')], 'me').map((p) => p.userId)).toEqual(['y']);
+    expect(taggable(bubbles, [], 'me')).toEqual([]);
   });
 
   it('names the chosen places', () => {
@@ -316,5 +367,59 @@ describe('composing to several places', () => {
     expect(calls.map((c) => c.bubbleId)).toEqual(['b-1', 'b-2', 'b-2']);
     expect(calls[2]!.requestId).toBe(calls[1]!.requestId);
     expect(calls[2]!.crosspostId).toBe(calls[0]!.crosspostId);
+  });
+
+  it('tags a person from the @ suggestions, sends the tag, and labels the post from its words', async () => {
+    render(<NewPost />);
+    tick('Post to Book Club');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@suh');
+    fireEvent.press(await screen.findByRole('button', { name: 'Suhana Rao' }));
+    expect(screen.getByLabelText('What’s the tea?').props.value).toBe('@Suhana Rao ');
+    expect(screen.getByRole('button', { name: 'Remove link from @Suhana Rao' })).toBeTruthy();
+
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@Suhana Rao finished a 10k marathon on Sunday');
+    expect(screen.getByRole('button', { name: 'Label, now 🏃' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApi.createPost.mock.calls[0]![0].activity).toMatchObject({
+      emoji: '🏃',
+      links: [{ kind: 'member', text: '@Suhana Rao', userId: '00000000-0000-4000-8000-0000000000a1' }],
+    });
+  });
+
+  it('only offers people who are in every chosen bubble', async () => {
+    render(<NewPost />);
+    tick('Post to Book Club');
+    tick('Post to Hiking');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@s');
+    expect(await screen.findByRole('button', { name: 'Sam Lee' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Suhana Rao' })).toBeNull();
+  });
+
+  it('lets the member change the label or take it off', async () => {
+    render(<NewPost />);
+    tick('Post to Book Club');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 10k on Sunday');
+    fireEvent.press(screen.getByRole('button', { name: 'Label, now 🏃' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Use 🎉' }));
+    expect(screen.getByRole('button', { name: 'Label, now 🎉' })).toBeTruthy();
+    // The choice stays when the words change.
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 12k on Sunday');
+    expect(screen.getByRole('button', { name: 'Label, now 🎉' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Label, now 🎉' }));
+    fireEvent.press(screen.getByRole('button', { name: 'No label' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Spill it' }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApi.createPost.mock.calls[0]![0].activity?.emoji).toBeNull();
+  });
+
+  it('has no label or tags for a message to a person', async () => {
+    render(<NewPost />);
+    await screen.findByRole('checkbox', { name: 'Message Mary' });
+    tick('Message Mary');
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), 'I ran 10k');
+    expect(screen.queryByRole('button', { name: /^Label, now/ })).toBeNull();
+    fireEvent.changeText(screen.getByLabelText('What’s the tea?'), '@s');
+    expect(screen.queryByRole('button', { name: 'Sam Lee' })).toBeNull();
   });
 });

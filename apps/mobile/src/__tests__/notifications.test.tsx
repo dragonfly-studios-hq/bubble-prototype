@@ -85,6 +85,11 @@ describe('what a notification says and where it leads', () => {
       title: 'Cara reacted to your reply',
       href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
     });
+    expect(describeNotification(note({ kind: 'mention' }))).toMatchObject({
+      title: 'Cara mentioned you in a post',
+      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+    });
+    expect(pushDestination({ kind: 'mention' })).toBe('/notifications');
     expect(describeNotification(note({ kind: 'reaction', replyId: null })).title).toBe('Cara reacted to your post');
     expect(describeNotification(note({ kind: 'member_joined', postId: null, replyId: null }))).toMatchObject({
       title: 'Cara joined Book club',

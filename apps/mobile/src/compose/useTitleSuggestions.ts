@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { books, places } from '@/lib/supabase';
 
-import { findTrigger, verbSuggestions, type Suggestion, type Trigger } from './typeahead';
+import { findTrigger, mentionSuggestions, verbSuggestions, type Person, type Suggestion, type Trigger } from './typeahead';
 
 // Long enough that a book or place is looked up once the member pauses, not on every key.
 const PAUSE_MS = 700;
@@ -17,14 +17,20 @@ const relevant = (query: string, name: string, extra = '') => {
 };
 
 /**
- * Suggestions for the end of the title: verbs straight away, books and places once the member pauses. A lookup that
- * fails just shows nothing, since typing the words by hand always works.
+ * Suggestions for the end of the title: verbs and people straight away, books and places once the member pauses. A
+ * lookup that fails just shows nothing, since typing the words by hand always works.
  */
-export function useTitleSuggestions(title: string, links: TitleLink[], enabled: boolean): { trigger: Trigger | null; suggestions: Suggestion[] } {
+export function useTitleSuggestions(
+  title: string,
+  links: TitleLink[],
+  enabled: boolean,
+  people: Person[],
+): { trigger: Trigger | null; suggestions: Suggestion[] } {
   const trigger = useMemo(() => (enabled ? findTrigger(title, links) : null), [enabled, title, links]);
   const kind = trigger?.kind;
-  const query = trigger && trigger.kind !== 'verb' ? trigger.query : null;
-  const searchKey = kind && kind !== 'verb' && query ? `${kind}:${query.toLowerCase()}` : null;
+  const lookup = trigger && (trigger.kind === 'book' || trigger.kind === 'place') ? trigger : null;
+  const query = lookup?.query ?? null;
+  const searchKey = lookup && query ? `${lookup.kind}:${query.toLowerCase()}` : null;
   const [found, setFound] = useState<{ key: string; items: Suggestion[] } | null>(null);
 
   useEffect(() => {
@@ -66,6 +72,14 @@ export function useTitleSuggestions(title: string, links: TitleLink[], enabled: 
     };
   }, [searchKey, query, kind]);
 
-  const suggestions = !trigger ? [] : trigger.kind === 'verb' ? verbSuggestions(trigger) : found?.key === searchKey ? found.items : [];
+  const suggestions = !trigger
+    ? []
+    : trigger.kind === 'verb'
+      ? verbSuggestions(trigger)
+      : trigger.kind === 'mention'
+        ? mentionSuggestions(trigger, people, links)
+        : found?.key === searchKey
+          ? found.items
+          : [];
   return { trigger, suggestions };
 }

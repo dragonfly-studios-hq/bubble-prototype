@@ -175,7 +175,7 @@ describe('feed against the real migration', () => {
     const ramen = await bob.createPost({
       bubbleId, kind: 'activity', body: '', requestId: asked(30), activity: { type: 'ate', title: ' Marufuku Ramen ' },
     });
-    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null, rating: null, links: [] });
+    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null, rating: null, links: [], emoji: null });
     expect((await bob.listRecommendations(bubbleId)).items).toEqual([]);
 
     const book = await bob.createPost({
@@ -193,6 +193,19 @@ describe('feed against the real migration', () => {
       },
     });
     expect(linked.activity?.links).toHaveLength(2);
+    const tagged = await bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(34),
+      activity: { type: 'did', title: '@Cara ran a 10k', emoji: '🏃', links: [{ kind: 'member', text: '@Cara', userId: uid(3) }] },
+    });
+    expect(tagged.activity).toMatchObject({ emoji: '🏃', links: [{ kind: 'member', text: '@Cara', userId: uid(3) }] });
+    expect(tagged.authorId).toBe(uid(2));
+    const mentions = (await cara.listNotifications()).items.filter((n) => n.kind === 'mention');
+    expect(mentions).toHaveLength(1);
+    expect(mentions[0]).toMatchObject({ postId: tagged.id, actor: { userId: uid(2) } });
+    expect(await code(bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(35),
+      activity: { type: 'did', title: '@Eve ran', links: [{ kind: 'member', text: '@Eve', userId: uid(5) }] },
+    }))).toBe('invalid_input');
     expect(await code(bob.createPost({
       bubbleId, kind: 'activity', body: '', requestId: asked(33),
       activity: { type: 'read', title: 'Dune', links: [{ kind: 'place', text: 'Elsewhere', lat: 1, lng: 1 }] },

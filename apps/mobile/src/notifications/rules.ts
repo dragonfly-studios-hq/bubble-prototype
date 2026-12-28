@@ -53,6 +53,12 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: bubbleName(n),
         href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
       };
+    case 'mention':
+      return {
+        title: `${who(n)} mentioned you in a post`,
+        detail: bubbleName(n),
+        href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
+      };
     case 'reaction':
       return {
         title: `${who(n)} reacted to your ${n.replyId ? 'reply' : 'post'}`,
@@ -218,6 +224,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'connected':
     case 'matched':
     case 'reply':
+    case 'mention':
     case 'reaction':
     case 'member_joined':
     case 'event_created':

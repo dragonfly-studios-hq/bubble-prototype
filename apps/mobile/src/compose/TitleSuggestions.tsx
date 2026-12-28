@@ -5,6 +5,8 @@ import { colors } from '@/theme';
 
 import type { Suggestion } from './typeahead';
 
+const ICONS = { place: '📍 ', book: '📖 ', member: '👤 ' } as const;
+
 /** Up to four ways to finish the title, right under it. */
 export function TitleSuggestions({ suggestions, onPick }: { suggestions: Suggestion[]; onPick: (suggestion: Suggestion) => void }) {
   if (suggestions.length === 0) return null;
@@ -18,7 +20,7 @@ export function TitleSuggestions({ suggestions, onPick }: { suggestions: Suggest
           onPress={() => onPick(suggestion)}
           style={styles.row}>
           <Text numberOfLines={1} style={styles.label}>
-            {suggestion.link?.kind === 'place' ? '📍 ' : suggestion.link?.kind === 'book' ? '📖 ' : ''}
+            {suggestion.link ? ICONS[suggestion.link.kind] : ''}
             {suggestion.label}
             {suggestion.detail ? <Text style={styles.detail}>{`  ${suggestion.detail}`}</Text> : null}
           </Text>
@@ -42,7 +44,7 @@ export function LinkChips({ links, onRemove, disabled }: { links: TitleLink[]; o
           onPress={() => onRemove(link)}
           style={styles.chip}>
           <Text numberOfLines={1} style={styles.chipText}>
-            {link.kind === 'place' ? '📍 ' : '📖 '}
+            {ICONS[link.kind]}
             {link.text}  ✕
           </Text>
         </Pressable>
