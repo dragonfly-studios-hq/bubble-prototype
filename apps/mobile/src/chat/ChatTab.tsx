@@ -8,6 +8,7 @@ import { api } from '@/lib/supabase';
 import type { Theme } from '@/looks/looks';
 import { Composer } from '@/messages/Composer';
 import { colors } from '@/theme';
+import { Offer } from '@/updates/Offer';
 import { Button } from '@/ui/Button';
 import { AddSheet, type AddItem } from './AddSheet';
 import { ChatLine } from './ChatLine';
@@ -107,6 +108,7 @@ export function ChatTab({ bubble, userId, theme, extras, watching, onFold, onGon
       ) : null}
       <Composer
         name={bubble.merge ? 'everyone' : bubble.name}
+        offer={bubble.merge ? undefined : (draft) => <Offer bubble={bubble} draft={draft} onMade={chat.sent} theme={theme} />}
         onPlus={(choose) => setAdding([...(choose ? [{ icon: 'photo.on.rectangle', label: 'Photo or video', after: true, run: choose }] : []), ...extras])}
         onSend={async (draft) => {
           chat.sent(await api.sendChat({ bubbleId: bubble.id, ...draft }));

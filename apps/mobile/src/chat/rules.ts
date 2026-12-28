@@ -1,5 +1,7 @@
 import type { ChatMessage } from '@bubble/shared';
 
+import { activityText } from '@/feed/rules';
+
 const BREAK_MS = 10 * 60_000;
 
 /**
@@ -54,8 +56,9 @@ export function rowsOf(messages: ChatMessage[], now = new Date()): Row[] {
 }
 
 /** A message in a few words, for a quote or a screen reader. */
-export function chatSummary(message: Pick<ChatMessage, 'body' | 'attachments' | 'bet'>): string {
+export function chatSummary(message: Pick<ChatMessage, 'body' | 'attachments' | 'bet' | 'update'>): string {
   if (message.bet) return `Called it: ${message.body}`;
+  if (message.update) return activityText(message.update);
   const files = message.attachments.length;
   return [message.body, files === 0 ? '' : files === 1 ? 'a photo or video' : `${files} photos or videos`].filter(Boolean).join(', ');
 }

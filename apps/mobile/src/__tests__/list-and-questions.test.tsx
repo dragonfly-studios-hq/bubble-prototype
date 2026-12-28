@@ -179,7 +179,7 @@ describe('the List in a bubble', () => {
 
   it('adds a message from the chat', async () => {
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, attachments: [] }] });
+    mockApi.getChat.mockResolvedValue({ nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0, messages: [{ id: 'm-1', bubbleId: 'b-1', seq: 1, senderId: 'u-mary', senderName: 'Mary', body: 'Lucali', createdAt: '2030-01-01T00:00:00Z', replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update: null, attachments: [] }] });
     render(<BubbleScreen />);
     fireEvent(await screen.findByRole('button', { name: /Lucali$/ }), 'longPress');
     fireEvent.press(screen.getByRole('button', { name: 'Put it on the List' }));

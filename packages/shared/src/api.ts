@@ -320,6 +320,35 @@ export function createApi(client: RpcClient) {
         s.chatPage,
       ),
     /** Text and/or ready files (see beginUpload). Retrying with the same requestId sends once. */
+    /** Puts a card in the chat: something you did. Pass the same requestId when retrying. */
+    shareUpdate: async (input: { bubbleId: string; type: s.ActivityType; title: string; body: string; rating: number | null; mediaIds: string[]; requestId: string }) =>
+      call(
+        'share_update',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_type: parseInput(s.activityType, input.type),
+          p_title: parseInput(s.activityTitle, input.title),
+          p_body: parseInput(s.activityComment, input.body),
+          p_rating: input.rating === null ? null : parseInput(s.rating, input.rating),
+          p_media: parseInput(s.mediaIds, input.mediaIds),
+        },
+        s.chatMessage,
+      ),
+    /** Shares your own card with another of your bubbles. Its photos have to be uploaded there first. */
+    copyUpdate: async (input: { postId: string; bubbleId: string; mediaIds: string[]; requestId: string }) =>
+      call(
+        'share_update',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_media: parseInput(s.mediaIds, input.mediaIds),
+          p_from: parseInput(z.guid(), input.postId),
+        },
+        s.chatMessage,
+      ),
+    /** The photos and videos on a bubble's cards, newest first. */
+    listUpdatePhotos: async (bubbleId: string) => call('list_update_photos', { p_bubble: parseInput(z.guid(), bubbleId) }, z.array(s.attachment)),
     sendChat: async (input: { bubbleId: string; body: string; mediaIds?: string[]; replyToId?: string | null; requestId: string }) => {
       const mediaIds = parseInput(s.dmMediaIds, input.mediaIds ?? []);
       return call(
@@ -944,6 +973,11 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
     autofill: async (description: string, today: string, timeZone: string): Promise<s.PlanAutofill | null> => {
       const reply = await invoke({ action: 'autofill', description, today, timeZone }, s.planAutofillReply);
       return reply.available ? reply.autofill : null;
+    },
+    /** What a message says someone did, as a card to check. Null when the helper is off or it doesn't say. */
+    readUpdate: async (text: string): Promise<s.UpdateDraft | null> => {
+      const reply = await invoke({ action: 'card', description: text }, s.updateDraftReply);
+      return reply.available ? reply.card : null;
     },
     /** Three generated cover pictures, already stored and ready to choose as the plan's cover. */
     makeCovers: async (bubbleId: string, title: string, description: string): Promise<s.PlanCover[] | null> => {

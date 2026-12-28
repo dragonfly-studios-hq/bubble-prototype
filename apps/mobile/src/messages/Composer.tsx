@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { AttachmentTray } from '@/media/AttachmentTray';
 import { pickFiles } from '@/media/pick';
 import { remainingSlots } from '@/media/rules';
+import type { PreparedFile } from '@/media/rules';
 import type { UploadTarget } from '@/media/transfer';
 import { useUploads } from '@/media/useUploads';
 import { colors } from '@/theme';
@@ -25,6 +26,8 @@ type Props = {
   context?: ReactNode;
   /** Turns the plus into a menu of more than files. `choose` opens the photos, and is missing once no more fit. */
   onPlus?(choose: (() => void) | undefined): void;
+  /** Shown just above the text while it is being written: something to do with it instead of sending it. */
+  offer?(draft: { body: string; files: PreparedFile[]; clear(): void }): ReactNode;
   /** Colours of the send button. */
   tint?: { background: string; text: string };
   /** Sends the draft. Throwing keeps it in place to try again. */
@@ -32,7 +35,7 @@ type Props = {
 };
 
 /** Text and up to four files. Every change to the draft gets a new request id; a retry reuses it. */
-export function Composer({ target, name, scope = '', context, tint, onPlus, onSend }: Props) {
+export function Composer({ target, name, scope = '', context, tint, offer, onPlus, onSend }: Props) {
   const action = useAction();
   const uploads = useUploads(target);
   const request = useRequestId(`${uploads.mediaIds.join(',')}|${scope}`);
@@ -67,10 +70,14 @@ export function Composer({ target, name, scope = '', context, tint, onPlus, onSe
     setProblem(null);
     await action.run(async () => {
       await onSend({ body: parsed.data, mediaIds: uploads.mediaIds, requestId: request.id });
-      setBody('');
-      for (const item of uploads.items) uploads.remove(item.key);
-      request.renew();
+      clear();
     });
+  }
+
+  function clear() {
+    setBody('');
+    for (const item of uploads.items) uploads.remove(item.key);
+    request.renew();
   }
 
   const full = remainingSlots(uploads.items.length) === 0;
@@ -82,6 +89,7 @@ export function Composer({ target, name, scope = '', context, tint, onPlus, onSe
       {uploads.items.length > 0 ? (
         <AttachmentTray items={uploads.items} onPick={choose} onRetry={uploads.retry} onRemove={uploads.remove} />
       ) : null}
+      {offer?.({ body, files: uploads.items.map((item) => item.file), clear })}
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"

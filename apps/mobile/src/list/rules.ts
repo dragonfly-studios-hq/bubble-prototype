@@ -3,9 +3,10 @@ import type { ListCategory, ListItem } from '@bubble/shared';
 export const CATEGORIES: { key: ListCategory; label: string; example: string }[] = [
   { key: 'food', label: 'Food', example: 'The dumpling place on Mott' },
   { key: 'watch', label: 'Watching', example: 'That heist film' },
+  { key: 'books', label: 'Books', example: 'The one you lent out twice' },
   { key: 'music', label: 'Music', example: 'An album or a band' },
   { key: 'places', label: 'Places', example: 'The beach with no signal' },
-  { key: 'other', label: 'Everything else', example: 'Board games, books, dogs' },
+  { key: 'other', label: 'Everything else', example: 'Board games, markets, dogs' },
 ];
 
 export const categoryLabel = (key: ListCategory) => CATEGORIES.find((c) => c.key === key)!.label;

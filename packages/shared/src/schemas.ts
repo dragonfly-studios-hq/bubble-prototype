@@ -24,7 +24,7 @@ export const MEDIA_LIMITS = { maxFiles: 4, maxBytes: 20 * 1024 * 1024, maxVideoM
 export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4']);
 export const mediaIds = z.array(z.guid()).max(MEDIA_LIMITS.maxFiles, 'Use up to 4 files in a post.');
 export const activityType = z.enum([
-  'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music',
+  'ate', 'watched', 'read', 'went', 'made', 'bought', 'played', 'listened', 'tried', 'hiked', 'ran', 'live_music', 'cooked',
   // The composer's free-text titles: something you did, or a question you are asking.
   'did', 'ask',
 ]);
@@ -103,6 +103,12 @@ export const planAutofill = z.object({
   places: z.array(z.string()).max(EVENT_LIMITS.maxPlaces),
   note: z.string().nullable(),
 });
+/** What a chat message says someone did, read into a card. Null when it doesn't say. */
+export const updateDraft = z.object({ type: activityType, title: activityTitle, body: activityComment });
+export const updateDraftReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), card: updateDraft.nullable() }),
+]);
 export const planAutofillReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), autofill: planAutofill }),
@@ -678,6 +684,15 @@ export const bet = z.object({
 
 // Group chat. One conversation per bubble, with the same limits as private messages.
 export const chatLimit = z.number().int().min(1).max(100);
+/** A card in the chat: something its sender did. It is a post too, so it is also in The Tea. */
+export const chatUpdate = z.object({
+  postId: id,
+  type: activityType,
+  title: z.string(),
+  body: z.string(),
+  rating: z.number().nullable(),
+  attachments: z.array(attachment),
+});
 export const chatMessage = z.object({
   id,
   bubbleId: id,
@@ -696,6 +711,7 @@ export const chatMessage = z.object({
   /** Someone has kept it as Lore. */
   lore: z.boolean(),
   bet: bet.nullable(),
+  update: chatUpdate.nullable(),
   attachments: z.array(attachment),
 });
 /** A thread, oldest first. The first message is missing if you can't read it. */
@@ -962,7 +978,7 @@ export const removeConnectionResult = z.object({ userId: id, stillConnected: z.b
 export const dmSourceInput = z.object({ postId: id.nullish(), replyId: id.nullish() });
 
 // The List: one ranking a bubble builds together, kept in five parts because a film and a taco can't be compared.
-export const listCategory = z.enum(['food', 'watch', 'music', 'places', 'other']);
+export const listCategory = z.enum(['food', 'watch', 'books', 'music', 'places', 'other']);
 export const listTitle = z.string().trim().min(1, 'Give it a name.').max(80, 'Use up to 80 characters for the name.');
 const namedPerson = z.object({ userId: id, displayName: z.string() });
 export const listItem = z.object({
@@ -1137,6 +1153,8 @@ export const homeLimit = z.number().int().min(1).max(10);
 export type Role = z.infer<typeof role>;
 export type PostKind = z.infer<typeof postKind>;
 export type ActivityType = z.infer<typeof activityType>;
+export type ChatUpdate = z.infer<typeof chatUpdate>;
+export type UpdateDraft = z.infer<typeof updateDraft>;
 export type Verdict = z.infer<typeof verdict>;
 export type Activity = z.infer<typeof activity>;
 export type Attachment = z.infer<typeof attachment>;

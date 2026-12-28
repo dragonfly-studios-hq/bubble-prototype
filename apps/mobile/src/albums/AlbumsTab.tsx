@@ -4,6 +4,8 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useSwipes } from '@/bubbles/useFold';
 import { colors } from '@/theme';
+import { PhotoStrip } from '@/updates/PhotoStrip';
+import { useUpdatePhotos } from '@/updates/useUpdatePhotos';
 import { AlbumTile } from './AlbumTile';
 
 type Props = { albums: AlbumCard[]; bubble: Bubble; problem: string | null; refreshing: boolean; onFold?(away: boolean): void; onRefresh(): void };
@@ -12,6 +14,7 @@ type Props = { albums: AlbumCard[]; bubble: Bubble; problem: string | null; refr
 export function AlbumsTab({ albums, bubble, problem, refreshing, onFold, onRefresh }: Props) {
   const router = useRouter();
   const swipes = useSwipes(onFold);
+  const photos = useUpdatePhotos(bubble.id, albums);
   return (
     <FlatList
       {...swipes}
@@ -21,14 +24,17 @@ export function AlbumsTab({ albums, bubble, problem, refreshing, onFold, onRefre
       initialNumToRender={3}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
       ListHeaderComponent={
-        problem ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {problem}
-          </Text>
-        ) : undefined
+        <>
+          {problem ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {problem}
+            </Text>
+          ) : null}
+          {photos.length > 0 ? <PhotoStrip attachments={photos} /> : null}
+        </>
       }
       ListEmptyComponent={
-        <View style={styles.none}>
+        photos.length > 0 ? undefined : <View style={styles.none}>
           <Text style={styles.empty}>No nights to look back on yet</Text>
           <Text style={styles.copy}>When a plan starts, its album opens here by itself. Everyone drops in what they took.</Text>
         </View>

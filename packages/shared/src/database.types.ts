@@ -452,6 +452,12 @@ export type Database = {
 "set_rating":
 { Args: { "p_post": string,"p_rating": number,"p_version": number }; Returns: Json
                            },
+"share_update":
+{ Args: { "p_bubble": string,"p_request": string,"p_type"?: string,"p_title"?: string,"p_body"?: string,"p_rating"?: number,"p_media"?: string[],"p_from"?: string }; Returns: Json
+                           },
+"list_update_photos":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "settle_bet":
 { Args: { "p_message": string,"p_result": string }; Returns: Json
                            },

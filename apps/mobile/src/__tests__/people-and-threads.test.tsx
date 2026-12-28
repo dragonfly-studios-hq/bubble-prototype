@@ -40,7 +40,7 @@ const bubble = (role: 'admin' | 'member' = 'member'): Bubble => ({
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
   id: `m-${seq}`, bubbleId: 'b-1', seq, senderId: 'u-mary', senderName: 'Mary', body: `line ${seq}`, createdAt: new Date(2030, 0, 1, 12, seq).toISOString(),
-  replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides,
+  replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update: null, attachments: [], ...overrides,
 });
 const person = (overrides: Partial<PersonPage> = {}): PersonPage => ({
   userId: 'u-mary', displayName: 'Mary', mine: false, nights: 2, last: null, hosted: 0, thanks: 0, introduced: 0, introducedBy: null, titles: [], photos: [], said: [], finds: [], bubbles: [], birthday: null, broughtBy: [], ...overrides,

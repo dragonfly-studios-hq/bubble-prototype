@@ -8,6 +8,7 @@ import type { Theme } from '@/looks/looks';
 import { MediaGrid } from '@/media/MediaGrid';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
+import { UpdateCard } from '@/updates/UpdateCard';
 import { Avatar } from '@/ui/Avatar';
 import { Faces } from '@/ui/Faces';
 import { useLines } from '@/ui/useLines';
@@ -41,16 +42,18 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
   const answer = message.replyTo && message.replyTo.id !== rootId ? message.replyTo : null;
   const { thread } = message;
   return (
-    <View style={(first || message.bet) && styles.first}>
+    <View style={(first || message.bet || message.update) && styles.first}>
       {time ? <Text style={styles.time}>{time}</Text> : null}
       <View style={[styles.line, mine && styles.lineMine]}>
         {mine ? null : <View style={styles.face}>{last ? <Avatar initial={initialOf(message.senderName)} seed={message.senderId} size={30} /> : null}</View>}
-        <View style={[styles.column, mine && styles.columnMine, message.bet && styles.wide]}>
+        <View style={[styles.column, mine && styles.columnMine, (message.bet || message.update) && styles.wide]}>
           {message.bet ? <Text style={styles.name}>{mine ? 'You' : message.senderName} called it</Text> : first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
           {message.bet ? (
             <View style={styles.bet}>
               <BetCard message={message as ChatMessage & { bet: Bet }} onChange={onChange} onHold={onMenu} onStale={onStale} theme={theme} userId={userId} />
             </View>
+          ) : message.update ? (
+            <UpdateCard name={mine ? 'You' : message.senderName} onHold={onMenu} theme={theme} update={message.update} />
           ) : (
           <Pressable
             accessibilityRole="button"

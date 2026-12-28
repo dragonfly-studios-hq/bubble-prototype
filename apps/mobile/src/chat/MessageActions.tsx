@@ -1,4 +1,4 @@
-import type { Bubble, ChatMessage, ReactionKey, ReactionSummary, ReportTarget } from '@bubble/shared';
+import type { Bubble, ChatMessage, ChatUpdate, ReactionKey, ReactionSummary, ReportTarget } from '@bubble/shared';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { api } from '@/lib/supabase';
 import { fitsList } from '@/list/rules';
 import { ReportSheet } from '@/safety/ReportSheet';
+import { ShareSheet } from '@/updates/ShareSheet';
 import { useAction } from '@/ui/useAction';
 import { MessageMenu } from './MessageMenu';
 
@@ -47,6 +48,7 @@ type Props = { bubble: Bubble; userId: string; actions: ReturnType<typeof useMes
 export function MessageActions({ bubble, userId, actions, onThread }: Props) {
   const router = useRouter();
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const [sharing, setSharing] = useState<ChatUpdate | null>(null);
   const { menu, setMenu, react, confirmDelete } = actions;
   return (
     <>
@@ -58,7 +60,7 @@ export function MessageActions({ bubble, userId, actions, onThread }: Props) {
         onClose={() => setMenu(null)}
         onDelete={() => menu && confirmDelete(menu)}
         onList={
-          menu && !menu.bet && !bubble.merge && fitsList(menu.body)
+          menu && !menu.bet && !menu.update && !bubble.merge && fitsList(menu.body)
             ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
             : undefined
         }
@@ -72,8 +74,10 @@ export function MessageActions({ bubble, userId, actions, onThread }: Props) {
             : undefined
         }
         onReact={(key, on) => menu && react(menu.id, key, on)}
+        onShare={menu?.update && menu.senderId === userId ? () => setSharing(menu.update) : undefined}
         onReport={() => menu && setReporting({ chatMessageId: menu.id })}
       />
+      <ShareSheet from={bubble.id} onClose={() => setSharing(null)} update={sharing} />
       <ReportSheet onClose={() => setReporting(null)} target={reporting} />
     </>
   );

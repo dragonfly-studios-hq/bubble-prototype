@@ -3,6 +3,7 @@ export * from './errors';
 export * from './ids';
 export * as schemas from './schemas';
 export type {
+  UpdateDraft,
   Account,
   AcceptInviteInput,
   Activity,
@@ -26,6 +27,7 @@ export type {
   CallBetInput,
   ChatMessage,
   ChatPage,
+  ChatUpdate,
   CatchUpCursor,
   CatchUpDm,
   CatchUpEvent,

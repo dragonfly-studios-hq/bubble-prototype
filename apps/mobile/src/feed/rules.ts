@@ -19,10 +19,11 @@ export const POST_KINDS = [
 
 export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; placeholder: string }[] = [
   { key: 'ate', label: 'I ate', prompt: 'Where did you eat?', placeholder: 'Marufuku Ramen' },
+  { key: 'cooked', label: 'I cooked', prompt: 'What did you cook?', placeholder: 'Scallion pancakes' },
   { key: 'watched', label: 'I watched', prompt: 'What did you watch?', placeholder: 'Dune 3' },
   { key: 'read', label: 'I read', prompt: 'What did you read?', placeholder: 'Project Hail Mary' },
   { key: 'went', label: 'I went', prompt: 'Where did you go?', placeholder: 'Sausalito by ferry' },
-  { key: 'made', label: 'I made', prompt: 'What did you make?', placeholder: 'Scallion pancakes' },
+  { key: 'made', label: 'I made', prompt: 'What did you make?', placeholder: 'A lopsided mug' },
   { key: 'bought', label: 'I bought', prompt: 'What did you buy?', placeholder: 'A secondhand pasta roller' },
   { key: 'played', label: 'I played', prompt: 'What did you play?', placeholder: 'A very competitive round of Codenames' },
   { key: 'listened', label: 'I listened', prompt: 'What was on repeat?', placeholder: 'Our fog-run playlist' },
