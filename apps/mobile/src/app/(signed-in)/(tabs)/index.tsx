@@ -140,7 +140,7 @@ export default function Home() {
   const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
 
   return (
-    <Backdrop film="page">
+    <Backdrop>
       <SafeAreaView edges={['top']} style={styles.screen}>
         <ScrollView
           contentContainerStyle={styles.body}
