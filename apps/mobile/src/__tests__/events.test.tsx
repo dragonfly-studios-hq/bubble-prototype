@@ -18,6 +18,8 @@ import {
   formatClock,
   formatDay,
   pictureSlots,
+  placeName,
+  planStatus,
   toDateString,
   toTimeString,
 } from '@/events/rules';
@@ -184,6 +186,21 @@ describe('event rules', () => {
     expect(countLabel({ yes: 3, maybe: 2, no: 1 })).toBe('3 going, 2 maybe');
     expect(durationOptions(75).map((o) => o.key)).toContain('75');
     expect(cleanChoices([' Pizza ', '', '  '])).toEqual(['Pizza']);
+  });
+
+  it('summarises a plan in one status the person can act on, and trims a place to its name', () => {
+    const plan = (over: Partial<EventSummary>) =>
+      ({ status: 'confirmed', placeOpen: false, myResponse: null, localDate: '2030-01-07', ...over }) as EventSummary;
+    expect(placeName('Blue Bottle Coffee, 66 Mint St, San Francisco')).toBe('Blue Bottle Coffee');
+    expect(placeName('Central Park')).toBe('Central Park');
+    expect(planStatus(plan({ status: 'proposed', localDate: null }))).toEqual({ label: 'Vote on the date', tone: 'ask' });
+    expect(planStatus(plan({ placeOpen: true }))).toEqual({ label: 'Vote on the place', tone: 'ask' });
+    expect(planStatus(plan({ status: 'proposed', placeOpen: true, localDate: null })).label).toBe('Vote on the date and place');
+    expect(planStatus(plan({}))).toEqual({ label: 'Are you going?', tone: 'ask' });
+    expect(planStatus(plan({ myResponse: 'yes' }))).toEqual({ label: 'You’re going ✓', tone: 'going' });
+    expect(planStatus(plan({ myResponse: 'maybe' })).tone).toBe('quiet');
+    expect(planStatus(plan({ myResponse: 'no' })).label).toBe('You can’t go');
+    expect(planStatus(plan({ status: 'cancelled', myResponse: 'yes' }))).toEqual({ label: 'Cancelled', tone: 'quiet' });
   });
 });
 

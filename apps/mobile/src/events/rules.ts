@@ -135,6 +135,24 @@ export const canRemovePicture = (event: Pick<EventDetail, 'organizerId'>, ownerI
 export const countLabel = (counts: EventSummary['counts']) =>
   counts.maybe > 0 ? `${counts.yes} going, ${counts.maybe} maybe` : `${counts.yes} going`;
 
+/** 'Blue Bottle Coffee' from 'Blue Bottle Coffee, 1, San Francisco, California': the full address lives on the plan page. */
+export const placeName = (place: string) => place.split(',')[0]!.trim() || place;
+
+/** What a plan in the chat says to the viewer, as one short phrase. Tone `ask` means they still have something to do. */
+export function planStatus(
+  plan: Pick<EventSummary, 'status' | 'placeOpen' | 'myResponse' | 'localDate'>,
+): { label: string; tone: 'ask' | 'going' | 'quiet' } {
+  if (plan.status === 'cancelled') return { label: 'Cancelled', tone: 'quiet' };
+  if (plan.status === 'proposed' || plan.placeOpen) {
+    const what = !plan.localDate && plan.placeOpen ? 'date and place' : plan.placeOpen ? 'place' : 'date';
+    return { label: `Vote on the ${what}`, tone: 'ask' };
+  }
+  if (plan.myResponse === 'yes') return { label: 'You’re going ✓', tone: 'going' };
+  if (plan.myResponse === 'maybe') return { label: 'You’re a maybe', tone: 'quiet' };
+  if (plan.myResponse === 'no') return { label: 'You can’t go', tone: 'quiet' };
+  return { label: 'Are you going?', tone: 'ask' };
+}
+
 export const EVENT_PICTURES_MAX = 20;
 export const EVENT_PICTURES_PER_ADD = 4;
 /** How many pictures can be chosen at once: up to 4, and never past 20 in total. */

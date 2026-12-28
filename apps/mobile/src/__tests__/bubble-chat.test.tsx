@@ -14,6 +14,7 @@ jest.mock('@/lib/supabase', () => ({
     markBubbleSeen: jest.fn(),
     setReaction: jest.fn(),
   },
+  media: { signedUrls: jest.fn().mockResolvedValue({}) },
 }));
 const mockApi = jest.mocked(api);
 
@@ -125,11 +126,66 @@ describe('bubble screen', () => {
     };
     mockApi.listFeed.mockResolvedValue({ items: [post('p-1', at(0), { kind: 'plan', body: 'Pizza night', plan })], nextCursor: null });
     render(<Feed />);
-    expect(await screen.findByText('Voting is open')).toBeTruthy();
+    expect(await screen.findByText('Vote on the date and place')).toBeTruthy();
     expect(screen.getByText(/Place to be decided/)).toBeTruthy();
+    expect(screen.getByText(/Date to be decided/)).toBeTruthy();
+    expect(screen.getByText('Hosted by Grace')).toBeTruthy();
     expect(screen.getAllByText('Pizza night')).toHaveLength(1);
     fireEvent.press(screen.getByRole('button', { name: /Open plan$/ }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/event/[eventId]', params: { eventId: 'e-1' } });
+  });
+
+  it('shows a confirmed plan with the short place name and who is going', async () => {
+    const plan = {
+      id: 'e-2',
+      bubbleId: 'b-1',
+      title: 'Coffee catch-up',
+      status: 'confirmed' as const,
+      startsAt: null,
+      timeZone: 'UTC',
+      localDate: '2030-01-07',
+      localTime: '18:00',
+      durationMinutes: null,
+      locationKind: 'in_person' as const,
+      place: 'Blue Bottle Coffee, 66 Mint St, San Francisco, CA 94103',
+      placeOpen: false,
+      organizerId: 'u-other',
+      organizerName: 'Grace',
+      series: null,
+      myResponse: 'yes' as const,
+      counts: { yes: 3, maybe: 0, no: 0 },
+    };
+    mockApi.listFeed.mockResolvedValue({ items: [post('p-1', at(0), { kind: 'plan', body: 'Coffee catch-up', plan })], nextCursor: null });
+    render(<Feed />);
+    expect(await screen.findByText('You’re going ✓')).toBeTruthy();
+    expect(screen.getByText(/Blue Bottle Coffee$/)).toBeTruthy();
+    expect(screen.queryByText(/66 Mint St/)).toBeNull();
+    expect(screen.getByText('3 going')).toBeTruthy();
+  });
+
+  it('shows a life update as a card with its label, rating and a way to open it', async () => {
+    const activity = { type: 'did' as const, title: 'I finished a 10k marathon', verdict: 'highly_recommend' as const, rating: 5, links: [], emoji: '🏃' };
+    mockApi.listFeed.mockResolvedValue({
+      items: [post('p-1', at(0), { kind: 'activity', body: 'Sub-hour finish', activity, replyCount: 2, authorId: 'u-me', authorName: 'Me' })],
+      nextCursor: null,
+    });
+    render(<Feed />);
+    expect(await screen.findByText('I finished a 10k marathon')).toBeTruthy();
+    expect(screen.getByText('🏃', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(/Love it/)).toBeTruthy();
+    expect(screen.getByText('Sub-hour finish')).toBeTruthy();
+    expect(screen.getByText('See details')).toBeTruthy();
+    expect(screen.getByText('2 replies')).toBeTruthy();
+    expect(screen.getByText(/^You · /)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: /See details$/ }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p-1' } });
+  });
+
+  it('keeps a plain update as a chat message, not a card', async () => {
+    mockApi.listFeed.mockResolvedValue({ items: [post('p-1', at(0), { body: 'Running late' })], nextCursor: null });
+    render(<Feed />);
+    expect(await screen.findByText('Running late')).toBeTruthy();
+    expect(screen.queryByText('See details')).toBeNull();
   });
 });
 
