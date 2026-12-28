@@ -2,7 +2,6 @@ import type { Bubble, EventSummary } from '@bubble/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { answerWord, inViewerZone } from '@/home/rules';
-import { AnyBubble } from '@/looks/AnyBubble';
 import { whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
 
@@ -16,7 +15,6 @@ export function PlanLine({ event, bubble, onPress }: { event: EventSummary; bubb
       accessibilityLabel={[event.title, when, bubble.name, answer].filter(Boolean).join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <AnyBubble bubble={bubble} size={38} />
       <View style={styles.words}>
         <Text numberOfLines={1} style={styles.title}>
           {event.title}

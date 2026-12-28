@@ -1,25 +1,22 @@
 import type { Bubble, EventSummary, RsvpResponse } from '@bubble/shared';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeWhere } from '@/events/rules';
 import { nightStatus } from '@/hosting/rules';
 import { inViewerZone } from '@/home/rules';
-import { Cover, Grain } from '@/looks/Cover';
+import { Paper } from '@/looks/Paper';
 import { nameFont, type Dressed } from '@/looks/looks';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
 
-/** The one large thing on Home: words over a bubble's cover. */
+/** The one large thing on Home: words on a grainy card in the bubble's colour. */
 export function CoverCard({ bubble, title, lines, children, onPress, label }: { bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
   return (
     <View style={styles.card}>
-      <Cover bubble={bubble} />
-      <LinearGradient colors={['rgba(14,11,17,0.12)', 'rgba(14,11,17,0.82)']} style={StyleSheet.absoluteFill} />
-      <Grain />
+      <Paper bubble={bubble} />
       <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.words}>
-        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, 28)]}>
+        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, 32)]}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -84,8 +81,8 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.night, borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, minHeight: 236, overflow: 'hidden' },
-  words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 72 },
+  card: { backgroundColor: colors.night, borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
+  words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
   title: { color: colors.onNight, marginBottom: 2 },
   line: { color: 'rgba(255,255,255,0.88)', fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },

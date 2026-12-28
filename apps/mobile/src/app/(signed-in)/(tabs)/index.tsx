@@ -11,7 +11,7 @@ import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { ActionRow } from '@/home/ActionRow';
 import { Block } from '@/home/Block';
-import { BubbleRow } from '@/home/BubbleRow';
+import { FloatingBubbles } from '@/home/FloatingBubbles';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
@@ -46,7 +46,7 @@ const NEWS_SHOWN = 5;
 const PLANS_LOADED = 8;
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
 
-/** The one main page: your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** The one main page: your bubbles floating, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -174,7 +174,7 @@ export default function Home() {
           ) : null}
 
           {bubbles.length > 0 ? (
-            <BubbleRow
+            <FloatingBubbles
               activity={activity}
               bubbles={ordered}
               pinnedIds={pinnedIds}
@@ -232,7 +232,7 @@ export default function Home() {
             <Block title="Needs you">
               {prompts.map((action) => {
                 const line = describeAction(action);
-                return <ActionRow key={`${action.kind}-${action.id}`} bubble={bubbles.find((b) => b.id === action.bubbleId)} line={line} onPress={() => line.href && router.push(line.href)} />;
+                return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
               })}
               {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
             </Block>

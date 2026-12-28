@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { shortAge, type News } from '@/bubbles/rules';
-import { SoapBubble } from '@/looks/SoapBubble';
 import { colors } from '@/theme';
 
 /** One bubble's news since you were last there. */
@@ -14,7 +13,6 @@ export function NewsLine({ news, onPress }: { news: News; onPress(): void }) {
       accessibilityLabel={`${bubble.name}, ${count} new. ${latest.line}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <SoapBubble bubble={bubble} size={38} />
       <View style={styles.words}>
         <Text numberOfLines={1} style={styles.line}>
           {latest.line}

@@ -63,12 +63,13 @@ vec4 main(vec2 at){
   }
   else{
     vec2 u=p/320.;
+    float t=T*.4;
     // Slow eddies wind and unwind while the whole skin slides down.
-    vec2 g=eddy(u,vec2(.28+.12*sin(T*.07),.55+.15*cos(T*.05)),1.5*sin(T*.13));
-    g=eddy(g,vec2(.78+.1*cos(T*.06),1.35+.18*sin(T*.045)),-1.7*sin(T*.1+1.));
-    g.y-=T*.022;
-    vec2 q=vec2(fb(g*1.5+vec2(0,T*.03)),fb(g*1.7+vec2(4.2,-T*.024)));
-    vec2 r=vec2(fb(g*1.3+2.4*q+T*.016),fb(g*1.2+2.1*q+8.));
+    vec2 g=eddy(u,vec2(.28+.12*sin(t*.07),.55+.15*cos(t*.05)),1.5*sin(t*.13));
+    g=eddy(g,vec2(.78+.1*cos(t*.06),1.35+.18*sin(t*.045)),-1.7*sin(t*.1+1.));
+    g.y-=t*.022;
+    vec2 q=vec2(fb(g*1.5+vec2(0,t*.03)),fb(g*1.7+vec2(4.2,-t*.024)));
+    vec2 r=vec2(fb(g*1.3+2.4*q+t*.016),fb(g*1.2+2.1*q+8.));
     float th=110.+520.*u.y+620.*r.x+150.*r.y;
     vec3 f=thin(th);
     float lu=dot(f,vec3(.35,.4,.25));

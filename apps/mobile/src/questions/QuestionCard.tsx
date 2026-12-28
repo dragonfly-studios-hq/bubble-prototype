@@ -1,8 +1,7 @@
 import type { Bubble, Question } from '@bubble/shared';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Cover, Grain } from '@/looks/Cover';
+import { Paper } from '@/looks/Paper';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
@@ -11,14 +10,12 @@ import { answeredLine } from './rules';
 
 type Props = { question: Question; bubble: Bubble; userId: string; busy: boolean; onAnswer(key: string): void; onOpen?(): void };
 
-/** Today's question over the bubble's cover. One tap answers it, and then you see what everyone said. */
+/** Today's question on the bubble's card. One tap answers it, and then you see what everyone said. */
 export function QuestionCard({ question, bubble, userId, busy, onAnswer, onOpen }: Props) {
   const from = question.author ? `${bubble.name} · ${question.author.userId === userId ? 'You ask' : `${question.author.displayName} asks`}` : `${bubble.name} · Today’s question`;
   return (
     <View style={styles.card}>
-      <Cover bubble={bubble} />
-      <LinearGradient colors={['rgba(14,11,17,0.42)', 'rgba(14,11,17,0.84)']} style={StyleSheet.absoluteFill} />
-      <Grain />
+      <Paper bubble={bubble} />
       <Pressable accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? `${question.prompt} ${from}. Open` : undefined} disabled={!onOpen} onPress={onOpen} style={styles.words}>
         <Text numberOfLines={1} style={styles.from}>
           {from}
@@ -74,7 +71,7 @@ export function QuestionCard({ question, bubble, userId, busy, onAnswer, onOpen 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.night, borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, minHeight: 236, overflow: 'hidden', paddingVertical: 18 },
+  card: { backgroundColor: colors.night, borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden', paddingVertical: 18 },
   words: { flexGrow: 1, gap: 6, paddingHorizontal: 18 },
   from: { color: 'rgba(255,255,255,0.88)', fontSize: 14, fontWeight: '600' },
   prompt: { color: colors.onNight, marginBottom: 16 },

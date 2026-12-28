@@ -8,7 +8,7 @@ import { filmOf, type Theme } from '@/looks/looks';
 import { isVideoFile } from '@/media/rules';
 import { useSignedUrls } from '@/media/useSignedUrls';
 import { Icon } from '@/ui/Icon';
-import { Drift } from './Drift';
+import { Drift } from '@/looks/Drift';
 import { FRONT, pileOf } from './rules';
 
 /**
