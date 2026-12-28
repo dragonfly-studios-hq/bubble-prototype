@@ -77,6 +77,30 @@ select throws_ilike($$select public.pick_photo(tests.m(3), true)$$, 'Picture not
 select tests.act_as(4);
 select is(tests.front(1), '31', 'others still see them');
 
+-- The morning after. Bob and Cara went to Ana's in New York, Dan said no, and Bob has added a photo.
+reset role;
+insert into bubble_private.event_occurrences (id, bubble_id, organizer_id, title, location_kind, place, link, time_zone, local_time, local_date, starts_at, duration_minutes, status)
+  select tests.e(n), tests.b(), tests.uid(1), t, k, case k when 'in_person' then 'Hers' end, case k when 'online' then 'https://example.test' end, 'America/New_York', '20:00', '2027-03-05', s, 180, 'confirmed'
+  from (values (6, 'Noodles', 'in_person', '2027-03-05 20:00-05'::timestamptz), (7, 'Call', 'online', '2027-03-05 20:00-05'), (8, 'Late one', 'in_person', '2027-03-06 01:00-05')) v(n, t, k, s);
+insert into bubble_private.rsvps (occurrence_id, user_id, response)
+  values (tests.e(6), tests.uid(2), 'yes'), (tests.e(6), tests.uid(3), 'yes'), (tests.e(6), tests.uid(4), 'no');
+insert into bubble_private.media_objects (id, bubble_id, owner_id, content_type, byte_size, state) values (tests.m(6), tests.b(), tests.uid(2), 'image/jpeg', 1000, 'ready');
+insert into bubble_private.attachments (media_id, occurrence_id, position) values (tests.m(6), tests.e(6), 0);
+create function tests.asked(n int) returns text language sql stable as
+  $$ select string_agg(p.display_name, ',' order by p.display_name) from bubble_private.notifications x join bubble_private.profiles p on p.user_id = x.user_id where x.kind = 'album' and x.event_id = tests.e(n) $$;
+select is(bubble_private.enqueue_album_nudges('2027-03-06 09:59-05'), 0, 'nobody is asked before ten');
+select is(bubble_private.enqueue_album_nudges('2027-03-06 20:00-05'), 0, 'or once the next evening comes');
+select is(bubble_private.enqueue_album_nudges('2027-03-06 10:00-05'), 3, 'at ten, everyone who was there and has added nothing is asked');
+select is(tests.asked(6), 'Ana,Cara', 'the host and whoever came, but not someone who added a photo or said no');
+select is(tests.asked(7), null, 'a call has no album to fill');
+select is(tests.asked(8), 'Ana', 'a night that starts after midnight belongs to the evening before');
+select bubble_private.enqueue_album_nudges('2027-03-06 11:00-05');
+select is((select count(*)::int from bubble_private.notifications where kind = 'album'), 3, 'asked only once');
+insert into bubble_private.media_objects (id, bubble_id, owner_id, content_type, byte_size, state) values (tests.m(7), tests.b(), tests.uid(3), 'image/jpeg', 1000, 'ready');
+select is((select bubble_private.notification_visible(x) from bubble_private.notifications x where x.kind = 'album' and x.user_id = tests.uid(3)), true, 'it stays until you add something');
+insert into bubble_private.attachments (media_id, occurrence_id, position) values (tests.m(7), tests.e(6), 1);
+select is((select bubble_private.notification_visible(x) from bubble_private.notifications x where x.kind = 'album' and x.user_id = tests.uid(3)), false, 'and then goes away');
+
 -- Outside
 select tests.act_as(6);
 select throws_ok($$select public.list_albums(tests.b())$$, null, null, 'an outsider cannot list albums');

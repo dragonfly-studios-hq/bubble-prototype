@@ -15,7 +15,8 @@ import { BubbleRow } from '@/home/BubbleRow';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
-import { actionsHidden, describeAction, inViewerZone } from '@/home/rules';
+import { PlanLine } from '@/home/PlanLine';
+import { actionsHidden, comingUp, describeAction } from '@/home/rules';
 import { useAddMenu } from '@/home/useAddMenu';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
@@ -25,7 +26,6 @@ import { afterEyebrow } from '@/merges/rules';
 import { useMerges } from '@/merges/useMerges';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
-import { whenSoon } from '@/plans/rules';
 import { useUpcomingPlans } from '@/plans/usePlans';
 import { QuestionCard } from '@/questions/QuestionCard';
 import { cardFor, nextQuestion } from '@/questions/rules';
@@ -42,6 +42,8 @@ import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
 const NEWS_SHOWN = 5;
+// More than are shown, so a repeating plan doesn't crowd out the rest.
+const PLANS_LOADED = 8;
 const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
 
 /** The one main page: your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
@@ -53,7 +55,7 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
-  const plans = useUpcomingPlans(1);
+  const plans = useUpcomingPlans(PLANS_LOADED);
   const { refresh: refreshPlans } = plans;
   const { session } = useAuth();
   const userId = session?.user.id ?? '';
@@ -131,13 +133,14 @@ export default function Home() {
   const sundayBubble = sunday && bubbles.find((b) => b.id === sunday.bubbleId);
   const popped = together.merges.popped[0];
   const card = plans.status === 'loading' || !daily.ready || !results.ready || !together.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday, now, popped);
+  const later = card ? comingUp(plans.items, card === 'plan' ? next?.id : undefined, bubbles) : [];
   // Invitations have their own block, so "Needs you" keeps only the other prompts.
   const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
   const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
   const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
 
   return (
-    <Backdrop>
+    <Backdrop film="page">
       <SafeAreaView edges={['top']} style={styles.screen}>
         <ScrollView
           contentContainerStyle={styles.body}
@@ -200,41 +203,25 @@ export default function Home() {
               />
             </CoverCard>
           ) : card === 'question' && question && questionBubble ? (
-            <View style={styles.plan}>
-              <QuestionCard
-                bubble={questionBubble}
-                busy={daily.answering}
-                question={question}
-                userId={userId}
-                onAnswer={(key) => {
-                  setAnswered(question.id);
-                  void daily.answer(question, key);
-                }}
-                onOpen={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: question.bubbleId } })}
-              />
-              {next ? (
-                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/plans')} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
-                  <Text numberOfLines={1} style={styles.link}>
-                    Next: {next.title}, {whenSoon(inViewerZone(next))}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
+            <QuestionCard
+              bubble={questionBubble}
+              busy={daily.answering}
+              question={question}
+              userId={userId}
+              onAnswer={(key) => {
+                setAnswered(question.id);
+                void daily.answer(question, key);
+              }}
+              onOpen={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: question.bubbleId } })}
+            />
           ) : card === 'plan' && next && nextBubble ? (
-            <View style={styles.plan}>
-              <NextPlan
-                bubble={nextBubble}
-                busy={plans.answering === next.id}
-                event={next}
-                onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: next.id } })}
-                onRespond={(response) => void plans.respond(next, response)}
-              />
-              {plans.total > 1 ? (
-                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/plans')} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
-                  <Text style={styles.link}>All {plans.total} plans</Text>
-                </Pressable>
-              ) : null}
-            </View>
+            <NextPlan
+              bubble={nextBubble}
+              busy={plans.answering === next.id}
+              event={next}
+              onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: next.id } })}
+              onRespond={(response) => void plans.respond(next, response)}
+            />
           ) : card === 'none' && plans.status === 'ready' ? (
             <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
               <CoverButton label="Make a plan" onPress={add.plan} />
@@ -245,7 +232,7 @@ export default function Home() {
             <Block title="Needs you">
               {prompts.map((action) => {
                 const line = describeAction(action);
-                return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
+                return <ActionRow key={`${action.kind}-${action.id}`} bubble={bubbles.find((b) => b.id === action.bubbleId)} line={line} onPress={() => line.href && router.push(line.href)} />;
               })}
               {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
             </Block>
@@ -270,6 +257,27 @@ export default function Home() {
             </Block>
           ) : null}
 
+          {later.length > 0 ? (
+            <Block
+              title="Coming up"
+              action={
+                plans.total > 1 ? (
+                  <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.push('/plans')}>
+                    <Text style={styles.link}>All {plans.total} plans</Text>
+                  </Pressable>
+                ) : null
+              }>
+              {later.map((event) => (
+                <PlanLine
+                  key={event.id}
+                  bubble={bubbles.find((b) => b.id === event.bubbleId)!}
+                  event={event}
+                  onPress={() => router.push({ pathname: '/event/[eventId]', params: { eventId: event.id } })}
+                />
+              ))}
+            </Block>
+          ) : null}
+
           {shownProblem ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {shownProblem}
@@ -289,8 +297,6 @@ const styles = StyleSheet.create({
   tool: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   dot: { backgroundColor: colors.brand, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 },
   pressed: { opacity: 0.6 },
-  plan: { gap: 10 },
-  more: { alignSelf: 'flex-end', paddingHorizontal: 16 },
   link: { color: colors.quiet, fontSize: 15, fontWeight: '600' },
   copy: { color: colors.quiet, fontSize: 16, paddingHorizontal: 16, paddingVertical: 4 },
   notice: { backgroundColor: colors.dangerWash, borderRadius: 16, gap: 4, marginHorizontal: 16, padding: 16 },

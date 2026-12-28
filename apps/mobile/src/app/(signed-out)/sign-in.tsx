@@ -35,7 +35,7 @@ export default function SignIn() {
   }
 
   return (
-    <Backdrop>
+    <Backdrop film="page">
       <SafeAreaView style={styles.screen}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
           <Text style={styles.eyebrow}>Private beta</Text>

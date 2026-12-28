@@ -30,7 +30,7 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold, onCrea
             <AnyBubble bubble={bubble} news={count > 0} />
             <View style={styles.label}>
               {pinned ? <Icon name="pin.fill" size={9} color={colors.quiet} /> : null}
-              <Text numberOfLines={1} style={[styles.name, count > 0 && styles.fresh]}>
+              <Text numberOfLines={2} style={[styles.name, count > 0 && styles.fresh]}>
                 {bubble.name}
               </Text>
             </View>
@@ -49,11 +49,11 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold, onCrea
 
 const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
-  row: { gap: 10, paddingHorizontal: 16 },
+  row: { alignItems: 'flex-start', gap: 10, paddingHorizontal: 16 },
   item: { alignItems: 'center', gap: 6, width: 68 },
   pressed: { opacity: 0.6 },
   label: { alignItems: 'center', flexDirection: 'row', gap: 3, maxWidth: 68 },
-  name: { color: colors.quiet, flexShrink: 1, fontSize: 12, fontWeight: '500' },
+  name: { color: colors.quiet, flexShrink: 1, fontSize: 12, fontWeight: '500', lineHeight: 15, textAlign: 'center' },
   fresh: { color: colors.ink, fontWeight: '600' },
   add: { alignItems: 'center', borderColor: colors.edge, borderRadius: 27, borderWidth: 1.5, height: 54, justifyContent: 'center', width: 54 },
 });

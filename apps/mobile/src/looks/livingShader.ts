@@ -1,11 +1,12 @@
 /**
  * Draws one of two backdrops in a page 320 wide.
- * T seconds, D dark, K 0 foam or 1 soap film, W how wide the view is, C the bubble's colour, S foam rooms (x, y, size).
+ * T seconds, D dark, K 0 foam or 1 soap film, W how wide the view is, C the bubble's colour, M how strong the film is and how far down it runs, S foam rooms (x, y, size).
  */
 export const SHADER = `uniform float T;
 uniform float D;
 uniform float K;
 uniform float W;
+uniform vec2 M;
 uniform vec3 C;
 uniform vec3 S[9];
 float h(vec2 p){
@@ -63,8 +64,8 @@ vec4 main(vec2 at){
     vec3 f=thin(th);
     float lu=dot(f,vec3(.35,.4,.25));
     f=mix(vec3(lu),f,.34)*vec3(1.05,.96,1.1);
-    float m=smoothstep(2.35,.1,u.y+.42*(r.y-.5));
-    m*=.62;
+    float m=smoothstep(M.y,.1,u.y+.42*(r.y-.5));
+    m*=M.x;
     o=mix(base,mix(mix(vec3(1),f,.5)*vec3(1.,.985,1.),f*vec3(.60,.50,.70),D),m*mix(.9,.85,D));
   }
   o+=(h(floor(at*3.)+fract(T))-.5)*.012;

@@ -113,6 +113,12 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: 'Who did you click with?',
         href: n.bubble ? { pathname: '/merged/[mergeId]', params: { mergeId: n.bubble.id } } : '/',
       };
+    case 'album':
+      return {
+        title: `Got photos from ${plan(n)}?`,
+        detail: 'Drop them in the album',
+        href: n.event ? { pathname: '/album/[eventId]', params: { eventId: n.event.id } } : '/',
+      };
     case 'reminder': {
       const soon = n.detail === '1h';
       const title = n.event?.title ?? 'A get-together';
@@ -159,6 +165,8 @@ export function pushDestination(data: unknown): Href | null {
     case 'arrived':
     case 'thanks':
       return typeof eventId === 'string' ? { pathname: '/event/[eventId]', params: { eventId } } : '/notifications';
+    case 'album':
+      return typeof eventId === 'string' ? { pathname: '/album/[eventId]', params: { eventId } } : '/notifications';
     case 'connected':
     case 'matched':
     case 'reply':

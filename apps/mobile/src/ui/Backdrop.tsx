@@ -2,16 +2,15 @@ import type { BubbleBackdrop } from '@bubble/shared';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Glows } from '@/looks/Glows';
-import { Living } from '@/looks/Living';
+import { Living, type FilmStrength } from '@/looks/Living';
 import { THEMES, type Theme } from '@/looks/looks';
 import { colors, radius } from '@/theme';
 
-/** The page behind every tab: near white or near black, with two soft pools of colour. Inside a bubble, `moving` takes their place. */
-export function Backdrop({ children, theme = THEMES[0]!, moving }: { children: ReactNode; theme?: Theme; moving?: BubbleBackdrop }) {
+/** The page behind every tab: soap film draining down from the top. Inside a bubble, `moving` is whichever one the group picked. */
+export function Backdrop({ children, theme = THEMES[0]!, moving, film = 'quiet' }: { children: ReactNode; theme?: Theme; moving?: BubbleBackdrop; /** How much of the film shows outside a bubble. */ film?: FilmStrength }) {
   return (
     <View style={styles.fill}>
-      {moving ? <Living kind={moving} theme={theme} /> : <Glows theme={theme} />}
+      <Living kind={moving ?? 'film'} theme={theme} strength={moving ? 'full' : film} />
       {children}
     </View>
   );

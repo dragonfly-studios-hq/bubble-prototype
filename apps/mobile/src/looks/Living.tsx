@@ -10,6 +10,10 @@ import type { Theme } from './looks';
 
 const FRAME = 1000 / 30;
 
+/** How strong the soap film is, and how many page widths it takes to drain away. Words sit straight on it outside bubbles, so it lets go sooner there. */
+const FILM = { full: [0.62, 2.35], page: [0.6, 1.7], quiet: [0.4, 1.25] };
+export type FilmStrength = keyof typeof FILM;
+
 const effect = Skia.RuntimeEffect.Make(SHADER);
 
 /** The colour of a hex string as three numbers from 0 to 1. */
@@ -19,7 +23,7 @@ const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2
  * The slow, moving backdrop inside a bubble: walls of foam at the edges, or a soap film draining down from the top.
  * It rests while the screen is away and holds still for people who ask for less motion.
  */
-export function Living({ kind, theme }: { kind: BubbleBackdrop; theme: Theme }) {
+export function Living({ kind, theme, strength = 'full' }: { kind: BubbleBackdrop; theme: Theme; strength?: FilmStrength }) {
   const dark = useColorScheme() === 'dark';
   const tint = useMemo(() => rgb(theme.a), [theme.a]);
   const [width, setWidth] = useState(0);
@@ -52,7 +56,7 @@ export function Living({ kind, theme }: { kind: BubbleBackdrop; theme: Theme }) 
 
   const uniforms = useDerivedValue(() => {
     const seconds = clock.get();
-    return { T: seconds, D: dark ? 1 : 0, K: kind === 'film' ? 1 : 0, W: Math.max(width, 1), C: tint, S: wallsAt(seconds).flat() };
+    return { T: seconds, D: dark ? 1 : 0, K: kind === 'film' ? 1 : 0, W: Math.max(width, 1), M: FILM[strength], C: tint, S: wallsAt(seconds).flat() };
   });
 
   // Without it the plain page still shows.

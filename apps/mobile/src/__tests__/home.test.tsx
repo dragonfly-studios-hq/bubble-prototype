@@ -4,7 +4,7 @@ import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type 
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
-import { actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
+import { comingUp, actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
@@ -194,7 +194,7 @@ describe('home screen', () => {
 
   it('shows the next plan, and one tap says you’re in', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event()], total: 3, nextCursor: null });
+    mockApi.listUpcomingPlans.mockResolvedValue({ items: [event(), event({ id: 'e-2', title: 'Supper', myResponse: 'maybe' })], total: 3, nextCursor: null });
     mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } } as never);
     render(<Landing />);
     fireEvent.press(await screen.findByRole('button', { name: 'I’m in for Brunch' }));
@@ -203,8 +203,18 @@ describe('home screen', () => {
     expect(screen.getByText('2 going')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: /^Brunch, .*Book club · The Café/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
+    fireEvent.press(screen.getByRole('button', { name: /^Supper, .*, Book club, Maybe$/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: 'e-2' } });
     fireEvent.press(screen.getByRole('button', { name: 'All 3 plans' }));
     expect(mockPush).toHaveBeenLastCalledWith('/plans');
+  });
+
+  it('lists a repeating plan once after the card, unless it is all there is', () => {
+    const swim = (n: number) => event({ id: `s-${n}`, series: { id: 'swim', frequency: 'weekly', number: n, count: 4 } });
+    const mine = [{ id: B1 }];
+    expect(comingUp([event(), swim(1), swim(2), event({ id: 'e-9' })], E1, mine).map((e) => e.id)).toEqual(['s-1', 'e-9']);
+    expect(comingUp([swim(1), swim(2), swim(3)], 's-1', mine).map((e) => e.id)).toEqual(['s-2', 's-3']);
+    expect(comingUp([event({ bubbleId: 'gone' })], undefined, mine)).toEqual([]);
   });
 
   it('lets you change your mind about a plan', async () => {
@@ -236,7 +246,7 @@ describe('home screen', () => {
       expect(screen.queryByText('Not this one.')).toBeNull();
       expect(screen.getByText('1 has answered. Answer to see.')).toBeTruthy();
       expect(screen.queryByRole('button', { name: /^You’re going/ })).toBeNull();
-      expect(screen.getByRole('button', { name: /^Next: Brunch/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Brunch, .*, Going$/ })).toBeTruthy();
       await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Answer Window' })));
       expect(mockApi.answerQuestion).toHaveBeenCalledWith('q-1', 'a');
       expect(screen.getByLabelText('Aisle: Mary')).toBeTruthy();

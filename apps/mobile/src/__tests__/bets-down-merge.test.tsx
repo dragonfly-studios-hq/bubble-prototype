@@ -183,6 +183,9 @@ describe('rules', () => {
     expect(say('merge_yes')).toMatchObject({ title: 'Ana said yes to merging', href: { pathname: '/feed/[id]' } });
     expect(say('merge_on')).toMatchObject({ title: 'Supper is merging with Gym', href: '/' });
     expect(say('merge_popped')).toMatchObject({ title: 'Supper popped', href: { pathname: '/merged/[mergeId]', params: { mergeId: 'b-1' } } });
+    const night = { ...base, kind: 'album', event: { id: 'e-1', title: 'Karaoke', startsAt: null, timeZone: 'UTC' } } as Notification;
+    expect(describeNotification(night)).toMatchObject({ title: 'Got photos from Karaoke?', href: { pathname: '/album/[eventId]', params: { eventId: 'e-1' } } });
+    expect(pushDestination({ kind: 'album', eventId: 'e-1' })).toEqual({ pathname: '/album/[eventId]', params: { eventId: 'e-1' } });
     expect(pushDestination({ kind: 'merge_popped', bubbleId: 'b-1' })).toEqual({ pathname: '/merged/[mergeId]', params: { mergeId: 'b-1' } });
     expect(pushDestination({ kind: 'down', bubbleId: 'b-1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b-1' } });
     expect(pushDestination({ kind: 'bet_said' })).toBe('/notifications');
