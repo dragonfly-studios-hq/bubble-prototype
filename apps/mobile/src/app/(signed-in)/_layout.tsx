@@ -9,6 +9,9 @@ import { PushEffects } from '@/notifications/PushEffects';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 
+/** A link or notification that opens the app straight onto a page still gets the main page underneath it. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 function HeaderAction({ label, onPress }: { label: string; onPress(): void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress}>
