@@ -213,8 +213,6 @@ describe('the plus in a bubble', () => {
     mockParams = { id: 'm-1', tab: 'lore' };
     render(<BubbleScreen />);
     expect(await screen.findByText(/^One night only/)).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(['Chat', 'Plans']);
-    expect(screen.queryByRole('button', { name: 'Make it yours' })).toBeNull();
     await press('Add');
     expect(screen.queryByRole('button', { name: /^(Down|Merge|Add to)/ })).toBeNull();
     await press(/^Plan something/);

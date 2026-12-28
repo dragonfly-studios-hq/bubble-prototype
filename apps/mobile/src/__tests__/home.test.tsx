@@ -188,12 +188,12 @@ describe('home screen', () => {
     await waitFor(() => expect(mockApi.getHome).toHaveBeenCalled());
   });
 
-  it('shows prompts, and each opens its item', async () => {
+  it('keeps prompts off the page', async () => {
     mockApi.getHome.mockResolvedValue(home({ actions: [vote], actionCount: 7 }));
     render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: /Vote on the options for Brunch/ }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: E1 } });
-    expect(screen.getByText('6 more waiting for you.')).toBeTruthy();
+    expect(await screen.findByText('Nothing planned yet')).toBeTruthy();
+    expect(screen.queryByText('Needs you')).toBeNull();
+    expect(screen.queryByText(/Vote on the options/)).toBeNull();
   });
 
   it('shows the next plan, and one tap says you’re in', async () => {

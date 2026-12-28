@@ -290,9 +290,9 @@ describe('Lore', () => {
   });
 
   const openTab = async (tab: string) => {
-    mockParams = { id: 'b-1' };
+    mockParams = { id: 'b-1', tab: tab.toLowerCase() };
     render(<BubbleScreen />);
-    await act(async () => fireEvent.press(await screen.findByRole('tab', { name: tab })));
+    await act(async () => undefined);
   };
 
   it('has its own place in a bubble, with posts tucked inside', async () => {
@@ -310,7 +310,7 @@ describe('Lore', () => {
     expect(mockApi.removeLore).toHaveBeenCalledWith('l-1');
     await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'The Tea' })));
     expect(await screen.findByText(/^No tea yet/)).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Lore', selected: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Lore, / })).toBeTruthy();
   });
 
   it('lets a photo be held like any message, and leaves it openable once kept', async () => {
@@ -324,7 +324,8 @@ describe('Lore', () => {
     fireEvent(tiles().at(-1)!, 'longPress');
     fireEvent.press(screen.getByRole('button', { name: 'Make it Lore' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/keep/[bubbleId]', params: { bubbleId: 'b-1', messageId: 'm-1', quote: '', by: 'Dev' } });
-    await act(async () => fireEvent.press(screen.getByRole('tab', { name: 'Lore' })));
+    screen.unmount();
+    await openTab('Lore');
     expect(await button(/^A photo or video. Dev. Arrived 94/)).toBeTruthy();
     fireEvent(tiles().at(-1)!, 'longPress');
     expect(sheet.mock.calls.at(-1)![0]).toMatchObject({ title: 'Kept by Ana' });

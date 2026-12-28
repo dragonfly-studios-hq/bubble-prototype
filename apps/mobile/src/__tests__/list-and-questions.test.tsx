@@ -251,12 +251,6 @@ describe('adding and comparing', () => {
 });
 
 describe('the daily question in a bubble', () => {
-  it('sits quietly above the chat and opens', async () => {
-    render(<BubbleScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Today’s question: Who would you call at 3am? Answer' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/question/[bubbleId]', params: { bubbleId: 'b-1' } });
-  });
-
   it('hides the answers until you give yours', async () => {
     mockApi.answerQuestion.mockResolvedValue(told);
     render(<QuestionScreen />);

@@ -24,7 +24,7 @@ type Props = {
   /** On screen right now, so new messages count as read. */
   watching: boolean;
   /** A swipe up (true) or down (false) through the messages. */
-  onFold(away: boolean): void;
+  onFold?(away: boolean): void;
   /** The bubble turned out not to be available any more. */
   onGone(): void;
 };

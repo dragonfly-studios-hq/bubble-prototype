@@ -1,29 +1,23 @@
-import type { AlbumCard, EventSummary } from '@bubble/shared';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
-import { NightStrip } from '@/albums/NightStrip';
 import { useAuth } from '@/auth/AuthProvider';
-import { hostNotes, type HostNote } from '@/bubbles/host';
-import { HostNotes } from '@/bubbles/HostNotes';
 import { IssuedCard, ReferralReview, type Issued } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
+import { InfoRow } from '@/bubbles/InfoRow';
 import { PeopleStrip } from '@/bubbles/PeopleStrip';
+import type { BubbleTab } from '@/bubbles/rules';
 import { useBubbleAct } from '@/bubbles/useBubbleAct';
 import { api } from '@/lib/supabase';
-import { winners } from '@/list/rules';
-import { useList } from '@/list/useList';
-import { Winners } from '@/list/Winners';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { Drift } from '@/looks/Drift';
 import { backdropOf, nameFont, themeOf } from '@/looks/looks';
 import { MutePanel } from '@/safety/MutePanel';
 import { ReportsPanel } from '@/safety/ReportsPanel';
 import { colors } from '@/theme';
-import { SeasonCard } from '@/titles/SeasonCard';
 import { titlesByPerson } from '@/titles/rules';
 import { useTitles } from '@/titles/useTitles';
 import { AccountRefresh } from '@/ui/AccountRefresh';
@@ -31,9 +25,7 @@ import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { Section } from '@/ui/Section';
 
-type Looking = { undated: EventSummary[]; upcoming: EventSummary[]; albums: AlbumCard[] };
-
-/** Everything about a bubble: who is in it, what it has done together, and what its hosts can do next. */
+/** Everything about a bubble besides its chat: who is in it, and the way to its List, plans and Lore. */
 export default function BubbleInfo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -42,23 +34,8 @@ export default function BubbleInfo() {
   const userId = useAuth().session?.user.id;
   const { act, busy, problem } = useBubbleAct();
   const [issued, setIssued] = useState<Issued | null>(null);
-  const [looking, setLooking] = useState<Looking | null>(null);
-  // All of these are nice to have here, so a failure is left for their own pages to explain.
   const { page: titles, refresh: refreshTitles } = useTitles(id);
-  const { items: list, refresh: refreshList } = useList(id);
-  useFocusEffect(
-    useCallback(() => {
-      let live = true;
-      void refreshTitles();
-      void refreshList();
-      Promise.all([api.listEvents(id, 'proposed'), api.listEvents(id, 'upcoming'), api.listAlbums(id)])
-        .then(([undated, upcoming, albums]) => live && setLooking({ undated: undated.items, upcoming: upcoming.items, albums }))
-        .catch(() => undefined);
-      return () => {
-        live = false;
-      };
-    }, [id, refreshTitles, refreshList]),
-  );
+  useFocusEffect(useCallback(() => void refreshTitles(), [refreshTitles]));
 
   const bubble = account?.bubbles.find((b) => b.id === id);
   // Leaving, closing or being removed makes the bubble disappear from the account.
@@ -66,20 +43,16 @@ export default function BubbleInfo() {
 
   const isAdmin = bubble.role === 'admin';
   const own = !bubble.merge;
-  const notes = isAdmin && own && looking ? hostNotes(bubble, looking.undated, looking.upcoming) : [];
   const waiting = isAdmin && own && bubble.referrals.length > 0;
 
-  function follow(note: HostNote) {
-    if (note.to === 'plan') router.push({ pathname: '/new-event', params: { bubbleId: id } });
-    else router.push({ pathname: '/event/[eventId]', params: note.to });
-  }
+  const go = (tab: BubbleTab) => router.push({ pathname: '/feed/[id]', params: { id, tab } });
 
   return (
     <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={themeOf(bubble.id, bubble.look)}>
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24, paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled" refreshControl={<AccountRefresh />}>
         <View style={styles.top}>
           <Drift turn={0}>
-            <AnyBubble bubble={bubble} size={132} />
+            <AnyBubble bubble={bubble} size={104} />
           </Drift>
           <Text accessibilityRole="header" style={[styles.name, nameFont(bubble.look.nameStyle, 34)]}>
             {bubble.name}
@@ -100,10 +73,9 @@ export default function BubbleInfo() {
         ) : null}
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
-        {waiting || notes.length > 0 ? (
-          <Section title="For you as host">
-            {waiting ? <ReferralReview bubble={bubble} busy={busy} act={act} onIssued={setIssued} /> : null}
-            <HostNotes notes={notes} onPress={follow} />
+        {waiting ? (
+          <Section title="Asking to join">
+            <ReferralReview bubble={bubble} busy={busy} act={act} onIssued={setIssued} />
           </Section>
         ) : null}
         {isAdmin ? <ReportsPanel bubbleId={bubble.id} /> : null}
@@ -122,19 +94,17 @@ export default function BubbleInfo() {
           />
         </Section>
 
-        {own && looking && looking.albums.length > 0 ? (
-          <Section title="Nights so far" more={{ label: 'All plans', onPress: () => router.push({ pathname: '/events/[bubbleId]', params: { bubbleId: id, scope: 'past' } }) }}>
-            <NightStrip albums={looking.albums.slice(0, 8)} bubble={bubble} onOpen={(eventId) => router.push({ pathname: '/event/[eventId]', params: { eventId } })} />
-          </Section>
-        ) : null}
-
-        {own && winners(list).length > 0 ? (
-          <Section title="Best of the List" more={{ label: 'Everything recommended', onPress: () => router.push({ pathname: '/recommendations/[id]', params: { id } }) }}>
-            <Winners items={list} onOpen={() => router.push({ pathname: '/feed/[id]', params: { id, tab: 'list' } })} />
-          </Section>
-        ) : null}
-
-        {titles && own ? <SeasonCard bubble={bubble} page={titles} onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: bubble.id } })} /> : null}
+        {own ? (
+          <View>
+            <InfoRow icon="list.number" label="The List" onPress={() => go('list')} />
+            <InfoRow icon="calendar" label="Plans" onPress={() => go('plans')} />
+            <InfoRow icon="photo.on.rectangle" label="Lore" onPress={() => go('lore')} />
+            <InfoRow icon="rosette" label="Titles" onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: id } })} />
+            <InfoRow icon="questionmark.bubble" label="Daily question" onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} />
+          </View>
+        ) : (
+          <InfoRow icon="calendar" label="Plans" onPress={() => go('plans')} />
+        )}
 
         <View>
           <MutePanel bubbleId={bubble.id} />

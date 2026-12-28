@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, FlatList } from 'react-native';
-import { BubbleError, type Bubble, type BubbleActivity, type ChatMessage, type ChatPage } from '@bubble/shared';
+import { BubbleError, type Bubble, type ChatMessage, type ChatPage } from '@bubble/shared';
 
 import Customise from '@/app/(signed-in)/customise/[id]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
@@ -54,7 +54,6 @@ const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage
   createdAt: new Date(2030, 0, 1, 12, seq).toISOString(), replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, attachments: [], ...overrides,
 });
 const page = (messages: ChatMessage[], overrides: Partial<ChatPage> = {}): ChatPage => ({ messages, nextBefore: null, newestSeq: messages[0]?.seq ?? 0, readSeq: 0, unread: 0, ...overrides });
-const news = (overrides: Partial<BubbleActivity>): BubbleActivity => ({ bubbleId: 'b-1', unread: 0, last: null, chat: { unread: 0, last: null }, ...overrides });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -104,26 +103,13 @@ describe('chat rules', () => {
 });
 
 describe('a bubble’s chat', () => {
-  it('puts the tabs away on a swipe up, and brings them back on a swipe down', async () => {
-    mockApi.getChat.mockResolvedValue(page([message(2), message(1)]));
+  it('is only the chat, with everything else behind the name', async () => {
+    mockApi.getChat.mockResolvedValue(page([message(1)]));
     render(<BubbleScreen />);
-    await screen.findByText('line 2');
-    const swipe = (from: number, to: number) => {
-      const list = screen.UNSAFE_getByType(FlatList).props;
-      const at = (y: number) => ({ nativeEvent: { contentOffset: { x: 0, y } } });
-      act(() => {
-        list.onScrollBeginDrag(at(from));
-        list.onScroll(at(to));
-        list.onScrollEndDrag(at(to));
-        // The glide after the finger lifts changes nothing.
-        list.onScroll(at(from));
-      });
-    };
-    swipe(200, 100);
-    expect(screen.queryByRole('tab', { name: 'List' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
-    swipe(100, 200);
-    expect(screen.getByRole('tab', { name: 'List' })).toBeTruthy();
+    await screen.findByText('line 1');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    fireEvent.press(screen.getByRole('button', { name: 'Supper. Members, List, plans and Lore' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/bubble/[id]', params: { id: 'b-1' } });
   });
 
   it('opens on the chat and marks it read', async () => {
@@ -227,40 +213,16 @@ describe('posts and plans beside the chat', () => {
     mockApi.listEvents.mockResolvedValue({ items: [], nextCursor: null });
   });
 
-  it('counts what is new and marks it seen on opening, keeping a half-written message', async () => {
-    const actor = { userId: 'u-mary', displayName: 'Mary' };
-    mockApi.listBubbleActivity.mockResolvedValue([news({ unread: 2, last: { at: '2030-01-01T00:00:00Z', kind: 'event', postKind: null, text: 'Ramen', mine: false, actor } })]);
-    render(<BubbleScreen />);
-    await screen.findByText('line 1');
-    fireEvent.changeText(screen.getByLabelText('Message Supper'), 'half a tho');
-    fireEvent.press(await screen.findByRole('tab', { name: 'Plans, 2 new' }));
-    expect(await screen.findByText(/Nothing is planned yet/)).toBeTruthy();
-    expect(mockApi.markBubbleSeen).toHaveBeenCalledWith('b-1');
-    fireEvent.press(screen.getByRole('tab', { name: 'Chat' }));
-    expect(screen.getByLabelText('Message Supper').props.value).toBe('half a tho');
-  });
-
-  it('opens straight on the tab a link asks for', async () => {
+  it('opens straight on the page a link asks for, and marks plans seen', async () => {
     mockParams = { id: 'b-1', tab: 'plans' };
     render(<BubbleScreen />);
     expect(await screen.findByText(/Nothing is planned yet/)).toBeTruthy();
     expect(mockApi.getChat).not.toHaveBeenCalled();
+    expect(mockApi.markBubbleSeen).toHaveBeenCalledWith('b-1');
   });
 });
 
 describe('make it yours', () => {
-  it('is offered to hosts only', async () => {
-    const view = render(<BubbleScreen />);
-    await screen.findByText('line 1');
-    expect(screen.queryByRole('button', { name: 'Make it yours' })).toBeNull();
-    view.unmount();
-    mockBubbles = [bubble('admin')];
-    render(<BubbleScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Make it yours' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/customise/[id]', params: { id: 'b-1' } });
-    await screen.findByText('line 1');
-  });
-
   it('saves the chosen look for everyone, and nothing before that', async () => {
     mockBubbles = [bubble('admin')];
     mockApi.setBubbleLook.mockResolvedValue(look);

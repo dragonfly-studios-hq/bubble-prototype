@@ -9,14 +9,13 @@ import { hasUnusableLink } from '@/account/invitations';
 import { useAuth } from '@/auth/AuthProvider';
 import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
-import { ActionRow } from '@/home/ActionRow';
 import { Block } from '@/home/Block';
 import { BubbleRow } from '@/home/BubbleRow';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
 import { PlanLine } from '@/home/PlanLine';
-import { actionsHidden, comingUp, describeAction } from '@/home/rules';
+import { comingUp } from '@/home/rules';
 import { useAddMenu } from '@/home/useAddMenu';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
@@ -134,9 +133,6 @@ export default function Home() {
   const popped = together.merges.popped[0];
   const card = plans.status === 'loading' || !daily.ready || !results.ready || !together.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday, now, popped);
   const later = card ? comingUp(plans.items, card === 'plan' ? next?.id : undefined, bubbles) : [];
-  // Invitations have their own block, so "Needs you" keeps only the other prompts.
-  const prompts = home ? home.actions.filter((action) => action.kind !== 'invitation') : [];
-  const hidden = home ? actionsHidden(home.actionCount, home.actions.length) : 0;
   const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
 
   return (
@@ -227,16 +223,6 @@ export default function Home() {
             <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
               <CoverButton label="Make a plan" onPress={add.plan} />
             </CoverCard>
-          ) : null}
-
-          {prompts.length > 0 ? (
-            <Block title="Needs you">
-              {prompts.map((action) => {
-                const line = describeAction(action);
-                return <ActionRow key={`${action.kind}-${action.id}`} line={line} onPress={() => line.href && router.push(line.href)} />;
-              })}
-              {hidden > 0 ? <Text style={styles.copy}>{hidden} more waiting for you.</Text> : null}
-            </Block>
           ) : null}
 
           {bubbles.length > 0 && ready ? (
