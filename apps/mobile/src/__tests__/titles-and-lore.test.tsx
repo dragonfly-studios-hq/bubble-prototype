@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ActionSheetIOS, Alert } from 'react-native';
 import { BubbleError, type Bubble, type ChatMessage, type Lore, type Notification, type Season, type SettledTitle, type Sunday, type Title, type TitlesPage } from '@bubble/shared';
 
-import Home from '@/app/(signed-in)/(tabs)/index';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
 import Keep from '@/app/(signed-in)/keep/[bubbleId]';
 import SeasonPage from '@/app/(signed-in)/season/[bubbleId]';
@@ -217,21 +216,6 @@ describe('the titles page', () => {
 });
 
 describe('Sunday', () => {
-  it('waits on Home and opens the results', async () => {
-    mockApi.listSundays.mockResolvedValue([sunday()]);
-    render(<Home />);
-    expect(await screen.findByText('You took Taste Maker from Dev')).toBeTruthy();
-    expect(screen.getByText('Supper, Sunday’s results')).toBeTruthy();
-    await press('See who else moved');
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sunday/[bubbleId]', params: { bubbleId: 'b-1' } });
-  });
-
-  it('never holds Home up when results can’t be read', async () => {
-    mockApi.listSundays.mockRejectedValue(new Error('fetch failed'));
-    render(<Home />);
-    expect(await screen.findByText('Nothing planned yet')).toBeTruthy();
-  });
-
   it('tells the story of the week', async () => {
     mockApi.getSunday.mockResolvedValue(sunday());
     render(<SundayResults />);

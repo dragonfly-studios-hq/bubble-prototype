@@ -60,24 +60,3 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
 }
 
 export const actionsHidden = (count: number, shown: number) => Math.max(0, count - shown);
-
-/** Where you stand on a plan, in a word. Nothing while you haven't said. */
-export function answerWord(event: Pick<EventSummary, 'hosting' | 'myResponse'>): string | null {
-  if (event.hosting) return 'Hosting';
-  if (event.myResponse === 'yes') return 'Going';
-  if (event.myResponse === 'maybe') return 'Maybe';
-  return event.myResponse === 'no' ? 'Not going' : null;
-}
-
-/** The few plans after the one on the card. A repeating one shows once, unless it is all there is. */
-export function comingUp(items: EventSummary[], shownId: string | undefined, bubbles: { id: string }[], limit = 2): EventSummary[] {
-  const rest = items.filter((e) => e.id !== shownId && bubbles.some((b) => b.id === e.bubbleId));
-  const seen = new Set(items.flatMap((e) => (e.id === shownId && e.series ? [e.series.id] : [])));
-  const fresh = rest.filter((e) => {
-    if (!e.series) return true;
-    if (seen.has(e.series.id)) return false;
-    seen.add(e.series.id);
-    return true;
-  });
-  return (fresh.length > 0 ? fresh : rest).slice(0, limit);
-}

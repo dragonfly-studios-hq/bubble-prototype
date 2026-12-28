@@ -1,8 +1,10 @@
+import type { RsvpResponse } from '@bubble/shared';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
+import { NextPlan } from '@/home/NextPlan';
 import { PlanRow } from '@/plans/PlanRow';
 import { useUpcomingPlans } from '@/plans/usePlans';
 import { colors } from '@/theme';
@@ -13,7 +15,7 @@ import { Icon } from '@/ui/Icon';
 
 const PAGE = 20;
 
-/** Every upcoming plan across your bubbles, soonest first. */
+/** Behind the calendar on Home: make a plan, and every upcoming one across your bubbles, soonest first, each with your answer. */
 export default function Plans() {
   const router = useRouter();
   const { account } = useAccount();
@@ -101,17 +103,25 @@ export default function Plans() {
           )
         }
         ListFooterComponent={plans.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
-        renderItem={({ item }) => (
-          <Card>
-            <PlanRow
-              event={item}
-              bubbleName={account?.bubbles.find((b) => b.id === item.bubbleId)?.name ?? ''}
-              busy={plans.answering === item.id}
-              onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: item.id } })}
-              onRespond={(response) => void plans.respond(item, response)}
-            />
-          </Card>
-        )}
+        renderItem={({ item, index }) => {
+          const bubble = bubbles.find((b) => b.id === item.bubbleId);
+          const shared = {
+            event: item,
+            busy: plans.answering === item.id,
+            onOpen: () => router.push({ pathname: '/event/[eventId]', params: { eventId: item.id } }),
+            onRespond: (response: RsvpResponse) => void plans.respond(item, response),
+          };
+          // The next one is the large card; the rest are rows.
+          return index === 0 && bubble ? (
+            <View style={styles.next}>
+              <NextPlan bubble={bubble} {...shared} />
+            </View>
+          ) : (
+            <Card>
+              <PlanRow bubbleName={bubble?.name ?? ''} {...shared} />
+            </Card>
+          );
+        }}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
       />
     </Backdrop>
@@ -126,6 +136,8 @@ const styles = StyleSheet.create({
   pickName: { color: colors.ink, flexShrink: 1, fontSize: 17, fontWeight: '600' },
   pressed: { opacity: 0.6 },
   gap: { height: 12 },
+  // The card brings its own side margin.
+  next: { marginHorizontal: -16 },
   center: { flex: 1, gap: 16, justifyContent: 'center', padding: 28 },
   spinner: { marginVertical: 24 },
   empty: { color: colors.quiet, fontSize: 17, lineHeight: 24, textAlign: 'center' },

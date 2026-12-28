@@ -6,17 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
-import { useAuth } from '@/auth/AuthProvider';
 import { rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
-import { Block } from '@/home/Block';
 import { BubbleRow } from '@/home/BubbleRow';
 import { dailyLine } from '@/home/dailyLine';
 import { InvitesBlock } from '@/home/InvitesBlock';
-import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
-import { PlanLine } from '@/home/PlanLine';
-import { comingUp } from '@/home/rules';
-import { useAddMenu } from '@/home/useAddMenu';
+import { CoverButton, CoverCard } from '@/home/NextPlan';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
@@ -25,14 +20,8 @@ import { afterEyebrow } from '@/merges/rules';
 import { useMerges } from '@/merges/useMerges';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
-import { useUpcomingPlans } from '@/plans/usePlans';
-import { QuestionCard } from '@/questions/QuestionCard';
-import { cardFor, nextQuestion } from '@/questions/rules';
-import { useQuestions } from '@/questions/useQuestions';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { movesFor, sundayHeadline } from '@/titles/rules';
-import { useSundays } from '@/titles/useSundays';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -40,11 +29,9 @@ import { Wordmark } from '@/ui/Wordmark';
 import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
-// More than are shown, so a repeating plan doesn't crowd out the rest.
-const PLANS_LOADED = 8;
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
 
-/** The one main page: a card to create or join a bubble, your bubbles in a row, one card for the next plan, Sunday's results or today's question. Everything else waits behind the plus or in its own tab. */
+/** The one main page: a card to create or join a bubble, your bubbles in a row, and anyone waiting for an answer. Plans wait behind the calendar. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -53,22 +40,11 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
   const intros = useIntroductions();
-  const plans = useUpcomingPlans(PLANS_LOADED);
-  const { refresh: refreshPlans } = plans;
-  const { session } = useAuth();
-  const userId = session?.user.id ?? '';
-  const daily = useQuestions();
-  const { refresh: refreshQuestions } = daily;
-  const results = useSundays();
-  const { refresh: refreshSundays } = results;
   const together = useMerges();
   const { refresh: refreshMerges } = together;
   const now = useNow();
-  // The question answered on this visit stays up with its answers until you leave Home.
-  const [answered, setAnswered] = useState<string | null>(null);
   const { activity, refresh: refreshActivity } = useBubbleActivity();
   const bubbles = account?.bubbles ?? [];
-  const add = useAddMenu(bubbles);
 
   // Live changes refetch quietly; an account refresh is only needed when bubbles or invitations changed.
   useLive(['feed', 'events', 'members', 'invitations', 'dm', 'notifications'], () => void refresh());
@@ -79,22 +55,18 @@ export default function Home() {
     useCallback(() => {
       if (account) {
         void refresh();
-        void refreshPlans();
         void refreshActivity();
-        void refreshQuestions();
-        void refreshSundays();
         void refreshMerges();
       }
-    }, [refresh, refreshPlans, refreshActivity, refreshQuestions, refreshSundays, refreshMerges, account]),
+    }, [refresh, refreshActivity, refreshMerges, account]),
   );
-  useFocusEffect(useCallback(() => () => setAnswered(null), []));
 
   if (!account) return null;
 
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshPlans(), refreshActivity(), refreshQuestions(), refreshSundays(), refreshMerges()]);
+      await Promise.all([refreshAccount(), refresh(), alerts.refresh(), intros.refresh(), refreshActivity(), refreshMerges()]);
     } finally {
       setRefreshing(false);
     }
@@ -122,17 +94,10 @@ export default function Home() {
   }
 
   const ordered = rowOrder(bubbles, pinnedIds, activity, now);
-  const next = plans.items.find((event) => bubbles.some((b) => b.id === event.bubbleId));
-  const nextBubble = next && bubbles.find((b) => b.id === next.bubbleId);
-  const question = daily.questions.find((q) => q.id === answered) ?? nextQuestion(daily.questions, ordered);
-  const questionBubble = question && bubbles.find((b) => b.id === question.bubbleId);
-  const sunday = ordered.flatMap((b) => results.sundays.filter((s) => s.bubbleId === b.id))[0];
-  const sundayBubble = sunday && bubbles.find((b) => b.id === sunday.bubbleId);
-  const popped = together.merges.popped[0];
-  const card = plans.status === 'loading' || !daily.ready || !results.ready || !together.ready ? null : question?.id === answered && question ? 'question' : cardFor(next, question, sunday, now, popped);
-  const later = card ? comingUp(plans.items, card === 'plan' ? next?.id : undefined, bubbles) : [];
+  // A bubble made for one night, just after it pops: this is the way back to it.
+  const popped = bubbles.length > 0 ? together.merges.popped[0] : undefined;
   const invited = account.invitations.length;
-  const shownProblem = problem ?? plans.problem ?? (answered ? daily.problem : null) ?? (status === 'error' ? homeProblem : null);
+  const shownProblem = problem ?? (status === 'error' ? homeProblem : null);
 
   return (
     <Backdrop>
@@ -152,11 +117,9 @@ export default function Home() {
                 <Icon name="bell" size={23} color={colors.ink} />
                 {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
               </Pressable>
-              {bubbles.length > 0 ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={add.open} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
-                  <Icon name="plus" size={23} color={colors.ink} />
-                </Pressable>
-              ) : null}
+              <Pressable accessibilityRole="button" accessibilityLabel="Plans" onPress={() => router.push('/plans')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+                <Icon name="calendar" size={23} color={colors.ink} />
+              </Pressable>
             </View>
           </View>
 
@@ -187,62 +150,10 @@ export default function Home() {
 
           <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 
-          {bubbles.length === 0 ? null : card === 'popped' && popped ? (
+          {popped ? (
             <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>
               <CoverButton label="See the photos and people" onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: popped.id } })} />
             </CoverCard>
-          ) : card === 'sunday' && sunday && sundayBubble ? (
-            <CoverCard bubble={sundayBubble} title={sundayHeadline(sunday, userId)} lines={[`${sundayBubble.name}, Sunday’s results`]}>
-              <CoverButton
-                label={movesFor(sunday.titles, userId).length > 1 ? 'See who else moved' : 'See the week'}
-                onPress={() => router.push({ pathname: '/sunday/[bubbleId]', params: { bubbleId: sunday.bubbleId } })}
-              />
-            </CoverCard>
-          ) : card === 'question' && question && questionBubble ? (
-            <QuestionCard
-              bubble={questionBubble}
-              busy={daily.answering}
-              question={question}
-              userId={userId}
-              onAnswer={(key) => {
-                setAnswered(question.id);
-                void daily.answer(question, key);
-              }}
-              onOpen={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: question.bubbleId } })}
-            />
-          ) : card === 'plan' && next && nextBubble ? (
-            <NextPlan
-              bubble={nextBubble}
-              busy={plans.answering === next.id}
-              event={next}
-              onOpen={() => router.push({ pathname: '/event/[eventId]', params: { eventId: next.id } })}
-              onRespond={(response) => void plans.respond(next, response)}
-            />
-          ) : card === 'none' && plans.status === 'ready' ? (
-            <CoverCard bubble={ordered[0]!} title="Nothing planned yet" lines={['Somebody has to say when.']}>
-              <CoverButton label="Make a plan" onPress={add.plan} />
-            </CoverCard>
-          ) : null}
-
-          {later.length > 0 ? (
-            <Block
-              title="Coming up"
-              action={
-                plans.total > 1 ? (
-                  <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.push('/plans')}>
-                    <Text style={styles.link}>All {plans.total} plans</Text>
-                  </Pressable>
-                ) : null
-              }>
-              {later.map((event) => (
-                <PlanLine
-                  key={event.id}
-                  bubble={bubbles.find((b) => b.id === event.bubbleId)!}
-                  event={event}
-                  onPress={() => router.push({ pathname: '/event/[eventId]', params: { eventId: event.id } })}
-                />
-              ))}
-            </Block>
           ) : null}
 
           {shownProblem ? (
@@ -264,8 +175,6 @@ const styles = StyleSheet.create({
   tool: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   dot: { backgroundColor: colors.brand, borderRadius: 6, borderWidth: 2, height: 12, position: 'absolute', right: 9, top: 9, width: 12 },
   pressed: { opacity: 0.6 },
-  link: { color: colors.quiet, fontSize: 15, fontWeight: '600' },
-  copy: { color: colors.quiet, fontSize: 16, paddingHorizontal: 16, paddingVertical: 4 },
   notice: { backgroundColor: colors.dangerWash, borderRadius: 16, gap: 4, marginHorizontal: 16, padding: 16 },
   noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16 },
