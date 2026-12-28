@@ -4,6 +4,7 @@ import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type 
 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
+import { dailyLine } from '@/home/dailyLine';
 import { comingUp, actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
@@ -139,6 +140,12 @@ describe('home rules', () => {
 });
 
 describe('home screen', () => {
+  it('has a new line on the card each day', () => {
+    const at = (day: number, hour = 12) => dailyLine(new Date(2030, 0, day, hour).getTime());
+    expect(new Set(Array.from({ length: 14 }, (_, i) => at(i + 1))).size).toBe(14);
+    expect(at(3, 0)).toBe(at(3, 23));
+  });
+
   it('shows how many notifications are waiting and opens them', async () => {
     mockApi.getHome.mockResolvedValue(home());
     mockApi.notificationCount.mockResolvedValue(3);
@@ -165,7 +172,7 @@ describe('home screen', () => {
     mockAccount.bubbles = [];
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
-    expect(await screen.findByText('Start with your people')).toBeTruthy();
+    expect(await screen.findByText(dailyLine(Date.now()))).toBeTruthy();
     expect(screen.queryByText('Since you left')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Create a bubble' }));
@@ -176,7 +183,7 @@ describe('home screen', () => {
   it('keeps what you start inside a bubble behind the plus, and creating or joining on the card', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
-    expect(await screen.findByText('Start another bubble')).toBeTruthy();
+    expect(await screen.findByText(dailyLine(Date.now()))).toBeTruthy();
     chooseFrom('Spill the tea');
     expect(sheet.mock.lastCall![0].options).not.toContain('Create a bubble');
     expect(mockPush).toHaveBeenLastCalledWith('/new-post');

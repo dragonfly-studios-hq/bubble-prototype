@@ -73,13 +73,6 @@ export default function BubbleInfo() {
         ) : null}
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
-        {waiting ? (
-          <Section title="Asking to join">
-            <ReferralReview bubble={bubble} busy={busy} act={act} onIssued={setIssued} />
-          </Section>
-        ) : null}
-        {isAdmin ? <ReportsPanel bubbleId={bubble.id} /> : null}
-
         <Section title="People">
           <PeopleStrip
             bubble={bubble}
@@ -105,6 +98,13 @@ export default function BubbleInfo() {
         ) : (
           <InfoRow icon="calendar" label="Plans" onPress={() => go('plans')} />
         )}
+
+        {waiting ? (
+          <Section title="Asking to join">
+            <ReferralReview bubble={bubble} busy={busy} act={act} onIssued={setIssued} />
+          </Section>
+        ) : null}
+        {isAdmin ? <ReportsPanel bubbleId={bubble.id} /> : null}
 
         <View>
           <MutePanel bubbleId={bubble.id} />

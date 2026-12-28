@@ -37,8 +37,12 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
               onPress={() => onOpen(bubble.id)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
               <AnyBubble bubble={bubble} size={SIZE} news={count > 0} />
+              {pinned ? (
+                <View style={styles.pin}>
+                  <Icon name="pin.fill" size={11} color={colors.ink} />
+                </View>
+              ) : null}
               <View style={styles.label}>
-                {pinned ? <Icon name="pin.fill" size={10} color={colors.quiet} /> : null}
                 <Text numberOfLines={2} style={[styles.name, nameFont(bubble.look.nameStyle, 14), styles.tight]}>
                   {bubble.name}
                 </Text>
@@ -56,6 +60,7 @@ const styles = StyleSheet.create({
   row: { gap: 6, paddingHorizontal: 10 },
   spot: { width: SIZE + 16 },
   item: { alignItems: 'center', gap: 5 },
+  pin: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, height: 24, justifyContent: 'center', left: 8, position: 'absolute', top: 0, width: 24 },
   pressed: { opacity: 0.6 },
   label: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
   name: { color: colors.ink, flexShrink: 1, textAlign: 'center' },

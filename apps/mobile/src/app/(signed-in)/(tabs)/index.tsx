@@ -11,6 +11,7 @@ import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { Block } from '@/home/Block';
 import { BubbleRow } from '@/home/BubbleRow';
+import { dailyLine } from '@/home/dailyLine';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
@@ -171,7 +172,7 @@ export default function Home() {
             </View>
           ) : null}
 
-          <CoverCard bubble={WELCOME} title={bubbles.length === 0 ? 'Start with your people' : 'Start another bubble'} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+          <CoverCard bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label="Join a bubble" quiet onPress={add.askForLink} />
           </CoverCard>
