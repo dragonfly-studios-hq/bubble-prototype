@@ -131,6 +131,7 @@ export function createApi(client: RpcClient) {
           p_media: mediaIds,
           p_crosspost: input.crosspostId ? parseInput(z.guid(), input.crosspostId) : null,
           p_links: activity?.links ?? [],
+          p_emoji: activity?.emoji ?? null,
         },
         s.post,
       );

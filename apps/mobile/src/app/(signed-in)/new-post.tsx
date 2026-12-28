@@ -6,8 +6,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
+import { useAuth } from '@/auth/AuthProvider';
 import { DestinationPicker } from '@/compose/DestinationPicker';
-import { bubbleDestination, bubblesOf, peopleOf, summarize, withToggled, type Destination } from '@/compose/rules';
+import { labelFor } from '@/compose/label';
+import { LabelPicker } from '@/compose/LabelPicker';
+import { bubbleDestination, bubblesOf, peopleOf, summarize, taggable, withToggled, type Destination } from '@/compose/rules';
 import { ratingCue, titleType } from '@/compose/title';
 import { LinkChips, TitleSuggestions } from '@/compose/TitleSuggestions';
 import { applySuggestion, type Suggestion } from '@/compose/typeahead';
@@ -26,7 +29,7 @@ import { InfoButton } from '@/ui/InfoButton';
 const DONE = 'done';
 
 const TITLE_HELP =
-  'Say what you did, like “I ran 10k on Sunday”, or ask something, like “Which dress looks better?”. Questions are shown as questions and can’t be rated. Pick a suggested book or place to link it.';
+  'Say what you did, like “I ran 10k on Sunday”, or ask something, like “Which dress looks better?”. Questions are shown as questions and can’t be rated. Pick a suggested book or place to link it, or type @ to tag someone in your bubble.';
 const RATING_HELP = 'It shows when your words recommend or warn about something. We start from what you wrote; change the stars to match how you feel.';
 
 /** Write a post once and send it to any of your bubbles and people. */
@@ -34,7 +37,7 @@ export default function NewPost() {
   const { bubbleId } = useLocalSearchParams<{ bubbleId?: string }>();
   const router = useRouter();
   const { account } = useAccount();
-  const bubbles = account?.bubbles ?? [];
+  const bubbles = useMemo(() => account?.bubbles ?? [], [account]);
   const files = useDraftFiles();
 
   const [chosen, setChosen] = useState<Destination[]>(() => {
@@ -48,6 +51,7 @@ export default function NewPost() {
   // The member's own choice about sharing a recommendation; the stars follow the wording until they pick one.
   const [share, setShare] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
+  const [chosenLabel, setChosenLabel] = useState<string | null | undefined>(undefined);
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   // Per place: 'done', or why it did not go through.
@@ -66,9 +70,21 @@ export default function NewPost() {
   const people = peopleOf(chosen);
   const places = bubblesOf(chosen);
   const type = titleType(title);
-  // A link only lasts while its words are still in the title.
-  const activeLinks = useMemo(() => links.filter((link) => title.includes(link.text)), [links, title]);
-  const { trigger, suggestions } = useTitleSuggestions(title, activeLinks, !locked);
+  const { session } = useAuth();
+  const candidates = useMemo(() => taggable(bubbles, chosen, session?.user.id), [bubbles, chosen, session?.user.id]);
+  // A link only lasts while its words are still in the title, and a tag only while that person can still see the post.
+  const activeLinks = useMemo(
+    () =>
+      links.filter(
+        (link) => title.includes(link.text) && (link.kind !== 'member' || candidates.some((person) => person.userId === link.userId)),
+      ),
+    [links, title, candidates],
+  );
+  const { trigger, suggestions } = useTitleSuggestions(title, activeLinks, !locked, candidates);
+  // undefined: follow the words; null: the member removed it; a string: the member chose it.
+  const autoLabel = labelFor(title, type, activeLinks);
+  const label = chosenLabel === undefined ? autoLabel : chosenLabel;
+  const showLabel = places.length > 0 && title.trim().length > 0;
   const cue = type === 'did' ? ratingCue(`${title} ${body}`) : null;
   // People get a message, which has no stars, so the tick is only for posts that go to a bubble.
   const showTick = type === 'did' && places.length > 0 && (cue !== null || share);
@@ -108,7 +124,7 @@ export default function NewPost() {
 
   async function submit() {
     const parsedBody = schemas.activityComment.safeParse(body);
-    const parsedActivity = schemas.activityInput.safeParse({ type, title, rating, links: activeLinks });
+    const parsedActivity = schemas.activityInput.safeParse({ type, title, rating, links: activeLinks, emoji: showLabel ? label : null });
     // Report the title first: it's the first field on the form.
     const invalid = (!parsedActivity.success ? parsedActivity.error : null) ?? (!parsedBody.success ? parsedBody.error : null);
     if (chosen.length === 0) {
@@ -190,6 +206,7 @@ export default function NewPost() {
             disabled={locked}
             onRemove={(link) => changed(setLinks)(links.filter((item) => item !== link))}
           />
+          {showLabel ? <LabelPicker label={label} disabled={locked} onChange={changed(setChosenLabel)} /> : null}
           <Field
             label="More details (optional)"
             editable={!locked}

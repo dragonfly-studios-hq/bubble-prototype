@@ -34,13 +34,21 @@ export const rating = z.number().int().min(1, 'Choose 1 to 5 stars.').max(5, 'Ch
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
 export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
-/** Words in a title that link somewhere: a book to its Open Library page, a place to the map. */
+/** Words in a title that link somewhere: a book to its Open Library page, a place to the map, a person tagged with "@". */
 const linkText = z.string().min(1).max(120);
 export const titleLink = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('book'), text: linkText, url: z.string().regex(/^https:\/\/openlibrary\.org\/(works|books)\/OL\d+[WM]$/) }),
   z.object({ kind: z.literal('place'), text: linkText, lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+  z.object({ kind: z.literal('member'), text: z.string().regex(/^@./).max(120), userId: z.guid() }),
 ]);
-export const TITLE_LINKS_MAX = 3;
+export const TITLE_LINKS_MAX = 5;
+/** The one emoji that labels a post: 📖 for reading, 🧑‍🍳 for cooking, ❓ for a question. */
+export const postEmoji = z
+  .string()
+  .trim()
+  .min(1)
+  .max(12, 'Choose one emoji for the label.')
+  .regex(/^[\u{1F000}-\u{1FAFF}\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u200D\uFE0F]+$/u, 'Choose one emoji for the label.');
 // An activity's commentary is optional, so it may be empty; plain posts use postBody.
 export const activityComment = z.string().trim().max(2000, 'Use up to 2000 characters for a comment.');
 export const activityInput = z.object({
@@ -48,6 +56,7 @@ export const activityInput = z.object({
   title: activityTitle,
   rating: rating.nullish(),
   links: z.array(titleLink).max(TITLE_LINKS_MAX).optional(),
+  emoji: postEmoji.nullish(),
 });
 export const replyBody = text(1, 1000, 'Use 1–1000 characters for a reply.');
 export const feedLimit = z.number().int().min(1).max(50);
@@ -330,6 +339,8 @@ export const activity = z.object({
   verdict: verdict.nullable(),
   rating: rating.nullable(),
   links: z.array(titleLink).default([]),
+  /** The label chosen for the post, if any. */
+  emoji: z.string().nullish(),
 });
 export const attachment = z.object({
   id,
@@ -648,7 +659,7 @@ export const home = z.object({
   events: z.array(eventSummary),
 });
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
-export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated']);
+export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'mention']);
 export const notification = z.object({
   id,
   kind: notificationKind,

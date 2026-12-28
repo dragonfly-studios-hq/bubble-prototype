@@ -34,7 +34,7 @@ insert into bubble_private.members (bubble_id, user_id, role) values
 -- Creating ------------------------------------------------------------------------------------------
 select tests.act_as(2);
 insert into tests.kv select 'ramen', (public.create_post(tests.get('bubble'), 'activity', '', tests.req(1), 'ate', '  Marufuku Ramen ', null))->>'id';
-select is(public.get_post(tests.get('ramen'))->'post'->'activity', '{"type":"ate","title":"Marufuku Ramen","verdict":null,"rating":null,"links":[]}'::jsonb,
+select is(public.get_post(tests.get('ramen'))->'post'->'activity', '{"type":"ate","title":"Marufuku Ramen","verdict":null,"rating":null,"links":[],"emoji":null}'::jsonb,
   'an activity without a verdict is just sharing');
 select is(public.get_post(tests.get('ramen'))->'post'->>'body', '', 'commentary is optional on an activity');
 select is(public.get_post(tests.get('ramen'))->'post'->>'kind', 'activity', 'the post kind is activity');
@@ -149,12 +149,65 @@ select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity',
   '[{"kind":"book","text":"Dune","url":"https://evil.example/works/OL1W"}]')$$, '%Check the links%', 'a book can only link to Open Library');
 select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(54), 'did', 'I ran at the park', null, '{}', null,
   '[{"kind":"place","text":"the park","lat":99,"lng":0}]')$$, '%Check the links%', 'a place needs real coordinates');
-select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(55), 'did', 'a b c d', null, '{}', null,
-  '[{"kind":"place","text":"a","lat":1,"lng":1},{"kind":"place","text":"b","lat":1,"lng":1},{"kind":"place","text":"c","lat":1,"lng":1},{"kind":"place","text":"d","lat":1,"lng":1}]')$$,
-  '%Check the links%', 'a title carries at most 3 links');
 select throws_ilike($$select public.create_post(tests.get('bubble'), 'update', 'Hi', tests.req(56), null, null, null, '{}', null,
   '[{"kind":"place","text":"Hi","lat":1,"lng":1}]')$$, '%Choose a post type%', 'a plain post has no links');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(57), 'did', 'a b c d e f', null, '{}', null,
+  '[{"kind":"place","text":"a","lat":1,"lng":1},{"kind":"place","text":"b","lat":1,"lng":1},{"kind":"place","text":"c","lat":1,"lng":1},
+    {"kind":"place","text":"d","lat":1,"lng":1},{"kind":"place","text":"e","lat":1,"lng":1},{"kind":"place","text":"f","lat":1,"lng":1}]')$$,
+  '%Check the links%', 'a title carries at most 5 links');
 reset role;
+
+-- Labels --------------------------------------------------------------------------------------------------
+select tests.act_as(1);
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(60), 'did', 'I cooked dinner', null, '{}', null, '[]', ' 🧑‍🍳 ')
+  -> 'activity' ->> 'emoji', '🧑‍🍳', 'a post keeps its label, even one made of several characters');
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(61), 'did', 'I cooked dinner', null, '{}', null, '[]', '')
+  -> 'activity' -> 'emoji', 'null'::jsonb, 'a blank label means no label');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(62), 'did', 'I cooked dinner', null, '{}', null, '[]', 'cooking')$$,
+  '%one emoji%', 'a label is an emoji, not words');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(63), 'did', 'I cooked dinner', null, '{}', null, '[]', '📖📖📖📖📖📖📖📖📖📖📖📖📖')$$,
+  '%one emoji%', 'a label is short');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'update', 'Hi', tests.req(64), null, null, null, '{}', null, '[]', '📖')$$,
+  '%Choose a post type%', 'a plain post has no label');
+reset role;
+
+-- Tags ----------------------------------------------------------------------------------------------------
+select tests.act_as(1);
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(70), 'did', '@Bob finished a 10k on Sunday', null, '{}', null,
+  jsonb_build_array(jsonb_build_object('kind', 'member', 'text', '@Bob', 'userId', tests.uid(2), 'junk', 1)))
+  -> 'activity' -> 'links', jsonb_build_array(jsonb_build_object('kind', 'member', 'text', '@Bob', 'userId', tests.uid(2))),
+  'a post can tag a member of the bubble');
+reset role;
+select is((select count(*)::int from bubble_private.notifications where user_id = tests.uid(2) and kind = 'mention'), 1,
+  'the tagged person is notified');
+select is((select count(*)::int from bubble_private.notifications where user_id = tests.uid(1) and kind = 'mention'), 0,
+  'the author is not');
+select tests.act_as(2);
+select is(public.list_notifications() -> 'items' -> 0 ->> 'kind', 'mention', 'it shows in the tagged person''s bell');
+reset role;
+select tests.act_as(1);
+select throws_ilike(format($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(71), 'did', '@Cara ran', null, '{}', null,
+  '[{"kind":"member","text":"@Cara","userId":"%s"}]')$$, tests.uid(3)), '%Check the people you tagged%', 'someone outside the bubble cannot be tagged');
+select throws_ilike(format($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(72), 'did', '@Alice ran', null, '{}', null,
+  '[{"kind":"member","text":"@Alice","userId":"%s"}]')$$, tests.uid(1)), '%Check the people you tagged%', 'you cannot tag yourself');
+select throws_ilike($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(73), 'did', '@Bob ran', null, '{}', null,
+  '[{"kind":"member","text":"@Bob","userId":"not-a-user"}]')$$, '%Check the links%', 'a tag needs a real user id');
+select throws_ilike(format($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(74), 'did', 'Bob ran', null, '{}', null,
+  '[{"kind":"member","text":"Bob","userId":"%s"}]')$$, tests.uid(2)), '%Check the links%', 'a tag is written with an @');
+reset role;
+insert into bubble_private.blocks (blocker_id, blocked_id) values (tests.uid(2), tests.uid(1));
+select tests.act_as(1);
+select throws_ilike(format($$select public.create_post(tests.get('bubble'), 'activity', '', tests.req(75), 'did', '@Bob ran', null, '{}', null,
+  '[{"kind":"member","text":"@Bob","userId":"%s"}]')$$, tests.uid(2)), '%Check the people you tagged%', 'a person who blocked you cannot be tagged');
+reset role;
+delete from bubble_private.blocks;
+select tests.act_as(1);
+select is(public.create_post(tests.get('bubble'), 'activity', '', tests.req(70), 'did', '@Bob finished a 10k on Sunday', null, '{}', null,
+  jsonb_build_array(jsonb_build_object('kind', 'member', 'text', '@Bob', 'userId', tests.uid(2)))) -> 'activity' -> 'links' -> 0 ->> 'text', '@Bob',
+  'sending the same post again returns it');
+reset role;
+select is((select count(*)::int from bubble_private.notifications where user_id = tests.uid(2) and kind = 'mention'), 1,
+  'and tells nobody twice');
 
 -- Boundaries ----------------------------------------------------------------------------------------
 select tests.act_as(3);
