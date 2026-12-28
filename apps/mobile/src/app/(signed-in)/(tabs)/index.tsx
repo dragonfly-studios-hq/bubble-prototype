@@ -11,7 +11,7 @@ import { rowOrder, sinceYouLeft } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { ActionRow } from '@/home/ActionRow';
 import { Block } from '@/home/Block';
-import { FloatingBubbles } from '@/home/FloatingBubbles';
+import { BubbleRow } from '@/home/BubbleRow';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { NewsLine } from '@/home/NewsLine';
 import { CoverButton, CoverCard, NextPlan } from '@/home/NextPlan';
@@ -46,7 +46,7 @@ const NEWS_SHOWN = 5;
 const PLANS_LOADED = 8;
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
 
-/** The one main page: your bubbles floating, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
+/** The one main page: a card to create or join a bubble, your bubbles in a row, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
   const lines = useLines();
   const router = useRouter();
@@ -157,9 +157,11 @@ export default function Home() {
                 <Icon name="bell" size={23} color={colors.ink} />
                 {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={add.open} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
-                <Icon name="plus" size={23} color={colors.ink} />
-              </Pressable>
+              {bubbles.length > 0 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Add" onPress={add.open} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+                  <Icon name="plus" size={23} color={colors.ink} />
+                </Pressable>
+              ) : null}
             </View>
           </View>
 
@@ -173,25 +175,24 @@ export default function Home() {
             </View>
           ) : null}
 
+          <CoverCard bubble={WELCOME} title={bubbles.length === 0 ? 'Start with your people' : 'Start another bubble'} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+            <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
+            <CoverButton label="Join a bubble" quiet onPress={add.askForLink} />
+          </CoverCard>
+
           {bubbles.length > 0 ? (
-            <FloatingBubbles
+            <BubbleRow
               activity={activity}
               bubbles={ordered}
               pinnedIds={pinnedIds}
               onHold={hold}
-              onCreate={() => router.push('/create-bubble')}
               onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })}
             />
           ) : null}
 
           <InvitesBlock invitations={account.invitations} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 
-          {bubbles.length === 0 ? (
-            <CoverCard bubble={WELCOME} title="Start with your people" lines={['A bubble is a private place for one group of friends.']}>
-              <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
-              <CoverButton label="I have a link" quiet onPress={add.askForLink} />
-            </CoverCard>
-          ) : card === 'popped' && popped ? (
+          {bubbles.length === 0 ? null : card === 'popped' && popped ? (
             <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>
               <CoverButton label="See the photos and people" onPress={() => router.push({ pathname: '/merged/[mergeId]', params: { mergeId: popped.id } })} />
             </CoverCard>

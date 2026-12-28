@@ -7,7 +7,7 @@ import { extractInviteToken } from '@/auth/invite';
 import { lasting } from '@/merges/rules';
 import { api } from '@/lib/supabase';
 
-/** Everything you can start, behind the one plus on Home. */
+/** Everything you can start inside your bubbles, behind the plus on Home. Creating and joining have their own card. */
 export function useAddMenu(bubbles: Bubble[], refresh: () => Promise<unknown>) {
   const router = useRouter();
 
@@ -48,8 +48,6 @@ export function useAddMenu(bubbles: Bubble[], refresh: () => Promise<unknown>) {
       ...(lasting(bubbles).length > 0 ? [{ label: 'Spill the tea', run: () => router.push('/new-post') }] : []),
       { label: 'Message someone', run: () => router.push('/messages/new') },
       ...(new Set(bubbles.flatMap((b) => b.members.map((m) => m.userId))).size > 2 ? [{ label: 'Introduce two people', run: () => router.push('/introduce') }] : []),
-      { label: 'Create a bubble', run: () => router.push('/create-bubble') },
-      { label: 'Join with a link', run: askForLink },
     ];
     ActionSheetIOS.showActionSheetWithOptions({ options: [...actions.map((a) => a.label), 'Cancel'], cancelButtonIndex: actions.length }, (index) => actions[index]?.run());
   }

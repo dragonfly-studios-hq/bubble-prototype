@@ -2,12 +2,14 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { LogBox, useColorScheme } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { colors, plain } from '@/theme';
 import { applySavedMode } from '@/ui/appearance';
 
+// Expected for a new account: its first page is the name, not the main page.
+LogBox.ignoreLogs(['Expo Router skipped the anchor']);
 SplashScreen.preventAutoHideAsync();
 void applySavedMode();
 

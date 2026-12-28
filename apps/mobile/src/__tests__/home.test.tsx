@@ -74,13 +74,13 @@ const chooseFrom = (label: string) => {
   fireEvent.press(screen.getByRole('button', { name: 'Add' }));
 };
 const prompt = jest.spyOn(Alert, 'prompt');
-/** Opens the join box from the plus and submits this text. */
+/** Opens the join box from the card and submits this text. */
 const joinWith = async (text: string) => {
   prompt.mockImplementationOnce((_title, _message, buttons) => {
     const join = (buttons as { text: string; onPress?(value?: string): void }[]).find((b) => b.text === 'Join');
     join!.onPress!(text);
   });
-  await act(async () => chooseFrom('Join with a link'));
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Join a bubble' })));
 };
 
 beforeEach(() => {
@@ -167,15 +167,18 @@ describe('home screen', () => {
     render(<Landing />);
     expect(await screen.findByText('Start with your people')).toBeTruthy();
     expect(screen.queryByText('Since you left')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Create a bubble' }));
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
     mockAccount.bubbles = bubbles;
   });
 
-  it('keeps everything you can start behind the plus', async () => {
+  it('keeps what you start inside a bubble behind the plus, and creating or joining on the card', async () => {
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
+    expect(await screen.findByText('Start another bubble')).toBeTruthy();
     chooseFrom('Spill the tea');
+    expect(sheet.mock.lastCall![0].options).not.toContain('Create a bubble');
     expect(mockPush).toHaveBeenLastCalledWith('/new-post');
     chooseFrom('Message someone');
     expect(mockPush).toHaveBeenLastCalledWith('/messages/new');
