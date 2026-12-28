@@ -1,16 +1,16 @@
 import type { Bubble, BubbleBackdrop, BubbleLook, BubbleTheme, NameStyle } from '@bubble/shared';
 import type { TextStyle } from 'react-native';
 
-export type Theme = { key: BubbleTheme; label: string; a: string; b: string; deep: string; mine: string; onMine: string };
+export type Theme = { key: BubbleTheme; label: string; a: string; b: string; deep: string; pale: string; mine: string; onMine: string };
 
-/** Ready-made sets, so words stay readable whatever a group picks. `mine` is your own chat message, and `deep` is dark enough for white words. */
+/** Ready-made sets, so words stay readable whatever a group picks. `mine` is your own chat message, and `deep` and `pale` are what cards are made of in the dark and in the light. */
 export const THEMES: Theme[] = [
-  { key: 'pearl', label: 'Pearl', a: '#f3a9cf', b: '#9ccdf5', deep: '#57405a', mine: '#6b3f63', onMine: '#ffffff' },
-  { key: 'midnight', label: 'Midnight', a: '#3f63ff', b: '#7a4dff', deep: '#2b305f', mine: '#2f4fd8', onMine: '#ffffff' },
-  { key: 'lagoon', label: 'Lagoon', a: '#1fc7c1', b: '#2b8be0', deep: '#1c474d', mine: '#0b6f78', onMine: '#ffffff' },
-  { key: 'cherry', label: 'Cherry', a: '#ff2f62', b: '#b0246e', deep: '#682036', mine: '#b3123f', onMine: '#ffffff' },
-  { key: 'moss', label: 'Moss', a: '#79b956', b: '#2f8a6c', deep: '#384a34', mine: '#3b6833', onMine: '#ffffff' },
-  { key: 'butter', label: 'Butter', a: '#ffd84d', b: '#f7b7a0', deep: '#6a5129', mine: '#f3d25c', onMine: '#211a05' },
+  { key: 'pearl', label: 'Pearl', a: '#f3a9cf', b: '#9ccdf5', deep: '#57405a', pale: '#ecdae7', mine: '#6b3f63', onMine: '#ffffff' },
+  { key: 'midnight', label: 'Midnight', a: '#3f63ff', b: '#7a4dff', deep: '#2b305f', pale: '#d0d6ed', mine: '#2f4fd8', onMine: '#ffffff' },
+  { key: 'lagoon', label: 'Lagoon', a: '#1fc7c1', b: '#2b8be0', deep: '#1c474d', pale: '#cbe3e2', mine: '#0b6f78', onMine: '#ffffff' },
+  { key: 'cherry', label: 'Cherry', a: '#ff2f62', b: '#b0246e', deep: '#682036', pale: '#f1d0d8', mine: '#b3123f', onMine: '#ffffff' },
+  { key: 'moss', label: 'Moss', a: '#79b956', b: '#2f8a6c', deep: '#384a34', pale: '#d7e3cd', mine: '#3b6833', onMine: '#ffffff' },
+  { key: 'butter', label: 'Butter', a: '#ffd84d', b: '#f7b7a0', deep: '#6a5129', pale: '#f3e5c0', mine: '#f3d25c', onMine: '#211a05' },
 ];
 
 export const NAME_STYLES: { key: NameStyle; label: string }[] = [

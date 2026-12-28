@@ -19,6 +19,10 @@ export const colors = {
   card: pair('#ffffff', '#1b1720'),
   /** A step away from the card: chosen rows, quiet buttons, empty pictures. */
   wash: pair('#ece8f0', '#2a2431'),
+  /** A quiet button on a bubble's card. */
+  veil: pair('rgba(23, 19, 27, 0.09)', 'rgba(255, 255, 255, 0.2)'),
+  /** Smaller words on a bubble's card. */
+  onPaper: pair('rgba(23, 19, 27, 0.74)', 'rgba(255, 255, 255, 0.88)'),
   /** Outlines and dividers. See-through greys, because borders can't follow light and dark themselves: see `useLines`. */
   edge: 'rgba(125, 112, 138, 0.28)',
   line: 'rgba(125, 112, 138, 0.8)',

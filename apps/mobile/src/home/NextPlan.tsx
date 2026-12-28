@@ -1,5 +1,5 @@
 import type { Bubble, EventSummary, RsvpResponse } from '@bubble/shared';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeWhere } from '@/events/rules';
@@ -9,6 +9,9 @@ import { Paper } from '@/looks/Paper';
 import { nameFont, type Dressed } from '@/looks/looks';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
+
+/** True on a card, which turns pale in the light. Elsewhere these buttons sit on a night page. */
+const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a grainy card in the bubble's colour. */
 export function CoverCard({ bubble, title, lines, children, onPress, label }: { bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
@@ -25,12 +28,15 @@ export function CoverCard({ bubble, title, lines, children, onPress, label }: { 
           </Text>
         ))}
       </Pressable>
-      {children ? <View style={styles.foot}>{children}</View> : null}
+      {children ? <OnPaper.Provider value>
+          <View style={styles.foot}>{children}</View>
+        </OnPaper.Provider> : null}
     </View>
   );
 }
 
 export function CoverButton({ label, name, quiet, disabled, onPress }: { label: string; name?: string; quiet?: boolean; disabled?: boolean; onPress(): void }) {
+  const paper = useContext(OnPaper);
   return (
     <Pressable
       accessibilityRole="button"
@@ -38,8 +44,8 @@ export function CoverButton({ label, name, quiet, disabled, onPress }: { label: 
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, quiet && styles.quiet, (pressed || disabled) && styles.dim]}>
-      <Text style={[styles.buttonText, quiet && styles.quietText]}>{label}</Text>
+      style={({ pressed }) => [styles.button, paper && styles.onPaper, quiet && (paper ? styles.veil : styles.quiet), (pressed || disabled) && styles.dim]}>
+      <Text style={[styles.buttonText, paper && styles.onPaperText, quiet && (paper ? styles.veilText : styles.quietText)]}>{label}</Text>
     </Pressable>
   );
 }
@@ -81,15 +87,19 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.night, borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
+  card: { borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
   words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
-  title: { color: colors.onNight, marginBottom: 2 },
-  line: { color: 'rgba(255,255,255,0.88)', fontSize: 15 },
+  title: { color: colors.ink, marginBottom: 2 },
+  line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
   quiet: { backgroundColor: 'rgba(255,255,255,0.2)' },
   buttonText: { color: '#141017', fontSize: 15, fontWeight: '700' },
   quietText: { color: '#ffffff', fontWeight: '600' },
+  onPaper: { backgroundColor: colors.brand },
+  onPaperText: { color: colors.onBrand },
+  veil: { backgroundColor: colors.veil },
+  veilText: { color: colors.ink, fontWeight: '600' },
   dim: { opacity: 0.6 },
-  count: { color: 'rgba(255,255,255,0.88)', fontSize: 14, fontWeight: '600', marginLeft: 'auto' },
+  count: { color: colors.onPaper, fontSize: 14, fontWeight: '600', marginLeft: 'auto' },
 });
