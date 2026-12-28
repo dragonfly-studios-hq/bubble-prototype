@@ -1,12 +1,12 @@
 /**
  * Draws one of two backdrops in a page 320 wide.
- * T seconds, D dark, K 0 foam or 1 soap film, W how wide the view is, C the bubble's colour, M how strong the film is and how far down it runs, S foam rooms (x, y, size).
+ * T seconds, D dark, K 0 foam or 1 soap film, W how wide the view is, C the bubble's colour, M how strong the film is, how far down it is fullest and how much is left below that, S foam rooms (x, y, size).
  */
 export const SHADER = `uniform float T;
 uniform float D;
 uniform float K;
 uniform float W;
-uniform vec2 M;
+uniform vec3 M;
 uniform vec3 C;
 uniform vec3 S[9];
 float h(vec2 p){
@@ -21,6 +21,11 @@ float n(vec2 p){
 }
 float fb(vec2 p){
   return n(p)*.6+n(p*2.03+7.1)*.28+n(p*4.1+3.7)*.12;
+}
+vec2 eddy(vec2 u,vec2 c,float a){
+  vec2 d=u-c;
+  float t=a*exp(-dot(d,d)*5.),s=sin(t),k=cos(t);
+  return c+vec2(d.x*k-d.y*s,d.x*s+d.y*k);
 }
 vec3 thin(float d){
   vec3 k=vec3(1./650.,1./540.,1./440.);
@@ -58,14 +63,18 @@ vec4 main(vec2 at){
   }
   else{
     vec2 u=p/320.;
-    vec2 q=vec2(fb(u*1.5+vec2(0,T*.018)),fb(u*1.7+vec2(4.2,-T*.014)));
-    vec2 r=vec2(fb(u*1.3+2.4*q+T*.01),fb(u*1.2+2.1*q+8.));
+    // Slow eddies wind and unwind while the whole skin slides down.
+    vec2 g=eddy(u,vec2(.28+.12*sin(T*.07),.55+.15*cos(T*.05)),1.5*sin(T*.13));
+    g=eddy(g,vec2(.78+.1*cos(T*.06),1.35+.18*sin(T*.045)),-1.7*sin(T*.1+1.));
+    g.y-=T*.022;
+    vec2 q=vec2(fb(g*1.5+vec2(0,T*.03)),fb(g*1.7+vec2(4.2,-T*.024)));
+    vec2 r=vec2(fb(g*1.3+2.4*q+T*.016),fb(g*1.2+2.1*q+8.));
     float th=110.+520.*u.y+620.*r.x+150.*r.y;
     vec3 f=thin(th);
     float lu=dot(f,vec3(.35,.4,.25));
     f=mix(vec3(lu),f,.34)*vec3(1.05,.96,1.1);
     float m=smoothstep(M.y,.1,u.y+.42*(r.y-.5));
-    m*=M.x;
+    m=mix(M.z,1.,m)*M.x;
     o=mix(base,mix(mix(vec3(1),f,.5)*vec3(1.,.985,1.),f*vec3(.60,.50,.70),D),m*mix(.9,.85,D));
   }
   o+=(h(floor(at*3.)+fract(T))-.5)*.012;

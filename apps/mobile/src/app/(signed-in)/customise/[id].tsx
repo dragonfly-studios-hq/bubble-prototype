@@ -11,7 +11,8 @@ import { useAccount } from '@/account/AccountProvider';
 import { BubbleBarPreview } from '@/bubbles/BubbleBar';
 import { api } from '@/lib/supabase';
 import { Living } from '@/looks/Living';
-import { backdropOf, BACKDROPS, COVERS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
+import { SoapBubble } from '@/looks/SoapBubble';
+import { backdropOf, BACKDROPS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
 import { pickPhoto } from '@/media/pick';
 import type { PreparedFile } from '@/media/rules';
 import { transferFile } from '@/media/transfer';
@@ -106,14 +107,11 @@ function Form({ bubble }: { bubble: Bubble }) {
 
         <Section title="Cover">
           <View accessibilityRole="radiogroup" style={styles.wrap}>
-            <Option label="Colour" on={look.cover === null} onPress={() => change({ cover: null })}>
-              <LinearGradient colors={[theme.a, theme.b]} end={{ x: 1, y: 1 }} start={{ x: 0, y: 0 }} style={styles.tile} />
+            <Option label="Clear" on={look.cover === null} onPress={() => change({ cover: null })}>
+              <View style={[styles.tile, styles.pick]}>
+                <SoapBubble bubble={{ id: bubble.id, look: { ...look, cover: null } }} size={52} />
+              </View>
             </Option>
-            {COVERS.map((item) => (
-              <Option key={item.key} label={item.label} on={look.cover === item.key} onPress={() => change({ cover: item.key })}>
-                <Image contentFit="cover" source={item.image} style={styles.tile} />
-              </Option>
-            ))}
             <Option label={hasPhoto ? 'New photo' : 'Your photo'} on={look.cover === 'photo'} onPress={() => void choosePhoto()}>
               {photo ? (
                 <Image contentFit="cover" source={{ uri: photo.uri }} style={styles.tile} />

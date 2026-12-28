@@ -10,8 +10,8 @@ import type { Theme } from './looks';
 
 const FRAME = 1000 / 30;
 
-/** How strong the soap film is, and how many page widths it takes to drain away. Words sit straight on it outside bubbles, so it lets go sooner there. */
-const FILM = { full: [0.62, 2.35], page: [0.6, 1.7], quiet: [0.3, 1.3] };
+/** How strong the soap film is, how many page widths it takes to thin out, and how much stays below that. Words sit straight on it outside bubbles, so it is softer there. */
+const FILM = { full: [0.62, 2.35, 0], page: [0.5, 2, 0.4], quiet: [0.3, 1.9, 0.55] };
 export type FilmStrength = keyof typeof FILM;
 
 const effect = Skia.RuntimeEffect.Make(SHADER);

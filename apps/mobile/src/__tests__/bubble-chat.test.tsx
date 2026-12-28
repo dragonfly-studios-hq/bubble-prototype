@@ -263,13 +263,13 @@ describe('make it yours', () => {
     render(<Customise />);
     fireEvent.press(screen.getByRole('radio', { name: THEMES[3]!.label }));
     fireEvent.press(screen.getByRole('radio', { name: 'Soap film' }));
-    fireEvent.press(screen.getByRole('radio', { name: 'Mirror ball' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Clear' }));
     fireEvent.press(screen.getByRole('radio', { name: 'Poster name' }));
     fireEvent(screen.getByLabelText('Film grain'), 'valueChange', false);
     expect(mockApi.setBubbleLook).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Save for everyone' }));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
-    expect(mockApi.setBubbleLook).toHaveBeenCalledWith({ bubbleId: 'b-1', theme: 'cherry', nameStyle: 'poster', grain: false, cover: 'disco', photoId: null, backdrop: 'film' });
+    expect(mockApi.setBubbleLook).toHaveBeenCalledWith({ bubbleId: 'b-1', theme: 'cherry', nameStyle: 'poster', grain: false, cover: null, photoId: null, backdrop: 'film' });
     expect(mockRefresh).toHaveBeenCalled();
   });
 

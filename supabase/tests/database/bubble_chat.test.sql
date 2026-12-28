@@ -132,7 +132,7 @@ select throws_ok($$ select public.set_bubble_look(tests.b(), 'moss', 'clean', tr
 select is(public.set_bubble_look(tests.b(), 'moss', 'classic', true, 'photo', 'c0000000-0000-4000-8000-000000000001') -> 'photo' ->> 'id', 'c0000000-0000-4000-8000-000000000001', 'a photo can be the cover');
 select is(public.set_bubble_look(tests.b(), 'butter', 'clean', false, 'photo') -> 'photo' ->> 'id', 'c0000000-0000-4000-8000-000000000001', 'and stays while other things change');
 select is(public.set_bubble_look(tests.b(), 'butter', 'clean', false, 'photo', 'c0000000-0000-4000-8000-000000000002') -> 'photo' ->> 'id', 'c0000000-0000-4000-8000-000000000002', 'or is replaced');
-select is(public.set_bubble_look(tests.b(), 'butter', 'clean', false, 'pool') ->> 'cover', 'pool', 'or dropped');
+select is(public.set_bubble_look(tests.b(), 'butter', 'clean', false, null) ->> 'cover', null, 'or dropped');
 select is(public.get_account() -> 'bubbles' -> 0 -> 'look' ->> 'theme', 'butter', 'everyone gets the look with the bubble');
 reset role;
 select is((select count(*)::int from bubble_private.media_objects where released_at is not null), 2, 'replaced covers are released for cleanup');

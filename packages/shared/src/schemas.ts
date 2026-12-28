@@ -134,7 +134,7 @@ export const attachment = z.object({
  *  the bubble a steady theme of its own; a null cover is the soap film. */
 export const bubbleTheme = z.enum(['pearl', 'midnight', 'lagoon', 'cherry', 'moss', 'butter']);
 export const nameStyle = z.enum(['clean', 'poster', 'classic']);
-export const bubbleCover = z.enum(['candles', 'disco', 'dusk', 'pool', 'photo']);
+export const bubbleCover = z.enum(['photo']);
 /** What moves behind everything inside a bubble: walls of foam, or the skin of a soap bubble. */
 export const bubbleBackdrop = z.enum(['foam', 'film']);
 export const bubbleLook = z.object({

@@ -44,7 +44,7 @@ import { useLines } from '@/ui/useLines';
 const NEWS_SHOWN = 5;
 // More than are shown, so a repeating plan doesn't crowd out the rest.
 const PLANS_LOADED = 8;
-const WELCOME = { id: 'welcome', name: '', look: { ...PLAIN_LOOK, cover: 'candles' as const } };
+const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
 
 /** The one main page: your bubbles in a line, one card for the next plan, Sunday's results or today's question, and what you missed. Everything else waits behind the plus or in its own tab. */
 export default function Home() {
