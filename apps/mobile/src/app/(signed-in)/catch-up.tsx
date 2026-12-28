@@ -5,6 +5,7 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, RefreshControl, Scro
 import { CatchUpFeed, FEED_PAGE } from '@/catchup/CatchUpFeed';
 import { useCatchUp } from '@/catchup/useCatchUp';
 import { colors } from '@/theme';
+import { Backdrop } from '@/ui/Backdrop';
 
 const LOAD_AHEAD = 800;
 
@@ -35,6 +36,7 @@ export default function CatchUp() {
   }
 
   return (
+    <Backdrop>
     <ScrollView
       contentContainerStyle={styles.body}
       contentInsetAdjustmentBehavior="automatic"
@@ -44,10 +46,11 @@ export default function CatchUp() {
       style={styles.screen}>
       <CatchUpFeed catchUp={catchUp} />
     </ScrollView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.canvas, flex: 1 },
+  screen: { flex: 1 },
   body: { flexGrow: 1, paddingBottom: 40 },
 });

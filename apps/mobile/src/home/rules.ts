@@ -40,7 +40,7 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
       return { title: `Invitation to ${action.bubbleName}`, detail: action.invitedBy ? `From ${action.invitedBy}` : '', href: null };
     case 'referral':
       return {
-        title: `${action.count} ${action.count === 1 ? 'referral' : 'referrals'} to review`,
+        title: action.count === 1 ? 'Someone to let in' : `${action.count} people to let in`,
         detail: action.bubbleName,
         href: { pathname: '/bubble/[id]', params: { id: action.bubbleId } },
       };

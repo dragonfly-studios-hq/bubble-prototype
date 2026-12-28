@@ -112,7 +112,7 @@ describe('home rules', () => {
       href: { pathname: '/event/[eventId]', params: { eventId: E1 } },
     });
     expect(describeAction({ ...vote, pollKind: 'date', dueAt: null }, 'UTC')).toMatchObject({ title: 'Vote on dates for Brunch', detail: 'Book club' });
-    expect(describeAction({ kind: 'referral', id: B1, bubbleId: B1, bubbleName: 'Book club', dueAt: null, count: 2 }).title).toBe('2 referrals to review');
+    expect(describeAction({ kind: 'referral', id: B1, bubbleId: B1, bubbleName: 'Book club', dueAt: null, count: 2 }).title).toBe('2 people to let in');
     expect(describeAction({ kind: 'referral', id: B1, bubbleId: B1, bubbleName: 'Book club', dueAt: null, count: 1 }).href).toEqual({
       pathname: '/bubble/[id]', params: { id: B1 },
     });
@@ -358,7 +358,7 @@ describe('home screen', () => {
       render(<CatchUp />);
       fireEvent.press(await screen.findByRole('button', { name: 'I’m going to Brunch' }));
       await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'yes'));
-      expect(await screen.findByText('🎉 You’re going')).toBeTruthy();
+      expect(await screen.findByText('You’re going')).toBeTruthy();
       fireEvent.press(screen.getByRole('button', { name: 'Hike, needs a date, Book club' }));
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/event/[eventId]', params: { eventId: C1 } });
     });

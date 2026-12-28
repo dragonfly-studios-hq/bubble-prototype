@@ -8,6 +8,7 @@ import { SuggestFriend } from '@/bubbles/SuggestFriend';
 import { useBubbleAct } from '@/bubbles/useBubbleAct';
 import { colors } from '@/theme';
 import { AccountRefresh } from '@/ui/AccountRefresh';
+import { Backdrop } from '@/ui/Backdrop';
 import { Section } from '@/ui/Section';
 
 /** Bringing someone into a bubble: hosts invite, everyone else suggests. */
@@ -19,6 +20,7 @@ export default function Bring() {
   const bubble = account?.bubbles.find((b) => b.id === bubbleId);
   if (!bubble || bubble.merge) return <Redirect href="/" />;
   return (
+    <Backdrop>
     <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" refreshControl={<AccountRefresh />} style={styles.screen}>
       {problem ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -49,11 +51,12 @@ export default function Bring() {
         </>
       )}
     </ScrollView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.canvas, flex: 1 },
+  screen: { flex: 1 },
   body: { gap: 18, padding: 20, paddingBottom: 40 },
   copy: { color: colors.quiet, fontSize: 16, lineHeight: 23 },
   error: { color: colors.danger, fontSize: 15 },

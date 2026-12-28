@@ -8,6 +8,7 @@ import { describeNotification } from '@/notifications/rules';
 import { PushCard } from '@/notifications/PushCard';
 import { useNotifications } from '@/notifications/useNotifications';
 import { colors } from '@/theme';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 
 export default function Notifications() {
@@ -54,7 +55,8 @@ export default function Notifications() {
   );
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.screen}>
+    <Backdrop>
+    <SafeAreaView edges={[]} style={styles.screen}>
       <Stack.Screen options={{ title: 'Notifications' }} />
       {list.status === 'loading' ? (
         <View style={styles.center}>
@@ -67,6 +69,7 @@ export default function Notifications() {
         </View>
       ) : (
         <FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={list.items}
           keyExtractor={(n) => n.id}
           contentContainerStyle={styles.list}
@@ -100,11 +103,12 @@ export default function Notifications() {
         />
       )}
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   center: { flex: 1, gap: 16, justifyContent: 'center', paddingHorizontal: 28 },
   list: { gap: 12, padding: 20 },
   header: { gap: 12 },

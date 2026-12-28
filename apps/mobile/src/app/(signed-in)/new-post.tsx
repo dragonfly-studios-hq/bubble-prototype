@@ -20,6 +20,7 @@ import { remainingSlots } from '@/media/rules';
 import { FileFailure, useDraftFiles } from '@/media/useDraftFiles';
 import { colors } from '@/theme';
 import { useLines } from '@/ui/useLines';
+import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { InfoButton } from '@/ui/InfoButton';
@@ -169,6 +170,7 @@ export default function NewPost() {
   const problem = fieldProblem ?? pickProblem;
   const peopleOnly = places.length === 0 && people.length > 0;
   return (
+    <Backdrop>
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
@@ -204,14 +206,12 @@ export default function NewPost() {
           <AttachmentTray
             items={files.files.map((draft) => ({ ...draft, status: 'ready' as const }))}
             onPick={() => void attach('library')}
+            onCamera={locked ? undefined : () => void attach('camera')}
             onRemove={(key) => {
               setFieldProblem(null);
               changed(files.remove)(key);
             }}
           />
-          {remainingSlots(files.files.length) > 0 && !locked ? (
-            <Button label="Take a photo" variant="quiet" onPress={() => void attach('camera')} />
-          ) : null}
           {showTick ? (
             <View style={styles.rating}>
               <View style={styles.tickRow}>
@@ -263,11 +263,12 @@ export default function NewPost() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.canvas },
+  screen: { flex: 1 },
   flex: { flex: 1 },
   body: { gap: 16, padding: 20 },
   to: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 16, borderWidth: 1, gap: 8, paddingHorizontal: 16, paddingVertical: 12 },

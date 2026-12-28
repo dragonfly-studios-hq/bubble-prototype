@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { Icon } from '@/ui/Icon';
 import { formatDuration, isVideoFile, remainingSlots } from './rules';
 import type { UploadItem } from './useUploads';
 
@@ -11,12 +12,14 @@ export type TrayItem = Pick<UploadItem, 'key' | 'file' | 'status'> & { problem?:
 type Props = {
   items: TrayItem[];
   onPick: () => void;
+  /** Offers the camera as well, when set. */
+  onCamera?: () => void;
   onRetry?: (key: string) => void;
   onRemove: (key: string) => void;
 };
 
 /** The files chosen for a post: a thumbnail each with its upload status, a way to remove it, and "Add" while there is room. */
-export function AttachmentTray({ items, onPick, onRetry, onRemove }: Props) {
+export function AttachmentTray({ items, onPick, onCamera, onRetry, onRemove }: Props) {
   const slots = remainingSlots(items.length);
   return (
     <View style={styles.tray}>
@@ -60,6 +63,12 @@ export function AttachmentTray({ items, onPick, onRetry, onRemove }: Props) {
         <Pressable accessibilityRole="button" accessibilityLabel="Add photos or videos" onPress={onPick} style={styles.add}>
           <Text style={styles.addText}>＋</Text>
           <Text style={styles.addLabel}>{items.length === 0 ? 'Photo or video' : 'Add'}</Text>
+        </Pressable>
+      ) : null}
+      {slots > 0 && onCamera ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Take a photo" onPress={onCamera} style={styles.add}>
+          <Icon name="camera" size={22} color={colors.ink} />
+          <Text style={styles.addLabel}>Camera</Text>
         </Pressable>
       ) : null}
     </View>

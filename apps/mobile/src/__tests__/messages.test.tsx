@@ -22,6 +22,7 @@ import {
 } from '@/messages/rules';
 
 jest.mock('@/lib/supabase', () => ({
+  agent: { isOn: async () => false },
   api: {
     getDm: jest.fn(),
     sendDm: jest.fn(),

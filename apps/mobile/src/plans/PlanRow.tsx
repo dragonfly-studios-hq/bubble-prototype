@@ -47,7 +47,7 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, flush, onOpen, on
       </Pressable>
       <View style={styles.answer}>
         <Text style={styles.status}>
-          {night ?? `${status.emoji} ${status.text}`}
+          {night ?? status.text}
         </Text>
         {!asking && !night && status.change ? (
           <Pressable
@@ -72,7 +72,7 @@ export function PlanRow({ event, bubbleName, busy, inset = 16, flush, onOpen, on
               onPress={() => answer(choice.response)}
               style={({ pressed }) => [styles.choice, (pressed || busy) && styles.pressed]}>
               <Text style={styles.choiceLabel}>
-                {choice.emoji} {choice.label}
+                {choice.label}
               </Text>
             </Pressable>
           ))}

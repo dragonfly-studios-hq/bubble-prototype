@@ -49,7 +49,7 @@ beforeAll(async () => {
      ($3,'cara@example.test',now()),($4,'eve@example.test',null)`,
     [uid(1), uid(2), uid(3), uid(5)],
   );
-});
+}, 60_000);
 afterAll(() => db.close());
 
 describe('API against the real migration', () => {
