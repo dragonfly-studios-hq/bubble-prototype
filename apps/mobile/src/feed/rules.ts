@@ -1,4 +1,4 @@
-import type { ActivityType, FeedCursor, Post, ReactionKey, Reply, Verdict } from '@bubble/shared';
+import type { ActivityType, FeedCursor, Post, ReactionKey, Reply } from '@bubble/shared';
 
 import { describeAttachments } from '@/media/rules';
 
@@ -32,24 +32,35 @@ export const ACTIVITIES: { key: ActivityType; label: string; prompt: string; pla
   { key: 'live_music', label: 'I saw a show', prompt: 'Who did you see?', placeholder: 'The Fillmore' },
 ];
 
-export const VERDICTS: { key: Verdict; label: string; mark: string }[] = [
-  { key: 'highly_recommend', label: 'Highly recommend', mark: '✦' },
-  { key: 'mixed', label: 'Mixed', mark: '≈' },
-  { key: 'would_skip', label: 'Would skip', mark: '−' },
+/** What each star means, so a rating says the same thing whoever gives it. */
+export const RATINGS: { value: number; label: string; meaning: string }[] = [
+  { value: 1, label: 'Skip it', meaning: 'Not worth your time or money.' },
+  { value: 2, label: 'Meh', meaning: 'Had its moments, but I wouldn’t go back.' },
+  { value: 3, label: 'Decent', meaning: 'Fine. Good for some people, not a must.' },
+  { value: 4, label: 'Really good', meaning: 'I’d happily do it again.' },
+  { value: 5, label: 'Love it', meaning: 'Go. I’d tell everyone about it.' },
 ];
 
+export const ratingLabel = (rating: number) => RATINGS.find((r) => r.value === rating)?.label ?? '';
+/** "★★★★☆" for 4. */
+export const starsOf = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
+/** "4 stars, Really good", for screen readers and tests. */
+export const ratingSummary = (rating: number) => `${rating} ${rating === 1 ? 'star' : 'stars'}, ${ratingLabel(rating)}`;
+
 export const activityLabel = (type: ActivityType) => ACTIVITIES.find((a) => a.key === type)?.label ?? 'I did';
-export const verdictLabel = (verdict: Verdict) => VERDICTS.find((v) => v.key === verdict)?.label ?? '';
+
+/** The title is the whole sentence for a free-text post ("I ran 10k on Sunday"); older types read "I ate" + title. */
+export const activityText = (activity: { type: ActivityType; title: string }) =>
+  activity.type === 'did' || activity.type === 'ask' ? activity.title : `${activityLabel(activity.type)} ${activity.title}`;
 
 /** "I ate Marufuku Ramen", or null for a post that isn't an activity. */
-export const activityHeadline = (post: Pick<Post, 'activity'>) =>
-  post.activity ? `${activityLabel(post.activity.type)} ${post.activity.title}` : null;
+export const activityHeadline = (post: Pick<Post, 'activity'>) => (post.activity ? activityText(post.activity) : null);
 
-/** One readable line for screen readers and tests: the headline (activity), verdict and text. */
+/** One readable line for screen readers and tests: the headline (activity), stars and text. */
 export function postSummary(post: Pick<Post, 'activity' | 'body' | 'attachments'>): string {
   const parts = [
     activityHeadline(post),
-    post.activity?.verdict ? verdictLabel(post.activity.verdict) : null,
+    post.activity?.rating ? ratingSummary(post.activity.rating) : null,
     post.body,
     describeAttachments(post.attachments),
   ];
@@ -102,4 +113,37 @@ export function formatWhen(iso: string, now = Date.now()): string {
   if (age < 24 * 60 * MINUTE) return `${Math.floor(age / (60 * MINUTE))}h ago`;
   if (age < 7 * 24 * 60 * MINUTE) return `${Math.floor(age / (24 * 60 * MINUTE))}d ago`;
   return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+const DAY = 24 * 60 * MINUTE;
+const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** "Today", "Yesterday", a weekday within the last week, then "Mar 3" (with the year once it isn't this year). */
+export function dayLabel(iso: string, now = Date.now()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const today = new Date(now);
+  const days = Math.round((startOfDay(today) - startOfDay(date)) / DAY);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' });
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return date.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/** "3:42 PM": the time a message was sent, in the viewer's own time zone. */
+export const clockTime = (iso: string): string => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+};
+
+/**
+ * Whether this message is the first of its day. `items` run newest first, so the first of a day is the one whose
+ * older neighbour (the next entry) is from another day, or that has none.
+ */
+export function startsDay(items: { createdAt: string }[], index: number): boolean {
+  const older = items[index + 1];
+  const item = items[index];
+  if (!item) return false;
+  return !older || startOfDay(new Date(older.createdAt)) !== startOfDay(new Date(item.createdAt));
 }

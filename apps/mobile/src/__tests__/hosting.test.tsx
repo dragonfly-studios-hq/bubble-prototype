@@ -51,9 +51,9 @@ const me = { userId: 'me', displayName: 'Ada' };
 const house = (overrides: Partial<House> = {}): House => ({ opensFrom: soon(HOUR), openedAt: null, words: null, cohosts: [], needs: [], inside: [], myNote: null, guestNotes: null, thanks: [], ...overrides });
 const night = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   id: 'e-1', bubbleId: 'b-1', title: 'Dinner', status: 'confirmed', startsAt: soon(4 * HOUR), timeZone: 'UTC', localDate: '2030-03-02', localTime: '18:30',
-  durationMinutes: 120, locationKind: 'in_person', place: 'Ana’s', organizerId: 'ana', organizerName: 'Ana', series: null, myResponse: null,
+  durationMinutes: 120, locationKind: 'in_person', place: 'Ana’s', placeOpen: false, organizerId: 'ana', organizerName: 'Ana', series: null, myResponse: null,
   counts: { yes: 0, maybe: 0, no: 0 }, phase: 'planned', hosting: false, note: '', link: null, version: 1, createdAt: soon(0), editedAt: null,
-  responses: [], polls: [], attachments: [], house: house(), ...overrides,
+  reminderMinutes: null, responses: [], polls: [], attachments: [], house: house(), ...overrides,
 });
 const hosting = (overrides: Partial<EventDetail> = {}) => night({ hosting: true, organizerId: 'me', organizerName: 'Ada', house: house({ guestNotes: [] }), ...overrides });
 

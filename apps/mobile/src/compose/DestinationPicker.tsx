@@ -13,8 +13,6 @@ type Props = {
   bubbles: { id: string; name: string }[];
   chosen: Destination[];
   onToggle: (place: Destination) => void;
-  /** People get a plain message, so they are unavailable for post types that need a bubble. */
-  peopleLocked: boolean;
   disabled?: boolean;
 };
 
@@ -23,7 +21,7 @@ type People = { status: 'loading' } | { status: 'ready'; contacts: Contact[] } |
 const PEOPLE_SHOWN = 6;
 
 /** Where the post goes: tick any of your bubbles and people. */
-export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, disabled = false }: Props) {
+export function DestinationPicker({ bubbles, chosen, onToggle, disabled = false }: Props) {
   const lines = useLines();
   const [people, setPeople] = useState<People>({ status: 'loading' });
   const [query, setQuery] = useState('');
@@ -41,9 +39,9 @@ export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, dis
   }, []);
 
   const full = chosen.length >= MAX_DESTINATIONS;
-  const row = (place: Destination, detail: string, locked: boolean) => {
+  const row = (place: Destination, detail: string) => {
     const on = chosen.some((d) => d.key === place.key);
-    const off = disabled || locked || (full && !on);
+    const off = disabled || (full && !on);
     return (
       <Pressable
         key={place.key}
@@ -71,9 +69,8 @@ export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, dis
   return (
     <View style={styles.wrap}>
       {bubbles.length > 0 ? <Text style={styles.heading}>Bubbles</Text> : null}
-      {bubbles.map((bubble) => row(bubbleDestination(bubble), '', false))}
+      {bubbles.map((bubble) => row(bubbleDestination(bubble), ''))}
       <Text style={styles.heading}>People</Text>
-      {peopleLocked ? <Text style={styles.detail}>Switch to Tea to send this to people.</Text> : null}
       {people.status === 'loading' ? <Text style={styles.detail}>Loading people…</Text> : null}
       {people.status === 'error' ? <Text style={styles.detail}>We couldn’t load your people. {people.problem}</Text> : null}
       {people.status === 'ready' && people.contacts.length > PEOPLE_SHOWN ? (
@@ -82,7 +79,7 @@ export function DestinationPicker({ bubbles, chosen, onToggle, peopleLocked, dis
       {people.status === 'ready' && matches.length === 0 ? (
         <Text style={styles.detail}>{people.contacts.length === 0 ? 'People you share a bubble with will show up here.' : 'No one matches that.'}</Text>
       ) : null}
-      {shown.map((person) => row(personDestination(person), contactDetail(person), peopleLocked))}
+      {shown.map((person) => row(personDestination(person), contactDetail(person)))}
       {!all && !query.trim() && matches.length > PEOPLE_SHOWN ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={styles.more}>
           <Text style={styles.moreText}>Show all {matches.length} people</Text>

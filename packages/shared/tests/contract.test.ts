@@ -175,17 +175,32 @@ describe('feed against the real migration', () => {
     const ramen = await bob.createPost({
       bubbleId, kind: 'activity', body: '', requestId: asked(30), activity: { type: 'ate', title: ' Marufuku Ramen ' },
     });
-    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null });
+    expect(ramen.activity).toEqual({ type: 'ate', title: 'Marufuku Ramen', verdict: null, rating: null, links: [] });
     expect((await bob.listRecommendations(bubbleId)).items).toEqual([]);
 
     const book = await bob.createPost({
       bubbleId, kind: 'activity', body: 'Loved it', requestId: asked(31),
-      activity: { type: 'read', title: 'Project Hail Mary', verdict: 'highly_recommend' },
+      activity: { type: 'read', title: 'Project Hail Mary', rating: 5 },
     });
-    const rated = await bob.setVerdict(ramen.id, 'mixed', ramen.version);
-    expect(rated).toMatchObject({ version: 2, activity: { verdict: 'mixed' } });
-    expect(await code(bob.setVerdict(ramen.id, 'would_skip', 1))).toBe('version_conflict');
-    expect(await code(cara.setVerdict(ramen.id, null, 2))).toBe('forbidden');
+    const linked = await bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(32),
+      activity: {
+        type: 'read', title: 'I am reading Dune at Dolores Park',
+        links: [
+          { kind: 'book', text: 'Dune', url: 'https://openlibrary.org/works/OL893415W' },
+          { kind: 'place', text: 'Dolores Park', lat: 37.76, lng: -122.43 },
+        ],
+      },
+    });
+    expect(linked.activity?.links).toHaveLength(2);
+    expect(await code(bob.createPost({
+      bubbleId, kind: 'activity', body: '', requestId: asked(33),
+      activity: { type: 'read', title: 'Dune', links: [{ kind: 'place', text: 'Elsewhere', lat: 1, lng: 1 }] },
+    }))).toBe('invalid_input');
+    const rated = await bob.setRating(ramen.id, 3, ramen.version);
+    expect(rated).toMatchObject({ version: 2, activity: { verdict: 'mixed', rating: 3 } });
+    expect(await code(bob.setRating(ramen.id, 1, 1))).toBe('version_conflict');
+    expect(await code(cara.setRating(ramen.id, null, 2))).toBe('forbidden');
 
     const history = await cara.listRecommendations(bubbleId);
     expect(history.items.map((e) => [e.postId, e.verdict, e.authorName])).toEqual([
@@ -195,7 +210,7 @@ describe('feed against the real migration', () => {
     expect((await cara.listRecommendations(bubbleId, { type: 'read' })).items).toHaveLength(1);
     expect((await bob.listRecommendations(bubbleId, { limit: 1 })).nextCursor).not.toBeNull();
 
-    expect((await bob.setVerdict(ramen.id, null, 2)).activity?.verdict).toBeNull();
+    expect((await bob.setRating(ramen.id, null, 2)).activity?.rating).toBeNull();
     expect((await cara.listRecommendations(bubbleId)).items).toHaveLength(1);
     expect(await bob.editPost(ramen.id, '', 3)).toMatchObject({ body: '' });
     await bob.deletePost(book.id);
@@ -255,7 +270,7 @@ describe('feed against the real migration', () => {
     expect(
       await code(api.createPost({ bubbleId, kind: 'update', body: 'x', requestId: newRequestId(), activity: { type: 'ate', title: 'x' } })),
     ).toBe('invalid_input');
-    expect(await code(api.setVerdict(bubbleId, 'great' as never, 1))).toBe('invalid_input');
+    expect(await code(api.setRating(bubbleId, 6, 1))).toBe('invalid_input');
     expect(await code(api.createPost({ bubbleId, kind: 'update', body: '  ', requestId: newRequestId() }))).toBe('invalid_input');
     expect(await code(api.createPost({ bubbleId, kind: 'poll' as never, body: 'x', requestId: newRequestId() }))).toBe('invalid_input');
     expect(await code(api.addReply({ postId: bubbleId, body: 'x'.repeat(1001), requestId: newRequestId() }))).toBe('invalid_input');
@@ -271,6 +286,7 @@ describe('events against the real migration', () => {
   let bubbleId: string;
   const asked = (n: number) => `20000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const soon = () => new Date(Date.now() + 3_600_000).toISOString();
   const base = { timeZone: 'UTC', time: '18:30', locationKind: 'in_person' as const, place: 'The park' };
 
   beforeAll(async () => {
@@ -309,6 +325,7 @@ describe('events against the real migration', () => {
   it('polls for a date, votes, and lets only the organizer finalize', async () => {
     const proposed = await bob.createEvent({
       ...base, bubbleId, title: 'Game night', dates: [day(12), day(10), day(11)], requestId: asked(3), choices: ['Catan', 'Chess'],
+      pollCloses: soon(),
     });
     expect(proposed).toMatchObject({ status: 'proposed', startsAt: null, localDate: null });
     expect(proposed.polls.map((p) => p.kind)).toEqual(['choice', 'date']);
@@ -328,7 +345,7 @@ describe('events against the real migration', () => {
   });
 
   it('finalizes a poll, closes voting and then takes RSVPs', async () => {
-    const proposed = await bob.createEvent({ ...base, bubbleId, title: 'Hike', dates: [day(20), day(21)], requestId: asked(4) });
+    const proposed = await bob.createEvent({ ...base, bubbleId, title: 'Hike', dates: [day(20), day(21)], requestId: asked(4), pollCloses: soon() });
     const [first, second] = proposed.polls[0]!.options;
     expect(await code(bob.setRsvp(proposed.id, 'yes'))).toBe('invalid_input');
     expect(await code(bob.finalizeEvent(proposed.id, second!.id, 9))).toBe('version_conflict');
@@ -338,6 +355,55 @@ describe('events against the real migration', () => {
     expect(confirmed.polls[0]!.options.map((o) => o.chosen)).toEqual([false, true]);
     expect(await code(cara.vote(first!.id))).toBe('invalid_input');
     expect((await cara.setRsvp(proposed.id, 'maybe')).myResponse).toBe('maybe');
+  });
+
+  it('makes a plan with a conversation, a place poll and a host-set reminder', async () => {
+    const plan = await bob.createEvent({
+      ...base, bubbleId, title: 'Dinner', place: null, dates: [day(14), day(15)], places: ['Luigi\'s', 'Thai House'],
+      pollCloses: soon(), reminderMinutes: 60, description: 'Somewhere nice', requestId: asked(20),
+    });
+    expect(plan).toMatchObject({ status: 'proposed', place: null, placeOpen: true, reminderMinutes: 60 });
+    expect(plan.polls.map((p) => [p.kind, p.closesAt !== null])).toEqual([['date', true], ['place', true]]);
+    const thread = await cara.getPost(plan.postId!);
+    expect(thread.post).toMatchObject({ kind: 'plan', body: 'Somewhere nice', plan: { id: plan.id, title: 'Dinner' } });
+    expect((await cara.getEvent(plan.id)).reminderMinutes).toBe(60);
+
+    const [luigi, thai] = plan.polls[1]!.options;
+    await cara.vote(luigi!.id);
+    const both = await cara.vote(thai!.id);
+    expect(both.polls[1]!.options.map((o) => o.mine)).toEqual([true, true]);
+    const decided = await bob.finalizeEvent(plan.id, thai!.id, 1);
+    expect(decided).toMatchObject({ place: 'Thai House', placeOpen: false, status: 'proposed' });
+    expect(decided.polls[1]).toMatchObject({ closed: true });
+  });
+
+  it('gives each date its own time and length, and each place a pin', async () => {
+    const plan = await bob.createEvent({
+      ...base, bubbleId, title: 'Hangout', place: null, dates: [day(16), day(15)], times: ['09:00', '19:30'], durations: [null, 90],
+      places: ['Luigi\'s', 'Corner Cafe'], placeCoords: [{ lat: 37.77, lng: -122.42 }, null], pollCloses: soon(), requestId: asked(24),
+    });
+    const [early, late] = plan.polls[0]!.options;
+    expect([early!.durationMinutes, late!.durationMinutes]).toEqual([90, null]);
+    expect(plan.polls[1]!.options.map((o) => [o.latitude, o.longitude])).toEqual([[37.77, -122.42], [null, null]]);
+    const dated = await bob.finalizeEvent(plan.id, early!.id, 1);
+    expect(dated).toMatchObject({ status: 'confirmed', localTime: '19:30', durationMinutes: 90 });
+    const placed = await bob.finalizeEvent(plan.id, plan.polls[1]!.options[0]!.id, 2);
+    expect(placed).toMatchObject({ place: 'Luigi\'s', placeLat: 37.77, placeLng: -122.42 });
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Bad', dates: [day(16)], times: ['09:00', '10:00'], requestId: asked(25) })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Bad', dates: [day(16)], placeCoord: { lat: 120, lng: 0 }, requestId: asked(26) })))
+      .toBe('invalid_input');
+  });
+
+  it('refuses a poll without a deadline, and a reminder out of range', async () => {
+    const poll = { ...base, bubbleId, dates: [day(30), day(31)], requestId: asked(21) };
+    expect(await code(bob.createEvent({ ...poll, title: 'No deadline' }))).toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...poll, title: 'Too late', pollCloses: new Date(Date.now() + 40 * 86_400_000).toISOString() })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'Reminder', dates: [day(30)], reminderMinutes: 2, requestId: asked(22) })))
+      .toBe('invalid_input');
+    expect(await code(bob.createEvent({ ...base, bubbleId, title: 'One place', place: null, dates: [day(30)], places: ['A'], requestId: asked(23) })))
+      .toBe('invalid_input');
   });
 
   it('creates a weekly series whose gatherings have their own answers, and cancels the rest', async () => {
@@ -455,7 +521,9 @@ describe('home against the real migration', () => {
     // PGlite's clock ticks in milliseconds; a reply in the same tick would not count as newer.
     await new Promise((resolve) => setTimeout(resolve, 5));
     await bob.addReply({ postId: older.id, body: 'Bumped', requestId: asked(6) });
-    const recent = (await bob.getHome(10)).recent.flatMap((t) => (t.source === 'bubble' && t.bubbleId === brunch ? [t] : []));
+    const recent = (await bob.getHome(10)).recent.flatMap((t) =>
+      t.source === 'bubble' && t.bubbleId === brunch && t.post.kind !== 'plan' ? [t] : [],
+    );
     expect(recent.map((t) => [t.post.body, t.source, t.bubbleName])).toEqual([
       ['Older', 'bubble', 'Home brunch'],
       ['Newer', 'bubble', 'Home brunch'],
@@ -689,6 +757,19 @@ describe('notifications against the real migration', () => {
     expect(planned).toHaveLength(1);
     expect(planned[0]).toMatchObject({ event: { id: picnic.id, title: 'Picnic' }, actor: { userId: uid(2) } });
     expect((await bob.listNotifications()).items.filter((n) => n.kind === 'event_created')).toHaveLength(0);
+
+    const edited = await bob.editPlan({
+      eventId: picnic.id, version: picnic.version, title: 'Picnic', locationKind: 'in_person',
+      dates: [{ date, time: '18:30' }, { date: new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10), time: '10:00' }],
+      dateSelected: 0, places: [{ label: 'The park' }], resendDates: true,
+      pollCloses: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(edited.polls[0]).toMatchObject({ kind: 'date', closed: false });
+    expect(edited.polls[0]!.options.map((o) => [o.chosen, o.durationMinutes])).toEqual([[true, null], [false, null]]);
+    const updated = (await cara.listNotifications()).items.filter((n) => n.kind === 'event_updated');
+    expect(updated).toHaveLength(1);
+    expect(updated[0]).toMatchObject({ detail: 'poll', event: { id: picnic.id }, actor: { userId: uid(2) } });
+    expect((await bob.listNotifications()).items.filter((n) => n.kind === 'event_updated')).toHaveLength(0);
 
     const joined = (await cara.listNotifications()).items.filter((n) => n.kind === 'member_joined');
     expect(joined).toHaveLength(1);

@@ -72,7 +72,7 @@ create unique index on bubble_private.reactions (chat_message_id, user_id, react
 
 alter table bubble_private.notifications drop constraint notifications_kind_check;
 alter table bubble_private.notifications add constraint notifications_kind_check
-  check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat'));
+  check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat'));
 
 alter table bubble_private.reports drop constraint reports_kind_check;
 alter table bubble_private.reports add constraint reports_kind_check check (kind in ('post', 'reply', 'message', 'chat'));

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { Chips } from '@/feed/Chips';
-import { ACTIVITIES, activityLabel, formatWhen, VERDICTS, verdictLabel } from '@/feed/rules';
+import { ACTIVITIES, activityLabel, activityText, formatWhen, ratingLabel, ratingSummary } from '@/feed/rules';
 import { useRecommendations } from '@/feed/useRecommendations';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -88,24 +88,25 @@ export default function Recommendations() {
               <Text style={styles.empty}>
                 {type
                   ? `No “${activityLabel(type)}” recommendations yet.`
-                  : 'No recommendations yet. Add a recommendation to an activity post to start the history.'}
+                  : 'No recommendations yet. Share a recommendation when you post to start the history.'}
               </Text>
             )
           }
           ListFooterComponent={history.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}
           renderItem={({ item }) => {
-            const mark = VERDICTS.find((v) => v.key === item.verdict)?.mark;
+            const free = item.activityType === 'did' || item.activityType === 'ask';
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${verdictLabel(item.verdict)}: ${activityLabel(item.activityType)} ${item.title}, by ${item.authorName}`}
+                accessibilityLabel={`${ratingSummary(item.rating)}: ${activityText({ type: item.activityType, title: item.title })}, by ${item.authorName}`}
                 onPress={() => router.push({ pathname: '/post/[postId]', params: { postId: item.postId } })}
                 style={styles.row}>
-                <Text style={styles.mark}>{mark}</Text>
+                <Text style={styles.mark}>{item.rating}★</Text>
                 <View style={styles.rowText}>
                   <Text style={styles.title}>{item.title}</Text>
                   <Text style={styles.meta}>
-                    {verdictLabel(item.verdict)} · {item.authorName} · {activityLabel(item.activityType)} · {formatWhen(item.createdAt)}
+                    {ratingLabel(item.rating)} · {item.authorName}
+                    {free ? '' : ` · ${activityLabel(item.activityType)}`} · {formatWhen(item.createdAt)}
                   </Text>
                 </View>
               </Pressable>

@@ -72,7 +72,7 @@ alter table bubble_private.introductions add column why text not null default ''
 
 alter table bubble_private.notifications drop constraint notifications_kind_check;
 alter table bubble_private.notifications add constraint notifications_kind_check
-  check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'chat',
+  check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat',
     'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched'));
 
 -- Hosting helpers ----------------------------------------------------------------------------------------------------

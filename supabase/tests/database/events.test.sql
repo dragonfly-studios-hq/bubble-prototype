@@ -215,7 +215,7 @@ select tests.act_as(2);
 -- A date poll -----------------------------------------------------------------------------------------
 insert into tests.kv select 'p1', (public.create_event(tests.get('bubble'), 'Game night', 'in_person', 'UTC', '20:00',
   array[current_date + 41, current_date + 40, current_date + 42], tests.req(20), '', 'Cara''s? no, Dan''s', null, null, null, null,
-  array['Catan', 'Chess']))->>'id';
+  array['Catan', 'Chess'], '{}', p_poll_closes => now() + interval '10 days'))->>'id';
 select is(public.get_event(tests.get('p1'))->>'status', 'proposed', 'several dates make a proposed gathering');
 select is(public.get_event(tests.get('p1'))->>'startsAt', null, 'a proposed gathering has no start yet');
 select is(jsonb_array_length(public.get_event(tests.get('p1'))->'polls'), 2, 'it has a date poll and a choice poll');
@@ -238,9 +238,9 @@ select is(public.get_event(tests.get('p1'))->'polls'->1->'options'->0->>'votes',
 select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.get('d1'), 1)$$, 'Only the organizer%', 'a plain member cannot finalize');
 select tests.act_as(2);
 select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.get('d1'), 7)$$, '%changed by someone else%', 'finalizing checks the version');
-select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.uid(9), 1)$$, 'Choose one of the proposed dates.', 'the date must be one of the options');
-select throws_ilike($$select public.finalize_event(tests.get('e1'), tests.get('d1'), 1)$$, 'Choose an event that still needs a date.', 'a confirmed gathering is not finalized');
-select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.get('w1hills'), 1)$$, 'Choose one of the proposed dates.', 'an option from another poll is rejected');
+select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.uid(9), 1)$$, 'Choose one of the options that is still open.', 'the date must be one of the options');
+select throws_ilike($$select public.finalize_event(tests.get('e1'), tests.get('d1'), 1)$$, 'Choose one of the options that is still open.', 'a confirmed gathering is not finalized');
+select throws_ilike($$select public.finalize_event(tests.get('p1'), tests.get('w1hills'), 1)$$, 'Choose one of the options that is still open.', 'an option from another poll is rejected');
 select throws_ilike($$select public.edit_event(tests.get('p1'), 'Game night', '', 'in_person', 'x', null, current_date + 40, '20:00', null, 1)$$,
   'Choose a date by finalizing the poll.', 'a proposed gathering gets its date from the poll');
 select is(public.edit_event(tests.get('p1'), 'Game night!', 'Snacks', 'in_person', 'Dan''s', null, null, null, null, 1)->>'status', 'proposed',
@@ -261,7 +261,7 @@ insert into tests.kv select 'gone', (public.create_event(tests.get('bubble'), 'N
   array[current_date + 5], tests.req(31), '', 'Here'))->>'id';
 select public.cancel_event(tests.get('gone'), 1);
 insert into tests.kv select 'prop', (public.create_event(tests.get('bubble'), 'Maybe sometime', 'in_person', 'UTC', '12:00',
-  array[current_date + 50, current_date + 51], tests.req(32), '', 'Here'))->>'id';
+  array[current_date + 50, current_date + 51], tests.req(32), '', 'Here', p_poll_closes => now() + interval '10 days'))->>'id';
 select is((select array_agg(i->>'title') from jsonb_array_elements(public.list_events(tests.get('bubble'), 'upcoming', null, null, 6)->'items') i),
   array['Pizza night', 'Walk', 'Stand-up', 'Walk', 'Game night!', 'Walk'], 'upcoming lists confirmed gatherings soonest first');
 select is((select count(*)::int from jsonb_array_elements(public.list_events(tests.get('bubble'), 'upcoming', null, null, 50)->'items') i

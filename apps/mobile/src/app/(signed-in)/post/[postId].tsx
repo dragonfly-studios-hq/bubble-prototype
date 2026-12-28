@@ -1,5 +1,5 @@
 import { schemas, toBubbleError, type PostThread, type Reply, type ReportTarget } from '@bubble/shared';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import { PostCard } from '@/feed/PostCard';
 import { ReplyComposer } from '@/feed/ReplyComposer';
 import { ReplyRow } from '@/feed/ReplyRow';
 import { canDelete, canEdit, threadReplies } from '@/feed/rules';
-import { VerdictPicker } from '@/feed/VerdictPicker';
+import { RatingPicker } from '@/feed/RatingPicker';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
 import { ReportSheet } from '@/safety/ReportSheet';
@@ -101,6 +101,7 @@ export default function PostThreadScreen() {
   }
 
   const { post, replies } = load.thread;
+  if (post.plan) return <Redirect href={{ pathname: '/event/[eventId]', params: { eventId: post.plan.id } }} />;
   const isAdmin = account?.bubbles.find((b) => b.id === post.bubbleId)?.role === 'admin';
   const update = (work: () => Promise<void>) =>
     action.run(work, (error) => {
@@ -194,25 +195,40 @@ export default function PostThreadScreen() {
             </View>
           ) : null}
 
-          {draft === null && post.activity && canEdit(post, userId) ? (
+          {draft === null && post.activity && post.activity.type !== 'ask' && canEdit(post, userId) ? (
             <View style={styles.recommendation}>
               <Button
-                label={post.activity.verdict ? 'Change recommendation' : 'Add recommendation'}
+                label={post.activity.rating ? 'Change rating' : 'Add a rating'}
                 variant="quiet"
                 onPress={() => setPicking((open) => !open)}
               />
               {picking ? (
-                <VerdictPicker
-                  value={post.activity.verdict}
-                  disabled={action.busy}
-                  onChange={(verdict) =>
-                    void update(async () => {
-                      const next = await api.setVerdict(post.id, verdict, post.version);
-                      patch((thread) => ({ ...thread, post: next }));
-                      setPicking(false);
-                    })
-                  }
-                />
+                <>
+                  <RatingPicker
+                    value={post.activity.rating ?? 0}
+                    disabled={action.busy}
+                    onChange={(rating) =>
+                      void update(async () => {
+                        const next = await api.setRating(post.id, rating, post.version);
+                        patch((thread) => ({ ...thread, post: next }));
+                        setPicking(false);
+                      })
+                    }
+                  />
+                  {post.activity.rating ? (
+                    <Button
+                      label="Remove rating"
+                      variant="quiet"
+                      onPress={() =>
+                        void update(async () => {
+                          const next = await api.setRating(post.id, null, post.version);
+                          patch((thread) => ({ ...thread, post: next }));
+                          setPicking(false);
+                        })
+                      }
+                    />
+                  ) : null}
+                </>
               ) : null}
             </View>
           ) : null}

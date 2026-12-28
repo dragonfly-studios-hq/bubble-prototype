@@ -102,12 +102,12 @@ select is((select round(score::numeric, 3) from bubble_private.list_items where 
 
 -- Recommendations join the List
 select tests.act_as(2);
-select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(20), p_activity_type => 'ate', p_title => 'Spicy Village', p_verdict => 'highly_recommend');
+select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(20), p_activity_type => 'ate', p_title => 'Spicy Village', p_rating => 5::smallint);
 select is(tests.item('Spicy Village') ->> 'category', 'food', 'a recommendation is listed');
 select isnt(tests.item('Spicy Village') ->> 'postId', null, 'and points at its post');
-select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(21), p_activity_type => 'watched', p_title => 'Cats', p_verdict => null);
+select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(21), p_activity_type => 'watched', p_title => 'Cats', p_rating => null);
 select is(tests.item('Cats'), null, 'something only shared is not');
-select lives_ok($$ select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(22), p_activity_type => 'ate', p_title => 'spicy village', p_verdict => 'mixed') $$, 'recommending it again is fine');
+select lives_ok($$ select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(22), p_activity_type => 'ate', p_title => 'spicy village', p_rating => 3::smallint) $$, 'recommending it again is fine');
 
 -- The daily question ---------------------------------------------------------------------------------------------------
 select tests.act_as(5);

@@ -27,6 +27,8 @@ export const colors = {
   edge: 'rgba(125, 112, 138, 0.28)',
   line: 'rgba(125, 112, 138, 0.8)',
   danger: pair('#b3261e', '#ff9088'),
+  /** A chosen option. */
+  good: pair('#2e8b57', '#6fcf97'),
   dangerWash: pair('#fdf0ee', '#371b1b'),
   /** Always dark: behind pictures and videos, whatever the mode. */
   night: '#0e0b11',

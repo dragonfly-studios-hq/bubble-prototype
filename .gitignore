@@ -13,4 +13,5 @@ expo-env.d.ts
 *.tsbuildinfo
 supabase/.temp/
 supabase/.branches/
+supabase/functions/.env
 apps/mobile/.env*.local

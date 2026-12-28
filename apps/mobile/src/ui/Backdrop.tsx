@@ -1,6 +1,6 @@
 import type { BubbleBackdrop } from '@bubble/shared';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Living, type FilmStrength } from '@/looks/Living';
 import { THEMES, type Theme } from '@/looks/looks';
@@ -17,8 +17,8 @@ export function Backdrop({ children, theme = THEMES[0]!, moving, film = 'quiet' 
 }
 
 /** A card of rows. */
-export function Card({ children }: { children: ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

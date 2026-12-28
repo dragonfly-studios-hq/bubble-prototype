@@ -79,14 +79,14 @@ function Gate() {
         <Stack.Screen name="merge/[bubbleId]" options={{ headerShown: true, title: 'Merge', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
-        <Stack.Screen name="new-event" options={{ headerShown: true, title: 'New get-together', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="new-event" options={{ headerShown: true, title: 'Make a plan', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
         <Stack.Screen name="event/[eventId]" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="edit-event/[eventId]"
           options={({ navigation }) => ({
             headerShown: true,
-            title: 'Edit get-together',
+            title: 'Edit plan',
             headerBackTitle: 'Cancel',
             // Opened from the plan frame, which has no back button of its own to show.
             headerLeft: () => <HeaderAction label="Cancel" onPress={() => navigation.goBack()} />,

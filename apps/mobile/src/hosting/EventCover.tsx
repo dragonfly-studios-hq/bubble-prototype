@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CoverIcon } from '@/ui/CoverIcon';
+import { PlanCover } from '@/events/PlanCover';
 import { describeWhere } from '@/events/rules';
 import { inViewerZone } from '@/home/rules';
 import { Cover, Grain } from '@/looks/Cover';
@@ -43,7 +44,7 @@ export function EventCover({ event, bubble, userId, now, busy, onClose, onMenu, 
   const thanked = !!event.house?.thanks.some((t) => t.userId === userId);
   return (
     <View style={styles.cover}>
-      <Cover bubble={bubble} />
+      {event.cover ? <PlanCover cover={event.cover} /> : <Cover bubble={bubble} />}
       <LinearGradient colors={['rgba(14,11,17,0.3)', 'rgba(14,11,17,0.36)', 'rgba(14,11,17,0.86)']} style={StyleSheet.absoluteFill} />
       <Grain />
       <View style={styles.bar}>

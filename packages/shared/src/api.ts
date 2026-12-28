@@ -104,7 +104,7 @@ export function createApi(client: RpcClient) {
         s.feedPage,
       ),
     /** Pass the same requestId when retrying the same draft; the server then returns the original post.
-     *  An activity post carries `activity`; leave its verdict out to just share it (kept out of history). */
+     *  An activity post carries `activity`; leave its rating out to just share it (kept out of history). */
     createPost: async (input: {
       bubbleId: string;
       kind: s.PostKind;
@@ -129,9 +129,10 @@ export function createApi(client: RpcClient) {
           p_request: parseInput(s.requestId, input.requestId),
           p_activity_type: activity?.type ?? null,
           p_title: activity?.title ?? null,
-          p_verdict: activity?.verdict ?? null,
+          p_rating: activity?.rating ?? null,
           p_media: mediaIds,
           p_crosspost: input.crosspostId ? parseInput(z.guid(), input.crosspostId) : null,
+          p_links: activity?.links ?? [],
         },
         s.post,
       );
@@ -165,11 +166,11 @@ export function createApi(client: RpcClient) {
      *  Plain posts can't be emptied; the server enforces that, activity comments may be empty. */
     editPost: async (postId: string, body: string, version: number) =>
       call('edit_post', { p_post: postId, p_body: parseInput(s.activityComment, body), p_version: version }, s.post),
-    /** Adds, changes (or with null clears) the author's recommendation on an activity post. */
-    setVerdict: async (postId: string, verdict: s.Verdict | null, version: number) =>
+    /** Adds, changes (or with null clears) the author's star rating on an activity post. */
+    setRating: async (postId: string, rating: number | null, version: number) =>
       call(
-        'set_verdict',
-        { p_post: postId, p_verdict: verdict === null ? null : parseInput(s.verdict, verdict), p_version: version },
+        'set_rating',
+        { p_post: postId, p_rating: rating === null ? null : parseInput(s.rating, rating), p_version: version },
         s.post,
       ),
     /** Recommendation history, newest first, optionally for one activity type. Same paging as listFeed. */
@@ -240,6 +241,17 @@ export function createApi(client: RpcClient) {
           p_repeat: v.repeat ?? null,
           p_count: v.count ?? null,
           p_choices: v.choices,
+          p_places: v.places,
+          p_poll_closes: v.pollCloses ?? null,
+          p_reminder: v.reminderMinutes,
+          p_cover: v.coverId ?? null,
+          p_description: v.description,
+          p_times: v.times ?? null,
+          p_durations: v.durations ?? null,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
+          p_places_lat: v.placeCoords ? v.placeCoords.map((c) => c?.lat ?? null) : null,
+          p_places_lng: v.placeCoords ? v.placeCoords.map((c) => c?.lng ?? null) : null,
         },
         s.eventDetail,
       );
@@ -705,7 +717,8 @@ export function createApi(client: RpcClient) {
     listHosted: async (limit = 10) => call('list_hosted', { p_limit: limit }, s.hosted),
     /** A choice poll keeps one vote per member (voting again moves it); a date poll lets you back several dates. */
     vote: async (optionId: string, on = true) => call('vote', { p_option: optionId, p_on: on }, s.eventDetail),
-    /** Organizer or a bubble admin picks the winning date of a proposed gathering. */
+    /** The organizer or a bubble admin picks the winner of the date poll or the place poll, at any time, whatever the
+     *  votes say; that is how a tie or an unfinished poll is settled. */
     finalizeEvent: async (eventId: string, optionId: string, version: number) =>
       call('finalize_event', { p_event: eventId, p_option: optionId, p_version: version }, s.eventDetail),
     /** Changes this gathering only. version is the one the editor loaded. */
@@ -724,6 +737,38 @@ export function createApi(client: RpcClient) {
           p_time: v.time ?? null,
           p_duration_minutes: v.durationMinutes ?? null,
           p_version: v.version,
+          p_place_lat: v.placeCoord?.lat ?? null,
+          p_place_lng: v.placeCoord?.lng ?? null,
+        },
+        s.eventDetail,
+      );
+    },
+    /** The edit form: the plan's whole list of dates and places, which of them is selected, and whether to send the poll
+     *  again. Options named by id keep their votes; options left out are deleted with theirs. */
+    editPlan: async (input: s.EditPlanInput) => {
+      const v = parseInput(s.editPlanInput, input);
+      return call(
+        'edit_plan',
+        {
+          p_event: v.eventId,
+          p_version: v.version,
+          p_title: v.title,
+          p_note: v.note,
+          p_location_kind: v.locationKind,
+          p_link: v.link || null,
+          p_dates: v.dates.map((d) => d.date),
+          p_times: v.dates.map((d) => d.time),
+          p_durations: v.dates.map((d) => d.durationMinutes ?? null),
+          p_date_ids: v.dates.map((d) => d.id ?? null),
+          p_date_selected: v.dateSelected == null ? null : v.dateSelected + 1,
+          p_places: v.places.map((p) => p.label),
+          p_places_lat: v.places.map((p) => p.coord?.lat ?? null),
+          p_places_lng: v.places.map((p) => p.coord?.lng ?? null),
+          p_place_ids: v.places.map((p) => p.id ?? null),
+          p_place_selected: v.placeSelected == null ? null : v.placeSelected + 1,
+          p_resend_dates: v.resendDates,
+          p_resend_places: v.resendPlaces,
+          p_poll_closes: v.pollCloses ?? null,
         },
         s.eventDetail,
       );
@@ -834,3 +879,77 @@ export function createMediaApi(client: MediaClient) {
 
 const finished = z.object({ mediaId: z.guid(), state: z.literal('ready') });
 export type MediaApi = ReturnType<typeof createMediaApi>;
+
+/** Looking up places to put on a map, through the place-search function. */
+export function createPlaceApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to 8 matches for a name or address, best first. */
+    searchPlaces: async (query: string): Promise<s.PlaceResult[]> => {
+      const text = parseInput(s.placeQuery, query);
+      let response;
+      try {
+        response = await client.functions.invoke('place-search', { body: { query: text } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.placeSearchReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from place-search.');
+      return parsed.data.results;
+    },
+  };
+}
+export type PlaceApi = ReturnType<typeof createPlaceApi>;
+
+/** Looking up books for a title, through the book-search function (backed by Open Library). */
+export function createBookApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to 5 matches, best first, each with its Open Library page. */
+    searchBooks: async (query: string): Promise<s.BookResult[]> => {
+      const text = parseInput(s.bookQuery, query);
+      let response;
+      try {
+        response = await client.functions.invoke('book-search', { body: { query: text } });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.bookSearchReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from book-search.');
+      return parsed.data.results;
+    },
+  };
+}
+export type BookApi = ReturnType<typeof createBookApi>;
+
+/**
+ * Help writing a plan, through the plan-assist function. Both calls resolve to null when the service isn't set up, so
+ * the form can carry on without it. Real failures throw.
+ */
+export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke<T extends z.ZodType>(body: Record<string, unknown>, output: T): Promise<z.output<T>> {
+    let response;
+    try {
+      response = await client.functions.invoke('plan-assist', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = output.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from plan-assist.');
+    return parsed.data;
+  }
+  return {
+    /** The details a description names: title, dates, places and so on. */
+    autofill: async (description: string, today: string, timeZone: string): Promise<s.PlanAutofill | null> => {
+      const reply = await invoke({ action: 'autofill', description, today, timeZone }, s.planAutofillReply);
+      return reply.available ? reply.autofill : null;
+    },
+    /** Three generated cover pictures, already stored and ready to choose as the plan's cover. */
+    makeCovers: async (bubbleId: string, title: string, description: string): Promise<s.PlanCover[] | null> => {
+      const reply = await invoke({ action: 'covers', bubbleId: parseInput(z.guid(), bubbleId), title, description }, s.planCoversReply);
+      return reply.available ? reply.covers : null;
+    },
+  };
+}
+export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;

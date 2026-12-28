@@ -47,9 +47,10 @@ function Form({ bubble }: { bubble: Bubble }) {
   async function choosePhoto() {
     setProblem(null);
     try {
-      const picked = await pickPhoto();
-      if (!picked) return;
-      setPhoto(picked);
+      const { files, problems } = await pickPhoto();
+      if (problems[0]) setProblem(problems[0]);
+      if (!files[0]) return;
+      setPhoto(files[0]);
       change({ cover: 'photo' });
     } catch (error) {
       setProblem(error instanceof Error && error.message ? error.message : 'We couldn’t open that photo. Try another one.');

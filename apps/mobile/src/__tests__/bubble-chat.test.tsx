@@ -280,7 +280,7 @@ describe('make it yours', () => {
   it('uploads your own photo only when you save', async () => {
     mockBubbles = [bubble('admin')];
     global.fetch = jest.fn().mockResolvedValue({ arrayBuffer: async () => new ArrayBuffer(4) }) as never;
-    jest.mocked(pickPhoto).mockResolvedValue({ uri: 'file:///a.jpg', contentType: 'image/jpeg', byteSize: 4, durationMs: null, width: 10, height: 10 });
+    jest.mocked(pickPhoto).mockResolvedValue({ files: [{ uri: 'file:///a.jpg', contentType: 'image/jpeg', byteSize: 4, durationMs: null, width: 10, height: 10 }], problems: [] });
     mockApi.beginUpload.mockResolvedValue({ mediaId: 'media-1', path: 'b-1/media-1' } as never);
     mockApi.setBubbleLook.mockResolvedValue(look);
     render(<Customise />);

@@ -3,8 +3,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Headline } from '@/feed/Headline';
 import { ReactionBar } from '@/feed/ReactionBar';
-import { activityHeadline, kindLabel, postSummary, VERDICTS } from '@/feed/rules';
+import { kindLabel, postSummary, ratingLabel, starsOf } from '@/feed/rules';
 import { api } from '@/lib/supabase';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
@@ -32,8 +33,7 @@ export function PostItem({ item, working, onReact, onReplied }: Props) {
   if (!copy) return null;
   const { post, bubble } = copy;
   const major = post.kind === 'major_update';
-  const headline = activityHeadline(post);
-  const verdict = post.activity?.verdict ? VERDICTS.find((v) => v.key === post.activity?.verdict) : null;
+  const rating = post.activity?.rating ?? null;
   const replies = `${post.replyCount} ${post.replyCount === 1 ? 'reply' : 'replies'}`;
   const open = () => router.push({ pathname: '/post/[postId]', params: { postId: post.id } });
 
@@ -45,10 +45,10 @@ export function PostItem({ item, working, onReact, onReplied }: Props) {
         onPress={open}
         style={styles.main}>
         {major ? <Text style={styles.badge}>{kindLabel(post.kind)}</Text> : null}
-        {headline ? <Text style={styles.headline}>{headline}</Text> : null}
-        {verdict ? (
+        {post.activity ? <Headline activity={post.activity} style={styles.headline} /> : null}
+        {rating ? (
           <Text style={styles.verdict}>
-            {verdict.mark} {verdict.label}
+            {starsOf(rating)} {ratingLabel(rating)}
           </Text>
         ) : null}
         {post.body ? <Text style={styles.body}>{post.body}</Text> : null}

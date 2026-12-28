@@ -1,4 +1,4 @@
-import type { Bubble, EventDetail, PollOption, ReportTarget } from '@bubble/shared';
+import type { Bubble, EventDetail, Poll, PollOption, ReportTarget } from '@bubble/shared';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,7 +8,11 @@ import { AlbumTile } from '@/albums/AlbumTile';
 import { cardOf } from '@/albums/rules';
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
-import { optionLabel, PollView } from '@/events/PollView';
+import { reminderText } from '@/events/form';
+
+import { PlaceMap } from '@/events/PlaceMap';
+import { PlanConversation, usePlanThread } from '@/events/PlanConversation';
+import { optionLabel, pollTitle, PollView } from '@/events/PollView';
 import { canManage, canRemovePicture, describeSeries, pictureSlots } from '@/events/rules';
 import { EventCover } from '@/hosting/EventCover';
 import { HostTools } from '@/hosting/HostTools';
@@ -147,16 +151,16 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
 
   const cancelEvent = (following: boolean) =>
     confirm(
-      following ? 'Cancel this and the rest of the series?' : 'Cancel this get-together?',
+      following ? 'Cancel this and the rest of the series?' : 'Cancel this plan?',
       'Members will see that it was cancelled.',
       'Cancel it',
       () => void act(() => api.cancelEvent(event.id, event.version, following)),
     );
 
-  const pickDate = (option: PollOption) => {
-    const poll = event.polls.find((p) => p.kind === 'date');
-    const label = poll ? optionLabel(poll, option, event.localTime) : '';
-    confirm('Pick this date?', `${label} will become the date for everyone.`, 'Pick it', () =>
+  const pickOption = (poll: Poll, option: PollOption) => {
+    const label = optionLabel(poll, option, event);
+    const noun = poll.kind === 'place' ? 'place' : 'date';
+    confirm(`Pick this ${noun}?`, `${label} will become the ${noun} for everyone.`, 'Pick it', () =>
       void act(() => api.finalizeEvent(event.id, option.id, event.version)),
     );
   };
@@ -186,7 +190,10 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
   const hosts = listNames(hostsOf(event).map((h) => h.displayName));
   const problem = pickProblem ?? action.problem;
   const room = pictureSlots(event.attachments.length) > 0;
-  const datePoll = event.polls.find((p) => p.kind === 'date');
+  const { thread, refresh: refreshThread } = usePlanThread(event.postId);
+  // The host's words are the post's text; a plan without a description just repeats its title there.
+  const about = thread && thread.post.body !== event.title ? thread.post.body : '';
+  const reminder = !cancelled && event.phase === 'planned' && event.reminderMinutes !== null ? `Everyone gets a reminder ${reminderText(event.reminderMinutes)}` : null;
 
   function thank() {
     const mine = house?.thanks.find((t) => t.userId === userId)?.note;
@@ -228,7 +235,7 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
   function manage() {
     const actions = [
       { label: 'Edit details', run: () => router.push({ pathname: '/edit-event/[eventId]', params: { eventId: event.id } }) },
-      { label: 'Cancel this get-together', run: () => cancelEvent(false) },
+      { label: 'Cancel this plan', run: () => cancelEvent(false) },
       ...(event.series ? [{ label: 'Cancel this and later ones', run: () => cancelEvent(true) }] : []),
     ];
     ActionSheetIOS.showActionSheetWithOptions(
@@ -313,8 +320,9 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
             </View>
           ) : null}
 
-          {event.note || event.link || series ? (
+          {about || event.note || event.link || series || reminder ? (
             <View style={styles.details}>
+              {about ? <Text style={styles.note}>{about}</Text> : null}
               {event.note ? <Text style={styles.note}>{event.note}</Text> : null}
               {event.link ? (
                 <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(event.link!)}>
@@ -322,8 +330,11 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
                 </Pressable>
               ) : null}
               {series ? <Text style={styles.line}>{series}</Text> : null}
+              {reminder ? <Text style={styles.line}>{reminder}</Text> : null}
             </View>
           ) : null}
+
+          {!over && event.place && event.placeLat != null && event.placeLng != null ? <PlaceMap label={event.place} lat={event.placeLat} lng={event.placeLng} /> : null}
 
           {over ? pictures : null}
 
@@ -393,19 +404,21 @@ function Details({ event, bubble, refreshing, onReload, onChange, onGone, reload
           {event.polls.map((poll) => (
             <Section
               key={poll.id}
-              title={poll.kind === 'date' ? 'Which dates work?' : 'Vote'}
-              hint={poll.kind === 'date' ? (poll.closed ? 'The date has been chosen.' : 'Pick every date you could make.') : poll.closed ? 'Voting is closed.' : 'Choose one.'}>
+              title={pollTitle(poll)}
+              hint={poll.kind === 'choice' ? (poll.closed ? 'Voting is closed.' : 'Choose one.') : poll.closed ? `The ${poll.kind} has been chosen.` : `Pick every ${poll.kind} that works for you.`}>
               <PollView
                 poll={poll}
                 event={event}
                 busy={action.busy}
                 onToggle={(option, on) => void act(() => api.vote(option.id, on))}
-                onPick={manager && !cancelled && poll.kind === 'date' && poll === datePoll ? pickDate : undefined}
+                onPick={manager && !cancelled && !poll.closed && poll.kind !== 'choice' ? (option) => pickOption(poll, option) : undefined}
               />
             </Section>
           ))}
 
           {over ? null : pictures}
+
+          {thread && session ? <PlanConversation thread={thread} userId={userId} isAdmin={isAdmin} refresh={refreshThread} /> : null}
         </View>
       </ScrollView>
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />

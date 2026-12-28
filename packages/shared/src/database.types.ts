@@ -93,7 +93,10 @@ export type Database = {
 { Args: { "p_description": string,"p_name": string,"p_request": string }; Returns: Json
                            },
 "create_event":
-{ Args: { "p_bubble": string,"p_choices"?: (string)[],"p_count"?: number,"p_dates": (string)[],"p_duration_minutes"?: number,"p_link"?: string,"p_location_kind": string,"p_note"?: string,"p_place"?: string,"p_repeat"?: string,"p_request": string,"p_time": string,"p_time_zone": string,"p_title": string }; Returns: Json
+{ Args: { "p_bubble": string,"p_choices"?: (string)[],"p_count"?: number,"p_cover"?: string,"p_dates": (string)[],"p_description"?: string,"p_duration_minutes"?: number,"p_durations"?: (number)[],"p_link"?: string,"p_location_kind": string,"p_note"?: string,"p_place"?: string,"p_place_lat"?: number,"p_place_lng"?: number,"p_places"?: (string)[],"p_places_lat"?: (number)[],"p_places_lng"?: (number)[],"p_poll_closes"?: string,"p_reminder"?: number,"p_repeat"?: string,"p_request": string,"p_time": string,"p_time_zone": string,"p_times"?: (string)[],"p_title": string }; Returns: Json
+                           },
+"create_generated_media":
+{ Args: { "p_bubble": string,"p_byte_size": number,"p_content_type": string,"p_height": number,"p_user": string,"p_width": number }; Returns: Json
                            },
 "create_invite":
 { Args: { "p_bubble": string,"p_email": string }; Returns: Json
@@ -102,7 +105,7 @@ export type Database = {
 { Args: { "p_bubble": string }; Returns: Json
                            },
 "create_post":
-{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_crosspost"?: string,"p_kind": string,"p_media"?: (string)[],"p_request": string,"p_title"?: string,"p_verdict"?: string }; Returns: Json
+{ Args: { "p_activity_type"?: string,"p_body": string,"p_bubble": string,"p_crosspost"?: string,"p_kind": string,"p_links"?: Json,"p_media"?: (string)[],"p_rating"?: number,"p_request": string,"p_title"?: string }; Returns: Json
                            },
 "decline_invite":
 { Args: { "p_invitation": string,"p_reason"?: string }; Returns: undefined
@@ -120,7 +123,10 @@ export type Database = {
 { Args: { "p_limit"?: number }; Returns: Json
                            },
 "edit_event":
-{ Args: { "p_date": string,"p_duration_minutes": number,"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place": string,"p_time": string,"p_title": string,"p_version": number }; Returns: Json
+{ Args: { "p_date": string,"p_duration_minutes": number,"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place": string,"p_place_lat"?: number,"p_place_lng"?: number,"p_time": string,"p_title": string,"p_version": number }; Returns: Json
+                           },
+"edit_plan":
+{ Args: { "p_date_ids": (string)[],"p_date_selected": number,"p_dates": (string)[],"p_durations": (number)[],"p_event": string,"p_link": string,"p_location_kind": string,"p_note": string,"p_place_ids": (string)[],"p_place_selected": number,"p_places": (string)[],"p_places_lat": (number)[],"p_places_lng": (number)[],"p_poll_closes"?: string,"p_resend_dates"?: boolean,"p_resend_places"?: boolean,"p_times": (string)[],"p_title": string,"p_version": number }; Returns: Json
                            },
 "edit_post":
 { Args: { "p_body": string,"p_post": string,"p_version": number }; Returns: Json
@@ -443,8 +449,8 @@ export type Database = {
 "set_title":
 { Args: { "p_active": boolean,"p_bubble": string,"p_key": string,"p_name": string }; Returns: undefined
                            },
-"set_verdict":
-{ Args: { "p_post": string,"p_verdict": string,"p_version": number }; Returns: Json
+"set_rating":
+{ Args: { "p_post": string,"p_rating": number,"p_version": number }; Returns: Json
                            },
 "settle_bet":
 { Args: { "p_message": string,"p_result": string }; Returns: Json

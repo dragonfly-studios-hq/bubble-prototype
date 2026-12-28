@@ -21,6 +21,14 @@ const toPlan = (n: Notification): Href => (n.event ? { pathname: '/event/[eventI
 
 const toBubble = (n: Notification): Href => (n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/');
 const toBets = (n: Notification): Href => (n.bubble ? { pathname: '/bets/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/');
+/** 'starts in 2 hours' from a reminder's detail: minutes ('120m'), or the older '1h' and '24h'. */
+function reminderPhrase(detail: string | null) {
+  const minutes = detail?.endsWith('m') ? Number(detail.slice(0, -1)) : detail === '1h' ? 60 : detail === '24h' ? 1440 : NaN;
+  if (!Number.isFinite(minutes)) return 'is coming up';
+  if (minutes <= 60) return minutes === 60 ? 'starts within the hour' : `starts in ${minutes} minutes`;
+  if (minutes < 1440) return `starts in ${Math.round(minutes / 60)} hours`;
+  return minutes === 1440 ? 'is tomorrow' : `is in ${Math.round(minutes / 1440)} days`;
+}
 
 /** What a notification says and where it leads. Message text is never part of it. */
 export function describeNotification(n: Notification): NotificationLine {
@@ -59,7 +67,13 @@ export function describeNotification(n: Notification): NotificationLine {
       };
     case 'event_created':
       return {
-        title: `${who(n)} planned ${n.event?.title ?? 'a get-together'}`,
+        title: `${who(n)} planned ${n.event?.title ?? 'a plan'}`,
+        detail: [bubbleName(n), n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)].filter(Boolean).join(' · '),
+        href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
+      };
+    case 'event_updated':
+      return {
+        title: n.detail === 'poll' ? `${who(n)} reopened voting on ${n.event?.title ?? 'a plan'}` : `${who(n)} updated ${n.event?.title ?? 'a plan'}`,
         detail: [bubbleName(n), n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)].filter(Boolean).join(' · '),
         href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
       };
@@ -146,10 +160,9 @@ export function describeNotification(n: Notification): NotificationLine {
     case 'nudge':
       return { title: n.detail ?? 'You asked for a reminder', detail: 'You asked me to remind you', href: '/' };
     case 'reminder': {
-      const soon = n.detail === '1h';
-      const title = n.event?.title ?? 'A get-together';
+      const title = n.event?.title ?? 'A plan';
       return {
-        title: soon ? `${title} starts within the hour` : `${title} is tomorrow`,
+        title: `${title} ${reminderPhrase(n.detail)}`,
         detail: (n.event?.startsAt && startLabel(n.event.startsAt, n.event.timeZone)) || bubbleName(n),
         href: n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/',
       };
@@ -208,6 +221,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'reaction':
     case 'member_joined':
     case 'event_created':
+    case 'event_updated':
     case 'reminder':
       return '/notifications';
     default:

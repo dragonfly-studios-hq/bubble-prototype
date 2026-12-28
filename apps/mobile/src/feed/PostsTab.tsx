@@ -71,7 +71,8 @@ export function PostsTab({ bubble, onSeen, onFold, onGone }: { bubble: Bubble; o
       ) : (
         <FlatList
           {...swipes}
-          data={feed.items}
+          // A plan is a post too, so people can reply to it. It is shown under Plans, not here.
+          data={feed.items.filter((post) => post.kind !== 'plan')}
           keyExtractor={(post) => post.id}
           contentContainerStyle={styles.list}
           contentInsetAdjustmentBehavior="automatic"
