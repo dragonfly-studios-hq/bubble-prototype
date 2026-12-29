@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CoverIcon } from '@/ui/CoverIcon';
-import { Cover, Grain } from '@/looks/Cover';
+import { Cover } from '@/looks/Cover';
 import { nameFont, type Dressed } from '@/looks/looks';
 import { colors } from '@/theme';
 
@@ -17,7 +17,6 @@ export function NightPage({ bubble, eyebrow, title, line, children, foot, onClos
     <View style={styles.page}>
       <Cover bubble={bubble} />
       <LinearGradient colors={['rgba(14,11,17,0.4)', 'rgba(14,11,17,0.5)', 'rgba(14,11,17,0.92)']} locations={[0, 0.3, 0.75]} style={StyleSheet.absoluteFill} />
-      <Grain />
       <View style={[styles.bar, { paddingTop: insets.top + 6 }]}>
         <CoverIcon icon="xmark" label="Close" onPress={onClose} />
       </View>

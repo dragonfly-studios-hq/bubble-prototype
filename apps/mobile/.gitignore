@@ -4,3 +4,6 @@
 
 expo-env.d.ts
 # @end expo-cli
+
+# TRIAL: sample photos, copied by tools/trial-photos.sh. They are Apple's, so never commit them.
+assets/try/

@@ -2,7 +2,7 @@ import type { Bubble, Lore } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Cover, Grain } from '@/looks/Cover';
+import { Cover } from '@/looks/Cover';
 import { nameFont } from '@/looks/looks';
 import { MediaGrid } from '@/media/MediaGrid';
 import { colors } from '@/theme';
@@ -23,7 +23,6 @@ export function LoreCard({ lore, bubble, userId, first, onMenu }: Props) {
         <>
           <Cover bubble={bubble} />
           <LinearGradient colors={['rgba(14,11,17,0.35)', 'rgba(14,11,17,0.85)']} style={StyleSheet.absoluteFill} />
-          <Grain />
         </>
       ) : null}
       {photos ? (

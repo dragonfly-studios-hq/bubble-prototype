@@ -1,11 +1,11 @@
 // TRIAL: the four shapes a post can have. You should know which is which before reading a word.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { formatClock, fromDateString } from '@/events/rules';
 import { Pops, Squish, useCardLook } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Pic, Tap, Who, type Room } from './parts';
+import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
 import { ago, editItem, editPost, ME, names, scoreOf, toggle, type Data, type Post } from './store';
@@ -36,15 +36,17 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   );
 }
 
-/** Tea is somebody talking: their words, huge, on the bubble's own color. */
+/** Tea is somebody talking: their words, huge, on their own color. */
 export function Tea({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
   const { go } = useGo();
-  const on = room.theme.onMine;
+  const dark = useColorScheme() === 'dark';
+  const candy = useCardLook() === 'candy';
+  const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
   const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
-    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: room.theme.mine }]}>
-      {on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
+    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
+      {!candy && on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
       <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}

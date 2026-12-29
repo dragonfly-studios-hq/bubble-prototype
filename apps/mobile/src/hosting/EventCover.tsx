@@ -6,7 +6,7 @@ import { CoverIcon } from '@/ui/CoverIcon';
 import { PlanCover } from '@/events/PlanCover';
 import { describeWhere } from '@/events/rules';
 import { inViewerZone } from '@/home/rules';
-import { Cover, Grain } from '@/looks/Cover';
+import { Cover } from '@/looks/Cover';
 import { nameFont } from '@/looks/looks';
 import { whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
@@ -46,7 +46,6 @@ export function EventCover({ event, bubble, userId, now, busy, onClose, onMenu, 
     <View style={styles.cover}>
       {event.cover ? <PlanCover cover={event.cover} /> : <Cover bubble={bubble} />}
       <LinearGradient colors={['rgba(14,11,17,0.3)', 'rgba(14,11,17,0.36)', 'rgba(14,11,17,0.86)']} style={StyleSheet.absoluteFill} />
-      <Grain />
       <View style={styles.bar}>
         <CoverIcon icon="xmark" label="Close" onPress={onClose} />
         {onMenu ? <CoverIcon icon="ellipsis" label="Manage" onPress={onMenu} /> : null}

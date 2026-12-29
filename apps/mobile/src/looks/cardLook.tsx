@@ -1,4 +1,4 @@
-// TRIAL: what the cards are made of, while the group picks. 'grain' is the look they have today.
+// TRIAL: what the cards are made of, while the group picks. Candy is the pick so far.
 import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -6,7 +6,7 @@ import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle }
 import { Drift } from './Drift';
 import { filmOf } from './looks';
 
-export const CARD_LOOKS = { grain: 'Film grain (today)', soap: 'Soap film', candy: 'Candy', pop: 'Bubbles you can pop' } as const;
+export const CARD_LOOKS = { candy: 'Candy', soap: 'Soap film', pop: 'Bubbles you can pop' } as const;
 export type CardLook = keyof typeof CARD_LOOKS;
 /** Which card it is. Candy gives each its own color: light mode first, then dark. */
 export type CardKind = 'home' | 'plan' | 'list' | 'lore';
@@ -18,7 +18,7 @@ const heard = new Set<() => void>();
 function read(): CardLook {
   if (look) return look;
   const kept = file().exists ? file().textSync().trim() : '';
-  return (look = kept in CARD_LOOKS ? (kept as CardLook) : 'grain');
+  return (look = kept in CARD_LOOKS ? (kept as CardLook) : 'candy');
 }
 export function setCardLook(next: CardLook) {
   look = next;

@@ -5,11 +5,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image as Asset, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import { PLAIN_LOOK, THEMES, type Theme } from '@/looks/looks';
+import { PLAIN_LOOK, steady, THEMES, type Theme } from '@/looks/looks';
 import { SoapBubble } from '@/looks/SoapBubble';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
-import { Avatar } from '@/ui/Avatar';
+import { Avatar, SHADES } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 
 export const PHOTOS: Record<string, number> = {
@@ -28,6 +28,9 @@ export const ROOMS: Record<string, Room> = {
 };
 
 const SEEDS: Record<string, string> = { Mira: '1', Dev: '2', Zoe: '4', Theo: '6', Kabir: '5', You: '3' };
+/** Each person's candy color, in the order of the avatar shades, so a tea matches the face on it: light mode first, then dark. */
+const TEAS: [string, string][] = [['#ffc7e3', '#a82a72'], ['#bfdcff', '#2450b4'], ['#b5ebe3', '#0c6a60'], ['#ffc9cf', '#b0263f'], ['#dccfff', '#6242c4'], ['#cdeeb4', '#35701f'], ['#ffe59a', '#7a5600']];
+export const teaOf = (name: string, dark: boolean) => TEAS[steady(SEEDS[name] ?? name) % SHADES.length]![dark ? 1 : 0];
 export const Who = ({ name, size = 34 }: { name: string; size?: number }) => <Avatar initial={initialOf(name)} seed={SEEDS[name] ?? name} size={size} />;
 export const Pic = ({ id, style }: { id: string; style: object }) => <Image contentFit="cover" source={PHOTOS[id] ?? { uri: id }} style={style} />;
 export const Ball = ({ of, size }: { of: Room; size: number }) => <SoapBubble bubble={of} size={size} photoUri={of.photo ? Asset.resolveAssetSource(PHOTOS[of.photo]!)?.uri : undefined} />;

@@ -14,7 +14,7 @@ import { colors } from '@/theme';
 /** True on a card, which turns pale in the light. Elsewhere these buttons sit on a night page. */
 const OnPaper = createContext(false);
 
-/** The one large thing on Home: words on a grainy card in the bubble's colour. */
+/** The one large thing on Home: words on a candy card. */
 export function CoverCard({ bubble, pale, title, lines, children, onPress, label }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
   return (
     <View style={styles.card}>

@@ -8,7 +8,7 @@ import { ActionSheetIOS, ActivityIndicator, FlatList, Pressable, RefreshControl,
 import { Chips } from '@/feed/Chips';
 import { useSwipes } from '@/bubbles/useFold';
 import { api } from '@/lib/supabase';
-import { Cover, Grain } from '@/looks/Cover';
+import { Cover } from '@/looks/Cover';
 import { nameFont } from '@/looks/looks';
 import { useSignedUrls } from '@/media/useSignedUrls';
 import { ReportSheet } from '@/safety/ReportSheet';
@@ -144,7 +144,6 @@ export function ListTab({ bubble, userId, onFold, onGone }: { bubble: Bubble; us
               <Pressable accessibilityRole="button" accessibilityLabel={spoken(top)} onLongPress={() => menu(top)} onPress={() => open(top)} style={({ pressed }) => [styles.top, pressed && styles.pressed]}>
                 {pictureOf(top) ? <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit="cover" source={pictureOf(top)} style={StyleSheet.absoluteFill} transition={160} /> : <Cover bubble={bubble} />}
                 <LinearGradient colors={['rgba(14,11,17,0.12)', 'rgba(14,11,17,0.82)']} style={StyleSheet.absoluteFill} />
-                <Grain />
                 <Text numberOfLines={2} style={[styles.topTitle, nameFont(bubble.look.nameStyle, 28)]}>
                   1. {top.title}
                 </Text>

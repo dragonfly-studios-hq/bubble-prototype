@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { api } from '@/lib/supabase';
 import { categoryLabel, isCategory } from '@/list/rules';
-import { Cover, Grain } from '@/looks/Cover';
+import { Cover } from '@/looks/Cover';
 import { nameFont, PLAIN_LOOK } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
@@ -100,7 +100,6 @@ export default function Compare() {
         <View style={[styles.card, styles.landing]}>
           <Cover bubble={bubble} />
           <LinearGradient colors={['rgba(14,11,17,0.2)', 'rgba(14,11,17,0.86)']} style={StyleSheet.absoluteFill} />
-          <Grain />
           {landed ? <Text style={[styles.place, nameFont(bubble.look.nameStyle, 88)]}>No. {placed.rank}</Text> : null}
           <Text adjustsFontSizeToFit numberOfLines={3} style={[styles.name, nameFont(bubble.look.nameStyle, 32)]}>
             {landed ? placed.title : 'That’s all for now'}
@@ -142,7 +141,6 @@ export default function Compare() {
             style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
             <Cover bubble={side === 0 ? bubble : { id: bubble.id, look: { ...PLAIN_LOOK, theme: bubble.look.theme } }} />
             <LinearGradient colors={['rgba(14,11,17,0.28)', 'rgba(14,11,17,0.78)']} style={StyleSheet.absoluteFill} />
-            <Grain />
             <Text adjustsFontSizeToFit numberOfLines={3} style={[styles.name, nameFont(bubble.look.nameStyle, 32)]}>
               {item.title}
             </Text>
