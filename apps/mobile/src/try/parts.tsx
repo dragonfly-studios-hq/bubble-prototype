@@ -1,4 +1,4 @@
-// TRIAL: screens to look at, with made-up posts. Nothing here talks to the server.
+// TRIAL: the pieces the new bubble is drawn with.
 import type { BubbleLook } from '@bubble/shared';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,7 +28,7 @@ export const ROOMS: Record<string, Room> = {
 
 const SEEDS: Record<string, string> = { Mira: '1', Dev: '2', Zoe: '4', Theo: '6', Kabir: '5', You: '3' };
 export const Who = ({ name, size = 34 }: { name: string; size?: number }) => <Avatar initial={initialOf(name)} seed={SEEDS[name] ?? name} size={size} />;
-export const Pic = ({ id, style }: { id: string; style: object }) => <Image contentFit="cover" source={PHOTOS[id]} style={style} />;
+export const Pic = ({ id, style }: { id: string; style: object }) => <Image contentFit="cover" source={PHOTOS[id] ?? { uri: id }} style={style} />;
 export const Ball = ({ of, size }: { of: Room; size: number }) => <SoapBubble bubble={of} size={size} photoUri={of.photo ? Asset.resolveAssetSource(PHOTOS[of.photo]!)?.uri : undefined} />;
 
 /** A plain page with a little of the bubble's color at the top. The background is not picked yet, so it stays out of the way. */
@@ -41,11 +41,11 @@ export function Page({ theme, children }: { theme: Theme; children: ReactNode })
   );
 }
 
-export function Tap({ label, icon, quiet, onPress, wide }: { label: string; icon?: string; quiet?: boolean; wide?: boolean; onPress?(): void }) {
+export function Tap({ label, icon, quiet, onPress, wide, off }: { label: string; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.tap, quiet && s.quiet, wide && { flex: 1 }, pressed && { opacity: 0.6 }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.tap, quiet && s.quiet, wide && { flex: 1 }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
       {icon ? <Icon name={icon} size={16} color={quiet ? colors.ink : colors.onBrand} /> : null}
-      <Text style={[s.tapText, quiet && { color: colors.ink }]}>{label}</Text>
+      <Text numberOfLines={1} style={[s.tapText, quiet && { color: colors.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -64,7 +64,7 @@ export function Slide({ value, onChange, theme }: { value: number; onChange(n: n
         <Text style={{ color: colors.ink, fontSize: 19, fontWeight: '700' }}>{wordFor(value)}</Text>
         <Text style={{ color: colors.ink, fontSize: 19, fontVariant: ['tabular-nums'], fontWeight: '700' }}>{value.toFixed(1)}</Text>
       </View>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} onMoveShouldSetResponder={() => true} onResponderGrant={at} onResponderMove={at} onResponderTerminationRequest={() => false} onStartShouldSetResponder={() => true} style={{ height: 44, justifyContent: 'center' }}>
+      <View accessible accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} accessibilityLabel="Your rating" accessibilityRole="adjustable" accessibilityValue={{ text: `${value.toFixed(1)}, ${wordFor(value)}` }} onAccessibilityAction={(e) => onChange(Math.min(10, Math.max(0, value + (e.nativeEvent.actionName === 'increment' ? 0.5 : -0.5))))} onLayout={(e) => setW(e.nativeEvent.layout.width)} onMoveShouldSetResponder={() => true} onResponderGrant={at} onResponderMove={at} onResponderTerminationRequest={() => false} onStartShouldSetResponder={() => true} style={{ height: 44, justifyContent: 'center' }}>
         <View pointerEvents="none" style={{ backgroundColor: colors.wash, borderRadius: 4, height: 8, overflow: 'hidden' }}>
           <View style={{ backgroundColor: theme.mine, height: 8, width: left + 14 }} />
         </View>
