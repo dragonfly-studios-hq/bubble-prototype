@@ -13,7 +13,7 @@ import { Page, type Room } from '@/front/parts';
 import { PostPage } from '@/front/PostPage';
 import { Back, None, useGo, type Params } from '@/front/shared';
 import { useFront } from '@/front/store';
-import { LinePage, Write } from '@/front/Write';
+import { Write } from '@/front/Write';
 import { api } from '@/lib/supabase';
 import { themeOf } from '@/looks/looks';
 import { ReportSheet } from '@/safety/ReportSheet';
@@ -49,7 +49,6 @@ export default function FrontScreen() {
   }
   const screen = () => {
     if (s === 'write') return <Write first={k as 'rec' | undefined} room={room} />;
-    if (s === 'line') return <LinePage by={k} room={room} text={x} />;
     if (s === 'post' && x) return <PostPage id={x} room={room} />;
     if (s === 'item' && x) return <ItemPage id={x} room={room} />;
     if (s === 'album' && x) return <AlbumPage id={x} room={room} />;

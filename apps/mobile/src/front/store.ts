@@ -22,10 +22,9 @@ export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string | null; ratings: Rating[]; want: string[] };
 export type Photo = Attachment & { by: string; at: number };
 export type Album = { id: string; title: string; at: number; canRename: boolean; photos: Photo[] };
-export type Line = { id: string; text: string; by: string | null; story: string; at: number; canRemove: boolean };
-export type Data = { posts: Post[]; items: Item[]; albums: Album[]; lines: Line[]; members: string[] };
+export type Data = { posts: Post[]; items: Item[]; albums: Album[]; members: string[] };
 
-const EMPTY: Data = { posts: [], items: [], albums: [], lines: [], members: [] };
+const EMPTY: Data = { posts: [], items: [], albums: [], members: [] };
 type Slot = { data: Data | null; problem: string | null; /** Goes up whenever something here is sent, so an older read never undoes it. */ stamp: number; waiting: number; tail: Promise<unknown> };
 type View = { data: Data; status: 'loading' | 'ready' | 'error'; problem: string | null };
 
@@ -73,7 +72,6 @@ export function fromServer(front: Front): Data {
     })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
     albums,
-    lines: front.lines.map((l) => ({ ...l, by: l.by && mine(l.by), at: Date.parse(l.at) })),
   };
 }
 
@@ -109,7 +107,7 @@ export function useFront(room: string) {
   signedInAs(useAuth().session?.user.id ?? '');
   const refresh = useCallback(() => load(room), [room]);
   useFocusEffect(useCallback(() => void refresh(), [refresh]));
-  useLive(['feed', 'events', 'list', 'lore', 'members'], () => void refresh(), room);
+  useLive(['feed', 'events', 'list', 'members'], () => void refresh(), room);
   const view = useSyncExternalStore(listen, () => views.get(room) ?? START);
   return { ...view, refresh };
 }
@@ -164,7 +162,6 @@ export const want = (room: string, item: Item) => {
 };
 export const rate = (room: string, id: string, n: number, text: string) =>
   send(room, onItem(id, (i) => ({ ...i, want: toggle(i.want, false), ratings: [...i.ratings.filter((r) => r.by !== ME), { by: ME, n, text }] })), () => api.scoreThing(id, n, text));
-export const removeLine = (room: string, id: string) => send(room, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== id) }), () => api.removeLore(id));
 export const removePhoto = (room: string, albumId: string, id: string) =>
   send(room, (d) => ({ ...d, albums: swap(d.albums, albumId, (a) => ({ ...a, photos: a.photos.filter((p) => p.id !== id) })) }), () => api.removeEventMedia(id));
 
@@ -183,12 +180,6 @@ const requestFor = (what: unknown) => {
   return last.requestId;
 };
 const done = () => (last = { key: '', requestId: '' });
-
-export const keepLine = async (room: string, line: { text: string; by: string | null; story: string }) => {
-  await api.writeLore({ bubbleId: room, text: line.text, saidBy: line.by === ME ? myId : line.by, context: line.story, requestId: requestFor([room, line]) });
-  done();
-  await load(room);
-};
 
 export type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: PreparedFile[]; list: string; rating: number; date: string; time: string; place: string };
 /** Sends a post, with its photos first. Throws when it doesn't go through, so the words stay on the screen to try again. */
@@ -235,22 +226,4 @@ export function ago(at: number): string {
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
   if (minutes < 2880) return 'Yesterday';
   return new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-/** Three titles the group earns by using the app: nobody votes, they move by themselves. */
-export function titlesOf(d: Data): { name: string; who: string; why: string }[] {
-  const top = (all: string[]) => {
-    const tally = new Map<string, number>();
-    all.forEach((id) => tally.set(id, (tally.get(id) ?? 0) + 1));
-    return [...tally].sort((a, b) => b[1] - a[1])[0];
-  };
-  const taste = top(d.items.flatMap((i) => i.ratings.flatMap((r) => (i.by && r.by !== i.by ? [i.by] : []))));
-  const quoted = top(d.lines.flatMap((l) => (l.by ? [l.by] : [])));
-  const camera = top(d.albums.flatMap((a) => a.photos.map((p) => p.by)));
-  const times = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-  return [
-    ...(taste ? [{ name: 'Taste Maker', who: taste[0], why: `${times(taste[1], 'rating')} on their recs` }] : []),
-    ...(quoted ? [{ name: 'Most Quoted', who: quoted[0], why: `${times(quoted[1], 'line')} in Lore` }] : []),
-    ...(camera ? [{ name: 'The Camera', who: camera[0], why: times(camera[1], 'photo') }] : []),
-  ];
 }

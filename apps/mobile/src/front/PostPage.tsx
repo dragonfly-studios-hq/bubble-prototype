@@ -41,7 +41,7 @@ export function PostPage({ room, id }: { room: Room; id: string }) {
               {album ? <Tap icon="photo.on.rectangle" label="Shared album" onPress={() => go({ s: 'album', x: album.id })} quiet /> : null}
             </>
           ) : post.kind === 'rec' ? <Rec data={data} post={post} room={room} /> : <Tea full post={post} room={room} />}
-          <View style={{ gap: 16, paddingHorizontal: 6, paddingTop: 4 }}>{post.replies.map((r) => <Pressable key={r.id} onLongPress={() => go({ s: 'line', x: r.text, k: r.by })}><Said reply={r} size={32} /></Pressable>)}</View>
+          <View style={{ gap: 16, paddingHorizontal: 6, paddingTop: 4 }}>{post.replies.map((r) => <Said key={r.id} reply={r} size={32} />)}</View>
         </ScrollView>
         <View style={{ paddingBottom: Math.max(12, inset.bottom), paddingHorizontal: 14, paddingTop: 8 }}><SayBar hint={`Reply to ${post.by === ME ? 'everyone' : nameOf(post.by)}`} onSend={(text) => { sent.current = true; return say(room.id, post.id, text); }} /></View>
       </KeyboardAvoidingView>

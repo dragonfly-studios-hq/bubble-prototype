@@ -69,7 +69,7 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
             accessibilityRole="button"
             accessibilityActions={[{ name: 'menu', label: 'React, answer or more' }]}
             accessibilityHint="Press and hold for more"
-            accessibilityLabel={`${mine ? 'You' : message.senderName}, ${chatTime(message.createdAt)}: ${chatSummary(message)}${message.lore ? ', kept as Lore' : ''}`}
+            accessibilityLabel={`${mine ? 'You' : message.senderName}, ${chatTime(message.createdAt)}: ${chatSummary(message)}`}
             delayLongPress={280}
             onAccessibilityAction={onMenu}
             onLongPress={onMenu}
@@ -123,7 +123,6 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
               <Text style={styles.threadTime}>{chatTime(thread.lastAt)}</Text>
             </Pressable>
           ) : null}
-          {message.lore ? <Text style={styles.lore}>Lore</Text> : null}
         </View>
       </View>
     </View>
@@ -156,7 +155,6 @@ const styles = StyleSheet.create({
   thread: { alignItems: 'center', flexDirection: 'row', gap: 7, minHeight: 34, paddingHorizontal: 8, paddingTop: 4 },
   threadText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   threadTime: { color: colors.quiet, fontSize: 13 },
-  lore: { color: colors.quiet, fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingTop: 3 },
   emoji: { fontSize: 13 },
   wordHolder: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0 },
   count: { color: colors.ink, fontSize: 12, fontWeight: '600' },

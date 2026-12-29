@@ -36,7 +36,6 @@ export function postMenu(room: string, post: Post, { go, plan }: ReturnType<type
   const { eventId } = post;
   menu([
     ...(post.kind === 'rec' && !after ? [{ label: 'Reply', run: () => go({ s: 'post', x: post.id }) }] : []),
-    { label: 'Keep it in Lore', run: () => go({ s: 'line', x: post.title, k: post.by }) },
     ...(eventId ? [{ label: post.by === ME ? 'Change or cancel the plan' : 'More about the plan', run: () => plan(eventId) }] : []),
     ...(post.by === ME ? [] : [{ label: 'Report', run: () => report({ postId: post.id }) }]),
     ...(post.canRemove ? [{ label: 'Delete', danger: true, run: () => Alert.alert('Delete this post?', 'The replies go with it.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { after?.(); void removePost(room, post.id); } }]) }] : []),

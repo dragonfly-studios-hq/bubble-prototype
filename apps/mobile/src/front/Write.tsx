@@ -13,7 +13,7 @@ import { Icon } from '@/ui/Icon';
 import { Page, Pic, Slide, Tap, type Room } from './parts';
 import { headlines, kindOf, known, listOf, sortOf, thingIn, type Kind } from './read';
 import { Chip, t, useGo } from './shared';
-import { keepLine, nameOf, publish, useData } from './store';
+import { publish, useData } from './store';
 
 const MOST = 10;
 /** Sends something once, and stays on the page with the words still there if it doesn't go through. */
@@ -138,35 +138,6 @@ export function Write({ room, first }: { room: Room; first?: Kind }) {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </Page>
-  );
-}
-
-/** Something worth repeating, who said it, and the story. */
-export function LinePage({ room, text: kept, by: from }: { room: Room; text?: string; by?: string }) {
-  const inset = useSafeAreaInsets();
-  const { back } = useGo();
-  const [text, setText] = useState(kept ?? '');
-  const [by, setBy] = useState<string | null>(from ?? null);
-  const [story, setStory] = useState('');
-  const { members } = useData(room.id);
-  const { busy, send } = useSend(back);
-  const keep = () => void send(() => keepLine(room.id, { text: text.trim(), by, story: story.trim() }));
-  return (
-    <Page room={room}>
-      <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={back}><Text style={t.said}>Cancel</Text></Pressable>
-        <Text style={t.name}>For the lore</Text>
-        <Tap label={busy ? 'Saving' : 'Keep it'} off={!text.trim() || busy} onPress={keep} />
-      </View>
-      <ScrollView contentContainerStyle={{ gap: 24, padding: 20 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">
-        <TextInput accessibilityLabel="The line" autoFocus={!kept} maxLength={280} multiline onChangeText={setText} placeholder="What was said, or what happened" placeholderTextColor={colors.quiet} scrollEnabled={false} style={t.input} value={text} />
-        <View style={{ gap: 8 }}>
-          <Text style={t.when}>Who said it?</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{members.map((n) => <Chip key={n} label={nameOf(n)} on={by === n} onPress={() => setBy(by === n ? null : n)} />)}</View>
-        </View>
-        <View style={{ gap: 6 }}><Text style={t.when}>The story, if it needs one</Text><TextInput accessibilityLabel="The story" maxLength={120} onChangeText={setStory} placeholder="Arrived 94 minutes later" placeholderTextColor={colors.quiet} style={s.field} value={story} /></View>
-      </ScrollView>
     </Page>
   );
 }

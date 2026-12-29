@@ -6,7 +6,7 @@ import { useAccount } from '@/account/AccountProvider';
 import { Pile } from '@/albums/Pile';
 import { categoryLabel } from '@/list/rules';
 import { AnyBubble } from '@/looks/AnyBubble';
-import { nameFont, steady, THEMES } from '@/looks/looks';
+import { steady, THEMES } from '@/looks/looks';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
 import { titleName } from '@/titles/rules';
@@ -45,17 +45,6 @@ export function PersonView({ person }: { person: PersonPage }) {
             <Pressable key={`${title.bubbleId}${title.key}`} accessibilityRole="button" onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: title.bubbleId } })} style={({ pressed }) => pressed && styles.pressed}>
               <Text style={styles.title}>{titleName(title)}</Text>
               <Text style={styles.line}>{find(title.bubbleId)?.name}</Text>
-            </Pressable>
-          ))}
-        </Section>
-      ) : null}
-
-      {person.said.length > 0 ? (
-        <Section title={person.mine ? 'You said it' : 'On the record'}>
-          {person.said.map((quote) => (
-            <Pressable key={quote.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/front/[id]', params: { id: quote.bubbleId, s: 'lore' } })} style={({ pressed }) => pressed && styles.pressed}>
-              <Text style={[styles.quote, nameFont('clean', 24)]}>“{quote.text}”</Text>
-              <Text style={styles.line}>{find(quote.bubbleId)?.name}</Text>
             </Pressable>
           ))}
         </Section>
@@ -100,7 +89,6 @@ const styles = StyleSheet.create({
   name: { color: colors.ink, fontSize: 36, fontWeight: '700', letterSpacing: -0.8, marginTop: 6, textAlign: 'center' },
   story: { color: colors.ink, fontSize: 18, lineHeight: 26, paddingHorizontal: 8, textAlign: 'center' },
   title: { color: colors.ink, fontSize: 18, fontWeight: '600' },
-  quote: { color: colors.ink, lineHeight: 30 },
   line: { color: colors.quiet, fontSize: 15, lineHeight: 21 },
   bubbles: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   bubble: { alignItems: 'center', gap: 4, width: 88 },

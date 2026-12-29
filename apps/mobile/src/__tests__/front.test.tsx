@@ -149,4 +149,14 @@ describe('writing', () => {
     expect(mockApi.beginUpload).toHaveBeenCalledTimes(2);
     expect(mockMedia.uploadFile).toHaveBeenCalledTimes(3);
   });
+
+  it('keeps Lore to albums', async () => {
+    mockParams = { id: B, s: 'lore' };
+    mockApi.getFront.mockResolvedValue(front({ albums: [{ id: EVENT, title: 'Big Sur', at: '2030-01-01T12:00:00Z', canRename: true, photos: [] }], lines: [{ id: POST, text: 'There in five', by: BOB, story: '', at: '2030-01-01T12:00:00Z', canRemove: false }] }));
+    render(<FrontScreen />);
+    expect(await screen.findByText('Big Sur')).toBeTruthy();
+    expect(screen.queryByText(/There in five/)).toBeNull();
+    expect(screen.queryByText('Most Quoted')).toBeNull();
+    expect(screen.getByText('Start an album')).toBeTruthy();
+  });
 });

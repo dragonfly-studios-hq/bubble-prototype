@@ -17,7 +17,7 @@ import { Fade, menu, None, t, useGo } from './shared';
 import { startAlbum, type Data } from './store';
 
 export type Tab = 'lately' | 'lists' | 'lore';
-const ASK: Record<Tab, string> = { lately: 'What’s the tea?', lists: 'Recommend something', lore: 'Write down a legendary line' };
+const ASK: Record<Tab, string> = { lately: 'What’s the tea?', lists: 'Recommend something', lore: 'Start an album' };
 
 export function Front({ room, data, tab: first, onRefresh }: { room: Room; data: Data; tab: Tab; onRefresh(): Promise<void> }) {
   const inset = useSafeAreaInsets();
@@ -30,14 +30,13 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
     Alert.prompt('New album', 'A trip, a party, one good night.', (name) => {
       if (name.trim()) void startAlbum(room.id, name.trim().slice(0, 120)).then((id) => id && go({ s: 'album', x: id }));
     });
-  const write = () => go(tab === 'lore' ? { s: 'line' } : { s: 'write', k: tab === 'lists' ? 'rec' : undefined });
+  const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: tab === 'lists' ? 'rec' : undefined }));
   const more = () =>
     menu([
       { label: 'Spill some tea', run: () => go({ s: 'write', k: 'tea' }) },
       { label: 'Recommend something', run: () => go({ s: 'write', k: 'rec' }) },
       { label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
       { label: 'Start an album', run: album },
-      { label: 'Write down a line', run: () => go({ s: 'line' }) },
     ]);
   const show = (next: Tab) => {
     setTab(next);
@@ -68,7 +67,7 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
         ))}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} ref={scroll} refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling} tintColor={colors.brand} />} showsVerticalScrollIndicator={false}>
-        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
+        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
       </ScrollView>
       {GLASS ? null : <Fade />}
       <View style={s.bar}>

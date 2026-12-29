@@ -1,17 +1,13 @@
-// What the bubble keeps: albums, the lines nobody will let go of, and who holds which title.
+// What the bubble keeps: a shared album for each thing it did together.
 import { Image } from 'expo-image';
-import { use } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { filmOf, steady } from '@/looks/looks';
 import { Drift } from '@/looks/Drift';
-import { Squish } from '@/looks/cardLook';
-import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Report } from './Cards';
-import { Pic, Who, type Room } from './parts';
-import { menu, None, t, useGo } from './shared';
-import { ME, nameOf, names, removeLine, stills, titlesOf, type Album, type Data, type Line } from './store';
+import { Pic } from './parts';
+import { None, t, useGo } from './shared';
+import { names, stills, type Album, type Data } from './store';
 
 const countOf = (album: Album) => {
   const count = album.photos.length;
@@ -20,30 +16,15 @@ const countOf = (album: Album) => {
   return `${count} ${what} from ${names([...new Set(album.photos.map((p) => p.by))])}`;
 };
 
-export function LoreTab({ data, room, onNewAlbum }: { data: Data; room: Room; onNewAlbum(): void }) {
+export function LoreTab({ data, onNewAlbum }: { data: Data; onNewAlbum(): void }) {
   const { go } = useGo();
-  const titles = titlesOf(data);
-  const all = [...data.albums.map((album) => ({ at: album.at, album, line: null })), ...data.lines.map((line) => ({ at: line.at, album: null, line }))].sort((a, b) => b.at - a.at);
-  if (all.length === 0) return <None title="Nothing legendary yet" text="Start an album, or write down the line everyone keeps repeating." action="Start an album" onAction={onNewAlbum} />;
-  // The page opens on a memory: the newest line, or night with photos in it. The titles sit under that.
-  const newest = all.find(({ album }) => !album || album.photos.length > 0) ?? all[0]!;
-  const rest = all.filter((one) => one !== newest);
-  const draw = ({ album, line }: (typeof all)[number]) =>
-    line ? <Quote key={line.id} line={line} room={room} /> : <Night album={album!} key={album!.id} onPress={() => go({ s: 'album', x: album!.id })} />;
+  if (data.albums.length === 0) return <None title="No albums yet" text="Every plan gets a shared album once it starts. You can start one for anything else too." action="Start an album" onAction={onNewAlbum} />;
+  // It opens on the newest night with photos in it.
+  const sorted = [...data.albums].sort((a, b) => b.at - a.at);
+  const newest = sorted.find((album) => album.photos.length > 0) ?? sorted[0]!;
   return (
     <View style={{ gap: 18, paddingHorizontal: 14, paddingTop: 6 }}>
-      {draw(newest)}
-      {titles.length > 0 ? (
-        <View style={s.titles}>
-          {titles.map((title) => (
-            <Pressable accessibilityLabel={`${title.name}: ${nameOf(title.who)}`} accessibilityRole="button" key={title.name} onPress={() => Alert.alert(`${nameOf(title.who)}: ${title.name}`, `${title.why}. Titles move by themselves when somebody overtakes.`)} style={s.title}>
-              <Who id={title.who} size={52} /><Text style={s.titleName}>{title.name}</Text><Text style={t.when}>{nameOf(title.who)}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      {rest.map(draw)}
-      <Pressable accessibilityRole="button" onPress={onNewAlbum} style={[t.row, { justifyContent: 'center' }]}><Icon name="photo.on.rectangle" size={19} color={colors.ink} /><Text style={t.name}>Start an album</Text></Pressable>
+      {[newest, ...sorted.filter((album) => album !== newest)].map((album) => <Night album={album} key={album.id} onPress={() => go({ s: 'album', x: album.id })} />)}
     </View>
   );
 }
@@ -56,25 +37,6 @@ function Night({ album, onPress }: { album: Album; onPress(): void }) {
       {ids.length > 0 ? <Stack ids={ids} seed={album.id} /> : <View style={s.empty}><Icon name="photo.badge.plus" size={26} color={colors.quiet} /></View>}
       <View style={{ alignItems: 'center', gap: 2 }}><Text style={[t.section, { fontSize: 24, textAlign: 'center' }]}>{album.title}</Text><Text style={t.when}>{countOf(album)}</Text></View>
     </Pressable>
-  );
-}
-
-function Quote({ line, room }: { line: Line; room: Room }) {
-  const words = line.by ? `“${line.text}”` : line.text;
-  const report = use(Report);
-  const options = [
-    ...(line.by === ME || line.canRemove ? [] : [{ label: 'Report', run: () => report({ words: 'lore', id: line.id }) }]),
-    ...(line.canRemove ? [{ label: 'Take it out of Lore', danger: true, run: () => void removeLine(room.id, line.id) }] : []),
-  ];
-  return (
-    <Squish button hint="Hold for more" onLongPress={() => options.length > 0 && menu(options)} style={[s.quote, { transform: [{ rotate: line.text.length % 2 ? '-1.6deg' : '1.6deg' }] }]}>
-      <Paper kind="lore" />
-      <Text style={[s.words, { fontSize: words.length > 70 ? 23 : 30 }]}>{words}</Text>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
-        {line.by ? <Who id={line.by} size={24} /> : null}
-        <Text style={[t.said, { color: colors.onPaper }]}>{line.by ? <Text style={{ color: colors.paperInk, fontWeight: '700' }}>{nameOf(line.by)}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
-      </View>
-    </Squish>
   );
 }
 
@@ -108,10 +70,5 @@ function Stack({ ids, seed }: { ids: string[]; seed: string }) {
 }
 
 const s = StyleSheet.create({
-  titles: { flexDirection: 'row', paddingBottom: 6 },
-  title: { alignItems: 'center', flex: 1, gap: 3 },
-  titleName: { color: colors.ink, fontSize: 15, fontWeight: '700', paddingTop: 5 },
-  words: { color: colors.paperInk, fontWeight: '800', letterSpacing: -0.9 },
   empty: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.wash, borderRadius: 60, height: 120, justifyContent: 'center', width: 120 },
-  quote: { borderRadius: 26, gap: 16, justifyContent: 'space-between', minHeight: 150, overflow: 'hidden', padding: 22 },
 });
