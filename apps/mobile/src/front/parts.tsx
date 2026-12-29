@@ -25,10 +25,10 @@ export function Who({ id, size = 34 }: { id: string; size?: number }) {
   return <Avatar initial={initialOf(name)} seed={seed} size={size} />;
 }
 /** A picture by where it is kept, or one just picked on this phone. */
-export const Pic = ({ id, style, fit = 'cover' }: { id: string; style: object; fit?: 'cover' | 'contain' }) => <Kept fit={fit} id={id} key={id} style={style} />;
-function Kept({ id, style, fit }: { id: string; style: object; fit: 'cover' | 'contain' }) {
+export const Pic = ({ id, style, fit = 'cover', blur }: { id: string; style: object; fit?: 'cover' | 'contain'; blur?: number }) => <Kept blur={blur} fit={fit} id={id} key={id} style={style} />;
+function Kept({ id, style, fit, blur }: { id: string; style: object; fit: 'cover' | 'contain'; blur?: number }) {
   const { source, failed } = usePicture(id);
-  return <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit={fit} onError={failed} source={source} style={[fit === 'cover' && { backgroundColor: colors.wash }, style]} transition={120} />;
+  return <Image accessibilityIgnoresInvertColors blurRadius={blur} cachePolicy="disk" contentFit={fit} onError={failed} source={source} style={[fit === 'cover' && { backgroundColor: colors.wash }, style]} transition={120} />;
 }
 
 /** The page rising over the bubble's color. In the dark, or over foam or soap film, there is no color block. */

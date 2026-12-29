@@ -10,10 +10,10 @@ export const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 /** In the dark, cards going by underneath are pale, so the glass carries the page's color to keep its words readable. */
 const TINT = `${plain(colors.wash, 'dark')}e6`;
 
-export function Glass({ children, style, press, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; press?: boolean; dark?: boolean }) {
+export function Glass({ children, style, press, dark, clear }: { children: ReactNode; style?: StyleProp<ViewStyle>; press?: boolean; dark?: boolean; /** Nothing pale goes by underneath, so it needs no color of its own. */ clear?: boolean }) {
   const mode = useColorScheme() === 'dark' || dark ? 'dark' : 'light';
   if (!GLASS) return <View style={[s.solid, dark && s.night, style]}>{children}</View>;
-  return <GlassView colorScheme={mode} glassEffectStyle="regular" isInteractive={press} tintColor={mode === 'dark' && !dark ? TINT : undefined} style={style}>{children}</GlassView>;
+  return <GlassView colorScheme={mode} glassEffectStyle="regular" isInteractive={press} tintColor={mode === 'dark' && !dark && !clear ? TINT : undefined} style={style}>{children}</GlassView>;
 }
 
 export function GlassButton({ icon, label, text, size = 44, dark, onPress }: { icon: string; label: string; text?: string; size?: number; dark?: boolean; onPress(): void }) {

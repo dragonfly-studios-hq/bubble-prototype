@@ -1,11 +1,11 @@
 // What the bubble keeps: a shared album for each thing it did together.
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { filmOf } from '@/looks/looks';
-import { Squish } from '@/looks/cardLook';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Pic, TEAS, Who } from './parts';
+import { Glass } from './Glass';
+import { Pic, Who } from './parts';
 import { None, useGo } from './shared';
 import { names, stills, type Album, type Data } from './store';
 
@@ -21,36 +21,38 @@ export function LoreTab({ data, onNewAlbum }: { data: Data; onNewAlbum(): void }
   // It opens on the newest night with photos in it.
   const sorted = [...data.albums].sort((a, b) => b.at - a.at);
   const newest = sorted.find((album) => album.photos.length > 0) ?? sorted[0]!;
-  // Counted from the oldest, so an album keeps its color when a new one comes.
-  const colorOf = (album: Album) => TEAS[(sorted.length - 1 - sorted.indexOf(album)) % TEAS.length]!;
   return (
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
-      {[newest, ...sorted.filter((album) => album !== newest)].map((album) => <AlbumCard album={album} color={colorOf(album)} key={album.id} onPress={() => go({ s: 'album', x: album.id })} />)}
+      {[newest, ...sorted.filter((album) => album !== newest)].map((album) => <AlbumCard album={album} key={album.id} onPress={() => go({ s: 'album', x: album.id })} />)}
     </View>
   );
 }
 
-/** One shared album: what it was, who added to it, and up to three of its photos in bubbles. */
-function AlbumCard({ album, color, onPress }: { album: Album; color: string; onPress(): void }) {
+/** One shared album under clear glass, lit by a little of its own first photo: what it was, who added to it, and up to three photos in bubbles. */
+function AlbumCard({ album, onPress }: { album: Album; onPress(): void }) {
+  const dark = useColorScheme() === 'dark';
   const ids = stills(album.photos).slice(0, 3);
   const people = [...new Set(album.photos.map((p) => p.by))];
   const day = new Date(album.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   // The first photo is the big one, in the middle when there are three.
   const row = ids.length === 3 ? [ids[1]!, ids[0]!, ids[2]!] : ids;
   return (
-    <Squish button hint={people.length > 0 ? `Shared album from ${names(people)}` : 'Shared album'} onPress={onPress} style={[s.card, { backgroundColor: color }]}>
+    <View>
+      {ids[0] ? <View pointerEvents="none" style={[s.glow, { opacity: dark ? 0.17 : 0.3 }]}><Pic blur={60} id={ids[0]} style={StyleSheet.absoluteFill} /></View> : null}
+      <Glass clear press style={s.card}>
+        <Pressable accessibilityHint={people.length > 0 ? `Shared album from ${names(people)}` : 'Shared album'} accessibilityRole="button" onPress={onPress} style={s.inside}>
       <View style={s.head}>
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={2} style={s.title}>{album.title}</Text>
           <Text style={s.count}>{day} · {countOf(album)}</Text>
         </View>
-        {people.length === 0 ? <View style={s.empty}><Icon name="photo.badge.plus" size={21} color={colors.paperInk} /></View> : null}
-        <View style={{ flexDirection: 'row' }}>{people.slice(0, 4).map((id, i) => <View key={id} style={{ marginLeft: i ? -8 : 0 }}><Who id={id} size={30} /></View>)}</View>
+        {people.length === 0 ? <View style={s.empty}><Icon name="photo.badge.plus" size={21} color={colors.ink} /></View> : null}
+        <View style={{ flexDirection: 'row' }}>{people.slice(0, 4).map((id, i) => <View key={id} style={{ marginLeft: i ? -7 : 0 }}><Who id={id} size={26} /></View>)}</View>
       </View>
       {ids.length > 0 ? (
         <View style={s.row}>
           {row.map((id, i) => {
-            const size = id === ids[0] ? 142 : 104;
+            const size = id === ids[0] ? 148 : 106;
             return (
               <View key={id} style={{ height: size, marginLeft: i ? -5 : 0, width: size }}>
                 <Pic id={id} style={{ borderRadius: size, bottom: '4%', left: '4%', position: 'absolute', right: '4%', top: '4%' }} />
@@ -60,15 +62,19 @@ function AlbumCard({ album, color, onPress }: { album: Album; color: string; onP
           })}
         </View>
       ) : null}
-    </Squish>
+        </Pressable>
+      </Glass>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  card: { borderCurve: 'continuous', borderRadius: 28, gap: 14, overflow: 'hidden', padding: 18 },
+  card: { borderCurve: 'continuous', borderRadius: 32 },
+  glow: { ...StyleSheet.absoluteFill, borderCurve: 'continuous', borderRadius: 32, overflow: 'hidden' },
+  inside: { gap: 16, padding: 18 },
   head: { alignItems: 'flex-start', flexDirection: 'row', gap: 12 },
-  title: { color: colors.paperInk, fontSize: 24, fontWeight: '700', letterSpacing: -0.7, lineHeight: 28 },
-  count: { color: colors.onPaper, fontSize: 15, fontWeight: '500' },
+  title: { color: colors.ink, fontSize: 21, fontWeight: '600', letterSpacing: -0.5, lineHeight: 26 },
+  count: { color: colors.ink, fontSize: 14, opacity: 0.8 },
   row: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center' },
-  empty: { alignItems: 'center', backgroundColor: 'rgba(23,19,27,0.08)', borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
+  empty: { alignItems: 'center', backgroundColor: colors.wash, borderRadius: 22, height: 44, justifyContent: 'center', width: 44 },
 });
