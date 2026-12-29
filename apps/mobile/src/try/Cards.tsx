@@ -1,6 +1,7 @@
 // TRIAL: the four shapes a post can have. You should know which is which before reading a word.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatClock, fromDateString } from '@/events/rules';
+import { Pops, Squish, useCardLook } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -14,22 +15,24 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   const { go } = useGo();
   const day = fromDateString(post.date!);
   const word = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString('en-US', options).toUpperCase();
+  const candy = useCardLook() === 'candy';
   const going = post.going.includes(ME);
   const unsure = post.unsure.includes(ME);
   const answer = (key: 'going' | 'unsure') => editPost(room.id, post.id, (p) => { const on = !p[key].includes(ME); return { ...p, going: toggle(p.going, key === 'going' && on), unsure: toggle(p.unsure, key === 'unsure' && on) }; });
   return (
-    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
+    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
       <Paper bubble={room} />
-      <View style={s.date}><Text style={s.dow}>{word({ weekday: 'short' })}</Text><Text style={s.num}>{day.getDate()}</Text><Text style={s.dow}>{word({ month: 'short' })}</Text></View>
+      <View style={[s.date, candy && s.sticker]}><Text style={[s.dow, candy && s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, candy && s.dark]}>{day.getDate()}</Text><Text style={[s.dow, candy && s.dark]}>{word({ month: 'short' })}</Text></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={s.plan}>{post.title}</Text>
         <Text style={s.sub}>{[formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
-          <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => answer('going')} quiet={unsure} />
-          <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => answer('unsure')} quiet={!unsure} />
+          <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => answer('going')} quiet={unsure} veil />
+          <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => answer('unsure')} quiet={!unsure} veil />
         </View>
       </View>
-    </Pressable>
+      <Pops seed={post.id} />
+    </Squish>
   );
 }
 
@@ -119,6 +122,8 @@ export function Photos({ ids }: { ids: string[] }) {
 const s = StyleSheet.create({
   ticket: { borderRadius: 26, flexDirection: 'row', gap: 18, overflow: 'hidden', padding: 18 },
   date: { alignItems: 'center', justifyContent: 'center', width: 50 },
+  sticker: { alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 18, height: 96, transform: [{ rotate: '-7deg' }], width: 68 },
+  dark: { color: '#17131b' },
   dow: { color: colors.onPaper, fontSize: 13, fontWeight: '700', letterSpacing: 0.6 },
   num: { color: colors.ink, fontSize: 42, fontWeight: '700', letterSpacing: -1.5, lineHeight: 46 },
   plan: { color: colors.ink, fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },

@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Appearance } from 'react-native';
 import { useAccount } from '@/account/AccountProvider';
+import { setCardLook } from '@/looks/cardLook';
 import { themeOf } from '@/looks/looks';
 import { AlbumPage } from '@/try/AlbumPage';
 import { Front } from '@/try/Front';
@@ -17,6 +18,9 @@ export default function Try() {
   useEffect(() => {
     if (p.mode) Appearance.setColorScheme(p.mode as 'dark');
   }, [p.mode]);
+  useEffect(() => {
+    if (p.card) setCardLook(p.card as 'soap');
+  }, [p.card]);
   const { account } = useAccount();
   const own = account?.bubbles.find((bubble) => bubble.id === p.id);
   const room: Room = own ? { id: own.id, name: own.name, look: own.look, theme: themeOf(own.id, own.look) } : ROOMS.friends!;

@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { filmOf, nameFont } from '@/looks/looks';
 import { Drift } from '@/looks/Drift';
+import { Pops, Squish, useCardLook } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -52,17 +53,19 @@ export function LoreTab({ data, room, onNewAlbum }: { data: Data; room: Room; on
 }
 
 function Quote({ line, room }: { line: Line; room: Room }) {
+  const look = useCardLook();
   const words = line.by ? `“${line.text}”` : line.text;
   const remove = () => menu([{ label: 'Take it out of Lore', danger: true, run: () => change(room.id, (d) => ({ ...d, lines: d.lines.filter((l) => l.id !== line.id) })) }]);
   return (
-    <Pressable accessibilityHint="Hold to take it out" onLongPress={remove} style={s.quote}>
-      <Paper bubble={room} />
+    <Squish button hint="Hold to take it out" onLongPress={remove} style={[s.quote, look === 'candy' && { transform: [{ rotate: line.text.length % 2 ? '-1.6deg' : '1.6deg' }] }]}>
+      <Paper bubble={room} kind="lore" />
       <Text style={[{ color: colors.ink }, nameFont('classic', words.length > 70 ? 24 : 32)]}>{words}</Text>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
         {line.by ? <Who name={line.by} size={24} /> : null}
-        <Text style={[t.said, { color: colors.onPaper }]}>{line.by ? <Text style={{ color: colors.ink, fontWeight: '700' }}>{line.by}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
+        <Text style={[t.said, { color: colors.onPaper }, look === 'pop' && { maxWidth: '72%' }]}>{line.by ? <Text style={{ color: colors.ink, fontWeight: '700' }}>{line.by}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
       </View>
-    </Pressable>
+      <Pops seed={line.id} />
+    </Squish>
   );
 }
 

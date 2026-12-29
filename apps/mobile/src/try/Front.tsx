@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fromDateString } from '@/events/rules';
+import { CARD_LOOKS, setCardLook, type CardLook } from '@/looks/cardLook';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -37,6 +38,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
   const settings = () =>
     menu(
       [
+        { label: 'Try other cards', run: () => menu((Object.keys(CARD_LOOKS) as CardLook[]).map((key) => ({ label: CARD_LOOKS[key], run: () => setCardLook(key) })), 'What cards are made of') },
         { label: 'Clear everything and start empty', danger: true, run: () => Alert.alert('Start empty?', 'This clears the trial posts in this bubble, yours too.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: () => startEmpty(room.id) }]) },
         { label: 'Bring the examples back', run: () => Alert.alert('Bring the examples back?', 'This replaces what is in this bubble now.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Replace', onPress: () => bringBack(room.id) }]) },
       ],

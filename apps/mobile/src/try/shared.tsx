@@ -8,7 +8,7 @@ import { Icon } from '@/ui/Icon';
 import { Who } from './parts';
 import { ME, removePost, type Post, type Reply } from './store';
 
-export type Params = { id?: string; s?: string; k?: string; x?: string; y?: string; mode?: string };
+export type Params = { id?: string; s?: string; k?: string; x?: string; y?: string; mode?: string; card?: string };
 
 export function useGo() {
   const router = useRouter();

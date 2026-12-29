@@ -42,9 +42,9 @@ export function Page({ theme, children }: { theme: Theme; children: ReactNode })
   );
 }
 
-export function Tap({ label, icon, quiet, onPress, wide, off }: { label: string; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
+export function Tap({ label, icon, quiet, veil, onPress, wide, off }: { label: string; veil?: boolean; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.tap, quiet && s.quiet, wide && { flex: 1 }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.tap, quiet && (veil ? s.veil : s.quiet), wide && { flex: 1 }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
       {icon ? <Icon name={icon} size={16} color={quiet ? colors.ink : colors.onBrand} /> : null}
       <Text numberOfLines={1} style={[s.tapText, quiet && { color: colors.ink }]}>{label}</Text>
     </Pressable>
@@ -84,5 +84,6 @@ export function Slide({ value, onChange, theme }: { value: number; onChange(n: n
 const s = StyleSheet.create({
   tap: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 21, flexDirection: 'row', gap: 7, justifyContent: 'center', minHeight: 42, paddingHorizontal: 18 },
   quiet: { backgroundColor: colors.wash },
+  veil: { backgroundColor: colors.veil },
   tapText: { color: colors.onBrand, fontSize: 15, fontWeight: '700' },
 });
