@@ -16,13 +16,11 @@ export const THEMES: Theme[] = [
 export const NAME_STYLES: { key: NameStyle; label: string }[] = [
   { key: 'clean', label: 'Clean' },
   { key: 'poster', label: 'Poster' },
-  { key: 'classic', label: 'Classic' },
 ];
 
-/** Typefaces every iPhone has, so a name looks the same for everyone. */
+/** Typefaces every iPhone has, so a name looks the same for everyone. `classic` is no longer offered; bubbles that had it are plain. */
 export function nameFont(style: NameStyle, size: number): TextStyle {
   if (style === 'poster') return { fontFamily: 'AvenirNextCondensed-Heavy', fontSize: size * 1.16, letterSpacing: -0.3 };
-  if (style === 'classic') return { fontFamily: 'Didot-Bold', fontSize: size, letterSpacing: -0.3 };
   return { fontSize: size, fontWeight: '700', letterSpacing: -0.6 };
 }
 

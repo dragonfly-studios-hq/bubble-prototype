@@ -1182,6 +1182,38 @@ export const mutedBubbles = z.array(id);
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
+/** A bubble's own page, in one read. Everyone is an id; `people` has the names, including those who left. */
+export const frontPost = z.object({
+  id,
+  kind: z.enum(['tea', 'rec', 'plan']),
+  by: id,
+  at: timestamp,
+  title: z.string(),
+  body: z.string(),
+  photos: z.array(z.string()),
+  thingId: id.nullable(),
+  canRemove: z.boolean(),
+  loves: z.array(id),
+  replies: z.array(z.object({ id, by: id, text: z.string() })),
+  plan: z.object({ eventId: id, date: z.string(), time: z.string(), place: z.string(), going: z.array(id), unsure: z.array(id) }).nullable(),
+});
+export const front = z.object({
+  people: z.array(z.object({ id, name: z.string(), here: z.boolean() })),
+  posts: z.array(frontPost),
+  things: z.array(
+    z.object({ id, list: z.string(), title: z.string(), by: id.nullable(), photo: z.string().nullable(), scores: z.array(z.object({ by: id, n: z.number(), text: z.string() })), wants: z.array(id) }),
+  ),
+  albums: z.array(z.object({ id, title: z.string(), at: timestamp, canRename: z.boolean(), photos: z.array(attachment.extend({ by: id, at: timestamp })) })),
+  lines: z.array(z.object({ id, text: z.string(), by: id.nullable(), story: z.string(), at: timestamp, canRemove: z.boolean() })),
+});
+/** The one card under your bubbles: the newest post, or an old album when it has been quiet. */
+export const frontCard = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('post'), bubbleId: id, name: z.string(), post: frontPost, photo: z.string().nullable(), score: z.number().nullable() }),
+  z.object({ kind: z.literal('album'), bubbleId: id, albumId: id, title: z.string(), at: timestamp, photo: z.string(), people: z.array(z.object({ id, name: z.string() })) }),
+]);
+export const headline = z.string().trim().min(1, 'Write a headline.').max(120, 'Use up to 120 characters for the headline.');
+export const FRONT_PHOTOS = 10;
+
 export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore', 'down', 'merge']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
@@ -1243,6 +1275,9 @@ export type Notification = z.infer<typeof notification>;
 export type NotificationKind = z.infer<typeof notificationKind>;
 export type NotificationList = z.infer<typeof notificationList>;
 export type NotificationListCursor = z.infer<typeof notificationListCursor>;
+export type Front = z.infer<typeof front>;
+export type FrontPost = z.infer<typeof frontPost>;
+export type FrontCard = z.infer<typeof frontCard>;
 export type LiveScope = z.infer<typeof liveScope>;
 export type LiveSignal = z.infer<typeof liveSignal>;
 export type Home = z.infer<typeof home>;

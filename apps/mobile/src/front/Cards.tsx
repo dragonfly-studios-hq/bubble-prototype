@@ -1,4 +1,6 @@
-// TRIAL: the four shapes a post can have. You should know which is which before reading a word.
+// The four shapes a post can have. You should know which is which before reading a word.
+import type { ReportTarget } from '@bubble/shared';
+import { createContext, use } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { formatClock, fromDateString } from '@/events/rules';
 import { Pops, Squish, useCardLook } from '@/looks/cardLook';
@@ -8,27 +10,31 @@ import { Icon } from '@/ui/Icon';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
-import { ago, editItem, editPost, ME, names, scoreOf, toggle, type Data, type Post } from './store';
+import { ago, answer, heart, ME, nameOf, names, scoreText, want, type Data, type Post } from './store';
+
+/** Opens the report form. The screen the cards are on holds it. */
+export const Report = createContext<(target: ReportTarget) => void>(() => undefined);
 
 /** A plan is a ticket: a date you can answer. */
 export function Ticket({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
-  const { go } = useGo();
+  const moves = useGo();
+  const { go } = moves;
+  const report = use(Report);
   const day = fromDateString(post.date!);
   const word = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString('en-US', options).toUpperCase();
   const candy = useCardLook() === 'candy';
   const going = post.going.includes(ME);
   const unsure = post.unsure.includes(ME);
-  const answer = (key: 'going' | 'unsure') => editPost(room.id, post.id, (p) => { const on = !p[key].includes(ME); return { ...p, going: toggle(p.going, key === 'going' && on), unsure: toggle(p.unsure, key === 'unsure' && on) }; });
   return (
-    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
+    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
       <Paper bubble={room} />
       <View style={[s.date, candy && s.sticker]}><Text style={[s.dow, candy && s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, candy && s.dark]}>{day.getDate()}</Text><Text style={[s.dow, candy && s.dark]}>{word({ month: 'short' })}</Text></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={s.plan}>{post.title}</Text>
         <Text style={s.sub}>{[formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
-          <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => answer('going')} quiet={unsure} veil />
-          <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => answer('unsure')} quiet={!unsure} veil />
+          <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => void answer(room.id, post, 'going')} quiet={unsure} veil />
+          <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => void answer(room.id, post, 'unsure')} quiet={!unsure} veil />
         </View>
       </View>
       <Pops seed={post.id} />
@@ -38,23 +44,25 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
 
 /** Tea is somebody talking: their words, huge, on their own color. */
 export function Tea({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
-  const { go } = useGo();
+  const moves = useGo();
+  const { go } = moves;
+  const report = use(Report);
   const dark = useColorScheme() === 'dark';
   const candy = useCardLook() === 'candy';
   const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
   const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
-    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
+    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
       {!candy && on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
-      <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
+      <View style={s.by}><Who id={post.by} size={30} /><Text style={[t.name, { color: on }]}>{nameOf(post.by)}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
       <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
-        <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => editPost(room.id, post.id, (p) => ({ ...p, loves: toggle(p.loves) }))} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
+        <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => void heart(room.id, post)} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
         <View style={s.act}><Icon name="bubble.left" size={19} color={on} /><Text style={[s.count, { color: on }]}>{post.replies.length || ''}</Text></View>
-        {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{post.replies.at(-1)!.by}</Text>  {post.replies.at(-1)!.text}</Text> : null}
+        {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{nameOf(post.replies.at(-1)!.by)}</Text>  {post.replies.at(-1)!.text}</Text> : null}
       </View>
     </Pressable>
   );
@@ -62,7 +70,9 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
 
 /** A rec is a thing, not a person talking: its picture, its name, its score, and what you can do about it. */
 export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }) {
-  const { go } = useGo();
+  const moves = useGo();
+  const { go } = moves;
+  const report = use(Report);
   const item = data.items.find((i) => i.id === post.itemId);
   if (!item) return null;
   const photo = post.photos[0] ?? item.photo;
@@ -70,7 +80,7 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
   const wanted = item.want.includes(ME);
   const open = (k?: string) => go({ s: 'item', x: item.id, k });
   return (
-    <Pressable accessible={false} onLongPress={() => postMenu(room.id, post, go)} onPress={() => open()} style={s.rec}>
+    <Pressable accessible={false} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => open()} style={s.rec}>
       {photo ? <Pic id={photo} style={{ height: 210, width: '100%' }} /> : null}
       <View style={{ gap: 12, padding: 18 }}>
         <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 14 }}>
@@ -78,12 +88,12 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
             <View style={[s.by, { gap: 6 }]}><Icon name={sortOf(item.list).icon} size={15} /><Text style={t.when}>{item.list}</Text></View>
             <Text style={s.title}>{item.title}</Text>
           </View>
-          <Text style={s.points}>{(scoreOf(item) ?? 0).toFixed(1)}</Text>
+          <Text style={s.points}>{scoreText(item)}</Text>
         </View>
-        <Said reply={{ id: '', by: post.by, text: post.body || 'recommends this' }} />
+        <Said reply={{ id: '', by: post.by, text: post.body || (post.by === ME ? 'recommend this' : 'recommends this') }} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Tap icon={mine ? 'checkmark' : undefined} label={mine ? `You gave it ${mine.n.toFixed(1)}` : sortOf(item.list).done} onPress={() => open('rate')} quiet wide />
-          {mine ? null : <Tap icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => editItem(room.id, item.id, (i) => ({ ...i, want: toggle(i.want) }))} quiet wide />}
+          {mine ? null : <Tap icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => void want(room.id, item)} quiet wide />}
         </View>
       </View>
     </Pressable>
@@ -91,16 +101,14 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
 }
 
 /** New photos: the pictures are the post. */
-export function News({ post, data }: { post: Post; data: Data }) {
+export function News({ post }: { post: Post }) {
   const { go } = useGo();
-  const album = data.albums.find((a) => a.id === post.albumId);
-  if (!album || album.photos.length === 0) return null;
-  const added = album.photos.filter((p) => p.by === post.by);
-  if (added.length === 0) return null;
+  const count = post.photos.length;
+  if (count === 0) return null;
   return (
-    <Pressable onPress={() => go({ s: 'album', x: album.id })} style={{ gap: 10, paddingVertical: 6 }}>
-      <Photos ids={added.map((p) => p.src)} />
-      <View style={[s.by, { paddingHorizontal: 6 }]}><Who name={post.by} size={24} /><Text style={t.said}><Text style={{ fontWeight: '700' }}>{post.by}</Text> added {added.length} {added.length === 1 ? 'photo' : 'photos'} to <Text style={{ fontWeight: '700' }}>{album.title}</Text></Text><Text style={t.when}>{ago(post.at)}</Text></View>
+    <Pressable onPress={() => go({ s: 'album', x: post.albumId })} style={{ gap: 10, paddingVertical: 6 }}>
+      <Photos ids={post.photos} />
+      <View style={[s.by, { paddingHorizontal: 6 }]}><Who id={post.by} size={24} /><Text style={t.said}><Text style={{ fontWeight: '700' }}>{nameOf(post.by)}</Text> added {count} {count === 1 ? 'photo' : 'photos'} to <Text style={{ fontWeight: '700' }}>{post.title}</Text></Text><Text style={t.when}>{ago(post.at)}</Text></View>
     </Pressable>
   );
 }

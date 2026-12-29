@@ -230,6 +230,24 @@ export type Database = {
 "leave_bubble":
 { Args: { "p_bubble": string,"p_successor"?: string }; Returns: undefined
                            },
+"get_front":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
+"get_front_card":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"post_to_front":
+{ Args: { "p_bubble": string,"p_headline": string,"p_body": string,"p_request": string,"p_media"?: (string)[],"p_list"?: string,"p_score"?: number }; Returns: string
+                           },
+"score_thing":
+{ Args: { "p_thing": string,"p_score": number,"p_words"?: string }; Returns: undefined
+                           },
+"start_album":
+{ Args: { "p_bubble": string,"p_title": string,"p_time_zone": string,"p_request": string }; Returns: string
+                           },
+"want_thing":
+{ Args: { "p_thing": string,"p_on": boolean }; Returns: undefined
+                           },
 "list_albums":
 { Args: { "p_bubble": string }; Returns: Json
                            },

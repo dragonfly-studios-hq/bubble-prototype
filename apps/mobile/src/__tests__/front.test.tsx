@@ -1,0 +1,151 @@
+import type { Front } from '@bubble/shared';
+import { Alert } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import FrontScreen from '@/app/(signed-in)/front/[id]';
+import { fromServer, ME, names, ranked, scoreOf } from '@/front/store';
+import { uploadAll } from '@/front/upload';
+import { api, media } from '@/lib/supabase';
+import type { PreparedFile } from '@/media/rules';
+
+jest.mock('@/lib/supabase', () => ({
+  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), writeLore: jest.fn() },
+  media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
+}));
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const fade = { duration: () => fade };
+  return { __esModule: true, default: { View }, FadeIn: fade, FadeOut: fade };
+});
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    Redirect: () => null,
+    useLocalSearchParams: () => mockParams,
+    useNavigation: () => ({ setOptions: jest.fn() }),
+    useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: jest.fn() }),
+    useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
+  };
+});
+const B = '00000000-0000-4000-8000-00000000b001';
+const B2 = '00000000-0000-4000-8000-00000000b002';
+const [ANA, BOB, POST, PLAN, EVENT, THING] = [1, 2, 3, 4, 5, 6].map((n) => `00000000-0000-4000-8000-00000000000${n}`) as [string, string, string, string, string, string];
+const mockAna = ANA;
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: mockAna } } }) }));
+jest.mock('@/account/AccountProvider', () => ({
+  useAccount: () => ({ account: { bubbles: ['1', '2'].map((n) => ({ id: `00000000-0000-4000-8000-00000000b00${n}`, name: 'Supper', look: { theme: 'cherry', nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null }, merge: null, members: [] })) } }),
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `11111111-1111-4111-8111-${String((mockIds += 1)).padStart(12, '0')}` }));
+
+const mockApi = jest.mocked(api);
+const mockMedia = jest.mocked(media);
+const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null, ...over });
+const front = (over: Partial<Front> = {}): Front => ({ people: [{ id: ANA, name: 'Ana', here: true }, { id: BOB, name: 'Bob', here: true }], posts: [], things: [], albums: [], lines: [], ...over });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockParams = { id: B };
+  mockApi.getFront.mockResolvedValue(front());
+  mockApi.markBubbleSeen.mockResolvedValue(undefined);
+  mockMedia.signedUrls.mockResolvedValue({});
+});
+
+describe('what the server sends', () => {
+  it('turns whoever is signed in into you, and new photos into one line per person and day', async () => {
+    render(<FrontScreen />);
+    await screen.findByText('Nothing yet');
+    const photo = (n: number, by: string, at: string) => ({ id: `${POST}${n}`, path: `p${n}`, contentType: 'image/jpeg' as const, byteSize: 1, durationMs: null, width: 1, height: 1, by, at });
+    const data = fromServer(front({
+      things: [{ id: THING, list: 'Movies', title: 'Past Lives', by: BOB, photo: null, scores: [{ by: ANA, n: 9, text: '' }, { by: BOB, n: 8, text: '' }], wants: [] }],
+      albums: [{ id: EVENT, title: 'Big Sur', at: '2030-01-01T12:00:00Z', canRename: true, photos: [photo(1, ANA, '2030-01-02T12:00:00Z'), photo(2, ANA, '2030-01-02T12:05:00Z'), photo(3, BOB, '2030-01-02T12:00:00Z')] }],
+    }));
+    expect(data.members).toEqual([ME, BOB]);
+    expect(scoreOf(data.items[0]!)).toBe(8.5);
+    expect(ranked(data.items, 'Movies')).toHaveLength(1);
+    expect(data.posts.map((p) => [p.by, p.photos.length])).toEqual([[ME, 2], [BOB, 1]]);
+    expect(names([BOB, ME])).toBe('You and Bob');
+  });
+});
+
+describe('the page', () => {
+  it('says so when it can’t load, and tries again', async () => {
+    mockParams = { id: B2 };
+    mockApi.getFront.mockRejectedValueOnce(new Error('Network request failed'));
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('Try again'));
+    expect(await screen.findByText('Nothing yet')).toBeTruthy();
+  });
+
+  it('shows a heart right away and takes it back when it doesn’t go through', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea()] }));
+    mockApi.setReaction.mockRejectedValue(new Error('Network request failed'));
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Heart' }));
+    expect(screen.getByRole('button', { name: 'Take back your heart' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Heart' })).toBeTruthy();
+    expect(alert).toHaveBeenCalledWith('That didn’t go through', expect.any(String));
+    alert.mockRestore();
+  });
+
+  it('answers a plan, and a second tap takes the answer back', async () => {
+    const plan = (going: string[]) => tea({ id: PLAN, kind: 'plan', title: 'Dumplings', plan: { eventId: EVENT, date: '2099-01-02', time: '20:00', place: 'Bob’s', going, unsure: [] } });
+    mockApi.getFront.mockResolvedValueOnce(front({ posts: [plan([])] })).mockResolvedValue(front({ posts: [plan([ANA])] }));
+    mockApi.setRsvp.mockResolvedValue({} as never);
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('I’m in'));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenLastCalledWith(EVENT, 'yes'));
+    fireEvent.press(await screen.findByText('You’re in'));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenLastCalledWith(EVENT, null));
+    await act(async () => undefined);
+  });
+});
+
+describe('writing', () => {
+  it('keeps the words on the screen when a post fails, and sends the same request the second time', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockParams = { id: B, s: 'write', k: 'tea' };
+    mockApi.postToFront.mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValueOnce(POST);
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s the tea?'), 'I got the job');
+    fireEvent.press(screen.getByText('Spill it'));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(mockBack).not.toHaveBeenCalled();
+    fireEvent.press(await screen.findByText('Spill it'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    const [first, second] = mockApi.postToFront.mock.calls;
+    expect(second![0]).toEqual(first![0]);
+    expect(first![0]).toMatchObject({ bubbleId: B, headline: 'I got the job', body: '', rec: null });
+    alert.mockRestore();
+  });
+
+  it('makes a real plan and puts you down as going, even with no place yet', async () => {
+    mockParams = { id: B, s: 'write', k: 'plan' };
+    mockApi.createEvent.mockResolvedValue({ id: EVENT } as never);
+    mockApi.setRsvp.mockResolvedValue({} as never);
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s the plan?'), 'Board games');
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(EVENT, 'yes'));
+    expect(mockApi.createEvent).toHaveBeenCalledWith(expect.objectContaining({ note: 'Board games', place: 'Place to be decided', dates: [expect.any(String)] }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('sends only the photos that didn’t make it when trying again', async () => {
+    globalThis.fetch = jest.fn(() => Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) })) as never;
+    const file = (uri: string): PreparedFile => ({ uri, contentType: 'image/jpeg', byteSize: 1, durationMs: null, width: 1, height: 1 });
+    const files = [file('file://a'), file('file://b')];
+    mockApi.beginUpload.mockImplementation(({ requestId }) => Promise.resolve({ mediaId: requestId, path: requestId }) as never);
+    mockMedia.finishUpload.mockResolvedValue(undefined);
+    mockMedia.uploadFile.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValue(undefined);
+    await expect(uploadAll(B, files)).rejects.toThrow();
+    expect(await uploadAll(B, files)).toHaveLength(2);
+    expect(mockApi.beginUpload).toHaveBeenCalledTimes(2);
+    expect(mockMedia.uploadFile).toHaveBeenCalledTimes(3);
+  });
+});

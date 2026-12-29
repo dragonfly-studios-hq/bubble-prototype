@@ -128,7 +128,7 @@ describe('an invitation', () => {
     press('Join');
     await waitFor(() => expect(mockApi.acceptInvite).toHaveBeenCalledWith({ token }));
     await waitFor(() => expect(mockAccount.dismissLink).toHaveBeenCalled());
-    await waitFor(() => expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: 'b1' } }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: 'b1' } }));
     expect(mockAccount.refresh).toHaveBeenCalled();
   });
 

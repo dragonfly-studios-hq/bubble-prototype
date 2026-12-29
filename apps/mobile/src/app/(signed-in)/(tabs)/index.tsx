@@ -22,7 +22,7 @@ import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { Newest } from '@/try/Newest';
+import { Newest } from '@/front/Newest';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -147,7 +147,7 @@ export default function Home() {
               bubbles={ordered}
               pinnedIds={pinnedIds}
               onHold={hold}
-              onOpen={(id) => router.push({ pathname: '/try', params: { id } })}
+              onOpen={(id) => router.push({ pathname: '/front/[id]', params: { id } })}
             />
           ) : null}
 

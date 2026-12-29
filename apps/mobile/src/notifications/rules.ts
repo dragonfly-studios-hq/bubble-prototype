@@ -19,6 +19,7 @@ const who = (n: Notification) => n.actor?.displayName ?? 'Someone';
 const plan = (n: Notification) => n.event?.title ?? 'a get-together';
 const toPlan = (n: Notification): Href => (n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/');
 
+const toPost = (n: Notification): Href => (n.postId ? (n.bubble ? { pathname: '/front/[id]', params: { id: n.bubble.id, s: 'post', x: n.postId } } : { pathname: '/post/[postId]', params: { postId: n.postId } }) : '/');
 const toBubble = (n: Notification): Href => (n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/');
 const toBets = (n: Notification): Href => (n.bubble ? { pathname: '/bets/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/');
 /** 'starts in 2 hours' from a reminder's detail: minutes ('120m'), or the older '1h' and '24h'. */
@@ -51,19 +52,19 @@ export function describeNotification(n: Notification): NotificationLine {
       return {
         title: `${who(n)} replied to you`,
         detail: bubbleName(n),
-        href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
+        href: toPost(n),
       };
     case 'mention':
       return {
         title: `${who(n)} mentioned you in a post`,
         detail: bubbleName(n),
-        href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
+        href: toPost(n),
       };
     case 'reaction':
       return {
         title: `${who(n)} reacted to your ${n.replyId ? 'reply' : 'post'}`,
         detail: bubbleName(n),
-        href: n.postId ? { pathname: '/post/[postId]', params: { postId: n.postId } } : '/',
+        href: toPost(n),
       };
     case 'member_joined':
       return {
@@ -113,7 +114,7 @@ export function describeNotification(n: Notification): NotificationLine {
       return {
         title: `${who(n)} made something you said Lore`,
         detail: bubbleName(n),
-        href: n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id, tab: 'lore' } } : '/',
+        href: n.bubble ? { pathname: '/front/[id]', params: { id: n.bubble.id, s: 'lore' } } : '/',
       };
     case 'bet_said':
       return { title: `${who(n)} says how your bet ended`, detail: bubbleName(n), href: toBets(n) };
@@ -190,7 +191,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'sunday':
       return typeof bubbleId === 'string' ? { pathname: '/sunday/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'lore':
-      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId, tab: 'lore' } } : '/notifications';
+      return typeof bubbleId === 'string' ? { pathname: '/front/[id]', params: { id: bubbleId, s: 'lore' } } : '/notifications';
     case 'bet_said':
     case 'bet_settled':
       return typeof bubbleId === 'string' ? { pathname: '/bets/[bubbleId]', params: { bubbleId } } : '/notifications';

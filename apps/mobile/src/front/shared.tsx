@@ -1,22 +1,27 @@
-// TRIAL: moving between the screens, the bar at the bottom, and styles they share.
+// Moving between a bubble's screens, the bar at the bottom, and styles they share.
+import type { ReportTarget } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Who } from './parts';
-import { ME, removePost, type Post, type Reply } from './store';
+import { Tap, Who } from './parts';
+import { ME, nameOf, removePost, type Post, type Reply } from './store';
 
-export type Params = { id?: string; s?: string; k?: string; x?: string; y?: string; mode?: string; card?: string };
+/** Which screen (s), what kind (k) and which one (x). */
+export type Params = { s?: string; k?: string; x?: string };
 
 export function useGo() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<Params>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   return {
-    go: (params: Params) => router.push({ pathname: '/try', params: id ? { ...params, id } : params }),
+    go: (params: Params) => router.push({ pathname: '/front/[id]', params: { ...params, id } }),
     back: () => (router.canGoBack() ? router.back() : router.replace('/')),
-    chat: () => id && router.push({ pathname: '/feed/[id]', params: { id } }),
+    chat: () => router.push({ pathname: '/feed/[id]', params: { id } }),
+    about: () => router.push({ pathname: '/bubble/[id]', params: { id } }),
+    plan: (eventId: string) => router.push({ pathname: '/event/[eventId]', params: { eventId } }),
+    person: (userId: string) => userId !== ME && router.push({ pathname: '/person/[userId]', params: { userId } }),
   };
 }
 
@@ -26,11 +31,15 @@ export function menu(options: Option[], title?: string) {
   ActionSheetIOS.showActionSheetWithOptions({ title, options: [...options.map((o) => o.label), 'Cancel'], cancelButtonIndex: options.length, ...(danger >= 0 ? { destructiveButtonIndex: danger } : {}) }, (i) => options[i]?.run());
 }
 
-/** Press and hold: keep it as lore, or take your own post down. */
-export function postMenu(room: string, post: Post, go: (p: Params) => void, after?: () => void) {
+/** Press and hold a post for what you can do with it. */
+export function postMenu(room: string, post: Post, { go, plan }: ReturnType<typeof useGo>, report: (target: ReportTarget) => void, after?: () => void) {
+  const { eventId } = post;
   menu([
-    ...(post.kind === 'album' ? [] : [{ label: 'Keep it in Lore', run: () => go({ s: 'line', x: post.title, k: post.by }) }]),
-    ...(post.by === ME ? [{ label: 'Delete', danger: true, run: () => Alert.alert('Delete this post?', 'The replies go with it.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { after?.(); removePost(room, post.id); } }]) }] : []),
+    ...(post.kind === 'rec' && !after ? [{ label: 'Reply', run: () => go({ s: 'post', x: post.id }) }] : []),
+    { label: 'Keep it in Lore', run: () => go({ s: 'line', x: post.title, k: post.by }) },
+    ...(eventId ? [{ label: post.by === ME ? 'Change or cancel the plan' : 'More about the plan', run: () => plan(eventId) }] : []),
+    ...(post.by === ME ? [] : [{ label: 'Report', run: () => report({ postId: post.id }) }]),
+    ...(post.canRemove ? [{ label: 'Delete', danger: true, run: () => Alert.alert('Delete this post?', 'The replies go with it.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { after?.(); void removePost(room, post.id); } }]) }] : []),
   ]);
 }
 
@@ -45,23 +54,25 @@ export const Back = ({ onPress, center }: { onPress(): void; center?: boolean })
 
 export const Said = ({ reply, size = 22 }: { reply: Reply; size?: number }) => (
   <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 9 }}>
-    <Who name={reply.by} size={size} />
-    <Text style={[t.said, { paddingTop: (size - 21) / 2 }]}><Text style={{ fontWeight: '700' }}>{reply.by}</Text>  {reply.text}</Text>
+    <Who id={reply.by} size={size} />
+    <Text style={[t.said, { paddingTop: (size - 21) / 2 }]}><Text style={{ fontWeight: '700' }}>{nameOf(reply.by)}</Text>  {reply.text}</Text>
   </View>
 );
 
 /** A field and a send button. */
-export function SayBar({ hint, onSend }: { hint: string; onSend(text: string): void }) {
+export function SayBar({ hint, onSend }: { hint: string; onSend(text: string): Promise<boolean> }) {
   const [text, setText] = useState('');
   const ready = text.trim().length > 0;
   const send = () => {
     if (!ready) return;
-    onSend(text.trim());
+    const words = text.trim();
     setText('');
+    // Words that didn't make it come back, unless something new is being written.
+    void onSend(words).then((ok) => !ok && setText((now) => now || words));
   };
   return (
     <View style={t.say}>
-      <TextInput accessibilityLabel={hint} multiline onChangeText={setText} placeholder={hint} placeholderTextColor={colors.quiet} style={t.sayInput} value={text} />
+      <TextInput accessibilityLabel={hint} maxLength={1000} multiline onChangeText={setText} placeholder={hint} placeholderTextColor={colors.quiet} style={t.sayInput} value={text} />
       <Pressable accessibilityLabel="Send" accessibilityRole="button" disabled={!ready} hitSlop={6} onPress={send} style={[t.round, !ready && { opacity: 0.3 }]}><Icon name="arrow.up" size={17} color={colors.onBrand} /></Pressable>
     </View>
   );
@@ -92,8 +103,8 @@ export const t = StyleSheet.create({
   none: { alignItems: 'center', gap: 8, paddingHorizontal: 36, paddingTop: 90 },
 });
 
-export const None = ({ title, text }: { title: string; text: string }) => (
-  <View style={t.none}><Text style={t.section}>{title}</Text><Text style={[t.body, { color: colors.quiet, textAlign: 'center' }]}>{text}</Text></View>
+export const None = ({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction?(): void }) => (
+  <View style={t.none}><Text style={t.section}>{title}</Text><Text style={[t.body, { color: colors.quiet, textAlign: 'center' }]}>{text}</Text>{action ? <View style={{ paddingTop: 10 }}><Tap label={action} onPress={onAction} /></View> : null}</View>
 );
 export const Chip = ({ label, on, icon, onPress }: { label: string; on: boolean; icon?: string; onPress(): void }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[t.chip, on && t.chipOn]}>

@@ -20,7 +20,7 @@ import { cardFor } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
+    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'getFrontCard', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -84,6 +84,7 @@ const choose = async (name: string | RegExp, label: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockApi.getFrontCard.mockResolvedValue(null);
   sheet.mockImplementation(() => undefined);
   mockParams = { id: 'b-1', bubbleId: 'b-1' };
   mockAccount = { displayName: 'Ada', bubbles: [bubble()], invitations: [] };

@@ -1,4 +1,4 @@
-// TRIAL: simple word rules standing in for the smart sorting. They only fill in fields the person can change.
+// Simple word rules standing in for the smart sorting. They only fill in fields the person can change.
 export type Kind = 'tea' | 'rec' | 'plan';
 
 const DAYWORD = /\b(tonight|tomorrow|this weekend|next week|(mon|tues|wednes|thurs|fri|satur|sun)days?)\b/i;

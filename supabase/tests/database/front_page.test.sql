@@ -1,0 +1,120 @@
+begin;
+select no_plan();
+
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+create function tests.uid(n int) returns uuid language sql immutable as
+  $$ select ('00000000-0000-4000-8000-00000000000' || n)::uuid $$;
+create function tests.act_as(n int) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', tests.uid(n), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+end $$;
+create function tests.b() returns uuid language sql immutable as $$ select 'b0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.req(n int) returns uuid language sql immutable as $$ select ('10000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
+create function tests.thing(t text) returns uuid language sql stable security definer as $$ select id from bubble_private.things where title = t $$;
+create function tests.front(path text) returns jsonb language sql as $$ select public.get_front(tests.b()) #> path::text[] $$;
+create function tests.count_of(path text) returns int language sql as $$ select jsonb_array_length(tests.front(path)) $$;
+create function tests.block(a int, b int) returns void language sql security definer as
+  $$ insert into bubble_private.blocks (blocker_id, blocked_id) values (tests.uid(a), tests.uid(b)) $$;
+create function tests.photo(n int, who int) returns uuid language sql security definer as
+  $$ insert into bubble_private.media_objects (id, bubble_id, owner_id, content_type, byte_size, state)
+     values (('d0000000-0000-4000-8000-00000000000' || n)::uuid, tests.b(), tests.uid(who), 'image/jpeg', 10, 'ready') returning id $$;
+create function tests.age(d interval) returns void language sql security definer as
+  $$ update bubble_private.posts set created_at = created_at - d; update bubble_private.event_occurrences set starts_at = starts_at - d, local_date = local_date - 30 $$;
+
+-- 1 Ana, 2 Bob, who runs the bubble, and 3 Cara are members. 6 Fay is outside.
+insert into auth.users (id, email, email_confirmed_at)
+  select tests.uid(n), name || '@example.test', now() from (values (1, 'ana'), (2, 'bob'), (3, 'cara'), (6, 'fay')) v(n, name);
+insert into bubble_private.profiles (user_id, display_name)
+  select tests.uid(n), name from (values (1, 'Ana'), (2, 'Bob'), (3, 'Cara'), (6, 'Fay')) v(n, name);
+insert into bubble_private.bubbles (id, name, created_by) values (tests.b(), 'Supper', tests.uid(2));
+insert into bubble_private.members (bubble_id, user_id, role) select tests.b(), tests.uid(n), case n when 2 then 'admin' else 'member' end from generate_series(1, 3) n;
+
+select tests.act_as(6);
+select throws_ok($$ select public.get_front(tests.b()) $$, 'Bubble not found.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Hi', '', tests.req(1)) $$, 'Bubble not found.');
+select throws_ok($$ select public.start_album(tests.b(), 'Hi', 'UTC', tests.req(1)) $$, 'Bubble not found.');
+select throws_ok($$ select * from bubble_private.things $$, '42501');
+select is(public.get_front_card(), null, 'no bubbles, no card');
+select is(has_function_privilege('anon', 'public.get_front(uuid)', 'execute'), false, 'signed-out people read nothing');
+
+select tests.act_as(1);
+select is(tests.count_of('{posts}'), 0, 'a new bubble starts empty');
+select is(public.get_front_card(), null, 'and so does the main page');
+select throws_ok($$ select public.post_to_front(tests.b(), ' ', '', tests.req(1)) $$, 'Use 1–120 characters for the headline.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Past Lives', '', tests.req(1), '{}', 'Movies', 11) $$, 'Choose a score from 0 to 10.');
+select lives_ok($$ select public.post_to_front(tests.b(), 'I got the job', 'Drinks on me.', tests.req(2)) $$);
+select is(public.post_to_front(tests.b(), 'I got the job', 'Drinks on me.', tests.req(2))::text, tests.front('{posts,0,id}') #>> '{}', 'a retry is the same post');
+select is(tests.count_of('{posts}'), 1);
+select is(tests.front('{posts,0,kind}') #>> '{}', 'tea');
+select lives_ok($$ select public.post_to_front(tests.b(), 'Past Lives', 'Cried.', tests.req(3), '{}', 'Movies', 9) $$);
+select is(public.get_front_card() #>> '{post,title}', 'Past Lives', 'the newest thing is on the main page');
+
+select tests.act_as(3);
+select lives_ok($$ select public.want_thing(tests.thing('Past Lives'), true) $$);
+select is(tests.count_of('{things,0,wants}'), 1);
+select lives_ok($$ select public.post_to_front(tests.b(), 'past lives', '', tests.req(4), '{}', 'movies', 8) $$);
+select is(tests.count_of('{things}'), 1, 'the same thing is on the list once, however it is typed');
+select is(tests.count_of('{things,0,scores}'), 2);
+select is(tests.count_of('{things,0,wants}'), 0, 'having done it, you no longer want to');
+select lives_ok($$ select public.score_thing(tests.thing('Past Lives'), 7.5, 'Slow') $$);
+select is(tests.count_of('{things,0,scores}'), 2, 'a second score replaces the first');
+select is((public.get_front_card() ->> 'score')::numeric, 8.3, 'the score is everyone together');
+select throws_ok($$ select public.delete_post((select (x ->> 'id')::uuid from jsonb_array_elements(tests.front('{posts}')) x where x ->> 'title' = 'I got the job')) $$,
+  'Only the author or a bubble admin can delete a post.');
+
+select tests.act_as(6);
+select throws_ok($$ select public.score_thing(tests.thing('Past Lives'), 1) $$, 'That isn’t on the list any more.');
+select throws_ok($$ select public.want_thing(tests.thing('Past Lives'), true) $$, 'That isn’t on the list any more.');
+
+-- Taking a rec down.
+select tests.act_as(1);
+select lives_ok($$ select public.post_to_front(tests.b(), 'Alone', '', tests.req(5), '{}', 'Books', 5) $$);
+select lives_ok($$ select public.delete_post((tests.front('{posts,0,id}') #>> '{}')::uuid) $$);
+select is(tests.thing('Alone'), null, 'a thing only you scored leaves with your post');
+select lives_ok($$ select public.delete_post((select (x ->> 'id')::uuid from jsonb_array_elements(tests.front('{posts}')) x where x ->> 'title' = 'Past Lives' and x ->> 'by' = tests.uid(1)::text)) $$);
+select isnt(tests.thing('Past Lives'), null, 'one others scored stays');
+
+-- Photos have to be yours, and finished.
+select throws_ok($$ select public.post_to_front(tests.b(), 'Look', '', tests.req(6), array[tests.photo(1, 3)]) $$, 'Choose files that finished uploading.');
+select lives_ok($$ select public.post_to_front(tests.b(), 'Look', '', tests.req(7), array[tests.photo(2, 1)]) $$);
+select is(tests.count_of('{posts,0,photos}'), 1);
+
+-- Plans.
+select lives_ok($$ select public.create_event(tests.b(), 'Dumplings', 'in_person', 'UTC', '20:00', array[(now() at time zone 'UTC')::date + 2], tests.req(8), 'Bring a drink', 'Ana’s') $$);
+select is(tests.front('{posts,0,kind}') #>> '{}', 'plan');
+select lives_ok($$ select public.set_rsvp((tests.front('{posts,0,plan,eventId}') #>> '{}')::uuid, 'yes') $$);
+select is(tests.front('{posts,0,plan,going,0}') #>> '{}', tests.uid(1)::text);
+select is(tests.front('{posts,0,body}') #>> '{}', 'Bring a drink');
+
+-- Albums.
+select lives_ok($$ select public.start_album(tests.b(), 'Big Sur', 'UTC', tests.req(9)) $$);
+select is(tests.front('{albums,0,title}') #>> '{}', 'Big Sur');
+select is((public.list_upcoming_plans() ->> 'total')::int, 1, 'an album is not a plan');
+reset role;
+select is((select count(*)::int from bubble_private.notifications where user_id = tests.uid(2) and kind = 'event_created'), 1, 'so only the plan is announced');
+select tests.act_as(1);
+select lives_ok($$ select public.add_event_media((tests.front('{albums,0,id}') #>> '{}')::uuid, array[tests.photo(3, 1)], tests.req(10)) $$);
+select is(tests.count_of('{albums,0,photos}'), 1);
+select lives_ok($$ select public.write_lore(tests.b(), 'There in five', tests.uid(3), 'Took an hour', tests.req(11)) $$);
+select is(tests.front('{lines,0,by}') #>> '{}', tests.uid(3)::text);
+
+-- Blocking hides both ways.
+reset role;
+select tests.block(3, 1);
+select tests.act_as(3);
+select is((select count(*)::int from jsonb_array_elements(tests.front('{posts}')) x where x ->> 'by' = tests.uid(1)::text), 0, 'nothing from someone you blocked');
+select is(tests.count_of('{things,0,scores}'), null, 'or that they put on a list');
+select is((select count(*)::int from jsonb_array_elements(tests.front('{people}')) x where x ->> 'id' = tests.uid(1)::text), 0);
+reset role;
+delete from bubble_private.blocks;
+
+-- When nothing is new, a memory.
+select tests.age('30 days');
+select tests.act_as(2);
+select is(public.get_front_card() ->> 'kind', 'album');
+select is(public.get_front_card() ->> 'title', 'Big Sur');
+
+select * from finish();
+rollback;

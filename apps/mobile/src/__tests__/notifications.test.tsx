@@ -60,7 +60,7 @@ describe('what a notification says and where it leads', () => {
     expect(describeNotification(base)).toMatchObject({
       title: 'Cara replied to you',
       detail: 'Book club',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(describeNotification(note({ kind: 'message', postId: null, threadId: 't1' }))).toMatchObject({
       title: 'Cara sent you a message',
@@ -83,11 +83,11 @@ describe('what a notification says and where it leads', () => {
   it('describes reactions, newcomers and new gatherings', () => {
     expect(describeNotification(note({ kind: 'reaction' }))).toMatchObject({
       title: 'Cara reacted to your reply',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(describeNotification(note({ kind: 'mention' }))).toMatchObject({
       title: 'Cara mentioned you in a post',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(pushDestination({ kind: 'mention' })).toBe('/notifications');
     expect(describeNotification(note({ kind: 'reaction', replyId: null })).title).toBe('Cara reacted to your post');
@@ -139,7 +139,7 @@ describe('notifications screen', () => {
     render(<Notifications />);
     fireEvent.press(await screen.findByLabelText('Unread, Cara replied to you, Book club'));
     expect(mockApi.markNotificationsRead).toHaveBeenCalledWith(['n1']);
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p1' } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } });
     // Compared as a boolean: printing a whole element on the first try can use up the wait on a busy computer.
     await waitFor(() => expect(screen.queryByText('Mark all as read') === null).toBe(true));
   });

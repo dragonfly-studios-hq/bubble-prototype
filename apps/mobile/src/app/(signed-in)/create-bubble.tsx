@@ -91,14 +91,14 @@ export default function CreateBubble() {
       const sent = await invite(bubbleId, [...chosen.values()], wantLink);
       await refresh();
       if (sent.failed.length === 0 && !sent.token && !sent.linkProblem) {
-        router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
+        router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
       } else {
         setOutcome({ bubbleId, ...sent });
       }
     });
   }
 
-  const open = (bubbleId: string) => router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
+  const open = (bubbleId: string) => router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
 
   if (outcome) {
     const { bubbleId, failed, token, linkProblem } = outcome;

@@ -159,9 +159,9 @@ describe('titles rules', () => {
   it('leads from an alert to the right place', () => {
     const base = { id: 'n', createdAt: '', readAt: null, detail: null, postId: null, replyId: null, threadId: null, invitationId: null, actor: ANA, bubble: { id: 'b-1', name: 'Supper' }, event: null };
     expect(describeNotification({ ...base, kind: 'sunday' } as Notification)).toMatchObject({ title: 'Sunday’s results are in', detail: 'Supper', href: { pathname: '/sunday/[bubbleId]' } });
-    expect(describeNotification({ ...base, kind: 'lore' } as Notification)).toMatchObject({ title: 'Ana made something you said Lore', href: { params: { tab: 'lore' } } });
+    expect(describeNotification({ ...base, kind: 'lore' } as Notification)).toMatchObject({ title: 'Ana made something you said Lore', href: { params: { s: 'lore' } } });
     expect(pushDestination({ kind: 'sunday', bubbleId: 'b-1' })).toEqual({ pathname: '/sunday/[bubbleId]', params: { bubbleId: 'b-1' } });
-    expect(pushDestination({ kind: 'lore', bubbleId: 'b-1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b-1', tab: 'lore' } });
+    expect(pushDestination({ kind: 'lore', bubbleId: 'b-1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b-1', s: 'lore' } });
     expect(pushDestination({ kind: 'sunday' })).toBe('/notifications');
     expect([asTab('lore'), asTab('posts'), asTab('nope'), asTab(undefined)]).toEqual(['lore', 'posts', 'chat', 'chat']);
   });

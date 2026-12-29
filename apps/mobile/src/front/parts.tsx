@@ -1,41 +1,47 @@
-// TRIAL: the pieces the new bubble is drawn with.
-import type { BubbleLook } from '@bubble/shared';
+// The pieces a bubble's own page is drawn with.
+import type { Bubble } from '@bubble/shared';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image as Asset, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import { PLAIN_LOOK, steady, THEMES, type Theme } from '@/looks/looks';
-import { SoapBubble } from '@/looks/SoapBubble';
+import { Pressable, StyleSheet, Text, useColorScheme, View, type GestureResponderEvent } from 'react-native';
+import { steady, type Theme } from '@/looks/looks';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
 import { Avatar, SHADES } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { usePicture } from './pictures';
+import { faceOf } from './store';
 
-export const PHOTOS: Record<string, number> = {
-  s1: require('../../assets/try/s1.jpg'), s2: require('../../assets/try/s2.jpg'), s3: require('../../assets/try/s3.jpg'), s4: require('../../assets/try/s4.jpg'),
-  s5: require('../../assets/try/s5.jpg'), s6: require('../../assets/try/s6.jpg'), s7: require('../../assets/try/s7.jpg'), s8: require('../../assets/try/s8.jpg'),
-  s9: require('../../assets/try/s9.jpg'), s10: require('../../assets/try/s10.jpg'), s11: require('../../assets/try/s11.jpg'),
-  falls: require('../../assets/try/falls.jpg'), dune: require('../../assets/try/dune.jpg'), disc: require('../../assets/try/disc.jpg'),
-};
+/** The bubble a page belongs to. */
+export type Room = Bubble & { theme: Theme };
 
-export type Room = { name: string; theme: Theme; look: BubbleLook; id: string; photo?: string };
-const room = (id: string, name: string, key: string, photo?: string): Room => ({ id, name, photo, theme: THEMES.find((t) => t.key === key)!, look: { ...PLAIN_LOOK, theme: key as 'cherry', cover: photo ? 'photo' : null } });
-export const ROOMS: Record<string, Room> = {
-  friends: room('fifth', 'Fifth Floor', 'cherry', 'disc'),
-  parents: room('maple', 'Maple Street Parents', 'butter'),
-  league: room('league', 'Sunday League', 'moss'),
-};
-
-const SEEDS: Record<string, string> = { Mira: '1', Dev: '2', Zoe: '4', Theo: '6', Kabir: '5', You: '3' };
 /** Each person's candy color, in the order of the avatar shades, so a tea matches the face on it: light mode first, then dark. */
-const TEAS: [string, string][] = [['#ffc7e3', '#a82a72'], ['#bfdcff', '#2450b4'], ['#b5ebe3', '#0c6a60'], ['#ffc9cf', '#b0263f'], ['#dccfff', '#6242c4'], ['#cdeeb4', '#35701f'], ['#ffe59a', '#7a5600']];
-export const teaOf = (name: string, dark: boolean) => TEAS[steady(SEEDS[name] ?? name) % SHADES.length]![dark ? 1 : 0];
-export const Who = ({ name, size = 34 }: { name: string; size?: number }) => <Avatar initial={initialOf(name)} seed={SEEDS[name] ?? name} size={size} />;
-export const Pic = ({ id, style }: { id: string; style: object }) => <Image contentFit="cover" source={PHOTOS[id] ?? { uri: id }} style={style} />;
-export const Ball = ({ of, size }: { of: Room; size: number }) => <SoapBubble bubble={of} size={size} photoUri={of.photo ? Asset.resolveAssetSource(PHOTOS[of.photo]!)?.uri : undefined} />;
+export const TEAS: [string, string][] = [['#ffc7e3', '#a82a72'], ['#bfdcff', '#2450b4'], ['#b5ebe3', '#0c6a60'], ['#ffc9cf', '#b0263f'], ['#dccfff', '#6242c4'], ['#cdeeb4', '#35701f'], ['#ffe59a', '#7a5600']];
+export const candyOf = (userId: string, dark: boolean) => TEAS[steady(userId) % SHADES.length]![dark ? 1 : 0];
+export const teaOf = (id: string, dark: boolean) => candyOf(faceOf(id).seed, dark);
+export function Who({ id, size = 34 }: { id: string; size?: number }) {
+  const { name, seed } = faceOf(id);
+  return <Avatar initial={initialOf(name)} seed={seed} size={size} />;
+}
+/** A picture by where it is kept, or one just picked on this phone. */
+export const Pic = ({ id, style, fit = 'cover' }: { id: string; style: object; fit?: 'cover' | 'contain' }) => <Kept fit={fit} id={id} key={id} style={style} />;
+function Kept({ id, style, fit }: { id: string; style: object; fit: 'cover' | 'contain' }) {
+  const { source, failed } = usePicture(id);
+  return <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit={fit} onError={failed} source={source} style={[fit === 'cover' && { backgroundColor: colors.wash }, style]} transition={120} />;
+}
 
-/** A plain page with a little of the bubble's color at the top. The background is not picked yet, so it stays out of the way. */
+/** Each bubble's own color, clean and flat, behind the top of its page in the light. */
+const TOPS: Record<Theme['key'], string> = { pearl: '#f9c6e6', midnight: '#c2ccff', lagoon: '#a9e8e2', cherry: '#ffb8c8', moss: '#c8edab', butter: '#ffe28c' };
+
+/** The page rising over the bubble's color. In the dark there is no color block, only a little of it at the top. */
+export function Sheet({ theme, head, children }: { theme: Theme; head: ReactNode; children: ReactNode }) {
+  const dark = useColorScheme() === 'dark';
+  if (dark) return <Page theme={theme}>{head}{children}</Page>;
+  return <View style={{ backgroundColor: TOPS[theme.key], flex: 1 }}>{head}<View style={s.sheet}>{children}</View></View>;
+}
+
+/** A plain page with a little of the bubble's color at the top. */
 export function Page({ theme, children }: { theme: Theme; children: ReactNode }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
@@ -85,6 +91,7 @@ export function Slide({ value, onChange, theme }: { value: number; onChange(n: n
 }
 
 const s = StyleSheet.create({
+  sheet: { backgroundColor: colors.canvas, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, marginTop: 14, overflow: 'hidden', paddingTop: 8 },
   tap: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 21, flexDirection: 'row', gap: 7, justifyContent: 'center', minHeight: 42, paddingHorizontal: 18 },
   quiet: { backgroundColor: colors.wash },
   veil: { backgroundColor: colors.veil },

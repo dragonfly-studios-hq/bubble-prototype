@@ -1,4 +1,4 @@
-// TRIAL: one thing on a list. Everyone who has tried it slides once, and the score is all of them together.
+// One thing on a list. Everyone who has tried it slides once, and the score is all of them together.
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,7 +10,7 @@ import { Glass, GlassButton } from './Glass';
 import { Page, Pic, Slide, Tap, Who, wordFor, type Room } from './parts';
 import { sortOf } from './read';
 import { Back, None, t, useGo, type Params } from './shared';
-import { editItem, ME, names, ranked, rate, scoreOf, toggle, useData } from './store';
+import { ME, nameOf, names, ranked, rate, scoreText, useData, want } from './store';
 
 export function ItemPage({ room, id }: { room: Room; id: string }) {
   const inset = useSafeAreaInsets();
@@ -30,7 +30,7 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
   const over = rating && !!item.photo;
   const leave = rating && !asked ? () => setRating(false) : back;
   const save = () => {
-    editItem(room.id, id, (i) => rate(i, value, text.trim()));
+    void rate(room.id, id, value, text.trim());
     setRating(false);
   };
   return (
@@ -40,21 +40,21 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
           <View style={{ paddingHorizontal: 20 }}>
             <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 16, paddingTop: 20 }}>
               <View style={{ flex: 1, gap: 4 }}><Text style={t.when}>No. {place} in {item.list}</Text><Text style={t.big}>{item.title}</Text></View>
-              <Text style={t.huge}>{(scoreOf(item) ?? 0).toFixed(1)}</Text>
+              <Text style={t.huge}>{scoreText(item)}</Text>
             </View>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, paddingBottom: 12, paddingTop: 20 }}>
-              <Who name={item.by} size={30} />
-              <Text style={t.said}><Text style={{ fontWeight: '700' }}>{item.by === ME ? 'Your find.' : `${item.by}’s find.`}</Text> {others.length > 0 ? `${names(others)} rated it too.` : 'Nobody else has rated it yet.'}</Text>
+              {item.by ? <Who id={item.by} size={30} /> : null}
+              <Text style={t.said}><Text style={{ fontWeight: '700' }}>{item.by === ME ? 'Your find.' : item.by ? `${nameOf(item.by)}’s find.` : 'On the list.'}</Text> {others.length > 0 ? `${names(others)} rated it too.` : 'Nobody else has rated it yet.'}</Text>
             </View>
             {item.ratings.map((r, i) => (
               <View key={r.by} style={[t.row, i > 0 && t.rule, { paddingVertical: 14 }]}>
-                <Who name={r.by} size={36} />
-                <View style={{ flex: 1, gap: 2 }}><Text style={t.name}>{r.by}</Text><Text style={t.said}>{r.text || wordFor(r.n)}</Text></View>
+                <Who id={r.by} size={36} />
+                <View style={{ flex: 1, gap: 2 }}><Text style={t.name}>{nameOf(r.by)}</Text><Text style={t.said}>{r.text || wordFor(r.n)}</Text></View>
                 <Text style={t.score}>{r.n.toFixed(1)}</Text>
               </View>
             ))}
             {item.want.length > 0 ? <Text style={[t.when, { paddingTop: 12 }]}>{names(item.want)} {item.want.length === 1 && !wanted ? 'wants' : 'want'} to</Text> : null}
-            {replies.map((r) => <View key={r.id} style={{ flexDirection: 'row', gap: 9, paddingTop: 16 }}><Who name={r.by} size={24} /><Text style={t.said}><Text style={{ fontWeight: '700' }}>{r.by}</Text>  {r.text}</Text></View>)}
+            {replies.map((r) => <View key={r.id} style={{ flexDirection: 'row', gap: 9, paddingTop: 16 }}><Who id={r.by} size={24} /><Text style={t.said}><Text style={{ fontWeight: '700' }}>{nameOf(r.by)}</Text>  {r.text}</Text></View>)}
           </View>
         </ScrollView>
       {over ? (
@@ -79,7 +79,7 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
           ) : (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable accessibilityRole="button" onPress={() => setRating(true)} style={({ pressed }) => [{ alignItems: 'center', backgroundColor: colors.brand, borderRadius: 26, flex: 1, height: 52, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}><Text style={{ color: colors.onBrand, fontSize: 17, fontWeight: '600' }}>{sortOf(item.list).done}</Text></Pressable>
-              <View style={{ flex: 1 }}><GlassButton icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => editItem(room.id, id, (i) => ({ ...i, want: toggle(i.want) }))} size={52} text={wanted ? 'Saved' : 'Want to'} /></View>
+              <View style={{ flex: 1 }}><GlassButton icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => void want(room.id, item)} size={52} text={wanted ? 'Saved' : 'Want to'} /></View>
             </View>
           )}
         </View>

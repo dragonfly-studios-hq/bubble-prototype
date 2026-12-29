@@ -818,6 +818,29 @@ export function createApi(client: RpcClient) {
       ),
     /** The uploader, the organizer or a bubble admin can remove a picture. */
     removeEventMedia: async (mediaId: string) => call('remove_event_media', { p_media: mediaId }, s.eventDetail),
+    /** Everything on a bubble's own page. */
+    getFront: async (bubbleId: string) => call('get_front', { p_bubble: parseInput(z.guid(), bubbleId) }, s.front),
+    getFrontCard: async () => call('get_front_card', {}, s.frontCard.nullable()),
+    /** Tea, or a rec when it has a list and a score. Pass the same requestId when retrying. Returns the post's id. */
+    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { list: string; score: number } | null; requestId: string }) =>
+      call(
+        'post_to_front',
+        {
+          p_bubble: parseInput(z.guid(), input.bubbleId),
+          p_headline: parseInput(s.headline, input.headline),
+          p_body: input.body,
+          p_request: parseInput(s.requestId, input.requestId),
+          p_media: parseInput(z.array(z.guid()).max(s.FRONT_PHOTOS), input.mediaIds),
+          ...(input.rec ? { p_list: input.rec.list, p_score: input.rec.score } : {}),
+        },
+        z.guid(),
+      ),
+    scoreThing: async (thingId: string, score: number, words: string) =>
+      call('score_thing', { p_thing: parseInput(z.guid(), thingId), p_score: score, p_words: words }, done),
+    wantThing: async (thingId: string, on: boolean) => call('want_thing', { p_thing: parseInput(z.guid(), thingId), p_on: on }, done),
+    /** An album for something that was never a plan here. Returns its id, which works like any gathering's. */
+    startAlbum: async (input: { bubbleId: string; title: string; timeZone: string; requestId: string }) =>
+      call('start_album', { p_bubble: parseInput(z.guid(), input.bubbleId), p_title: input.title, p_time_zone: input.timeZone, p_request: parseInput(s.requestId, input.requestId) }, z.guid()),
     /** Every night with photos in it, newest first, and recent ones still waiting for their first. */
     listAlbums: async (bubbleId: string) => call('list_albums', { p_bubble: parseInput(z.guid(), bubbleId) }, s.albumCards),
     getAlbum: async (eventId: string) => call('get_album', { p_event: parseInput(z.guid(), eventId) }, s.album),

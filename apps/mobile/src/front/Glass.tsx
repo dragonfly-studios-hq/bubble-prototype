@@ -1,4 +1,4 @@
-// TRIAL: Apple's liquid glass, for the few things that float over posts and photos. Older iPhones get the solid look.
+// Apple's liquid glass, for the few things that float over posts and photos. Older iPhones get the solid look.
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';

@@ -46,7 +46,7 @@ export default function InviteTo() {
       if (action === "decline") return router.back();
       router.dismissTo("/");
       router.push({
-        pathname: "/feed/[id]",
+        pathname: "/front/[id]",
         params: { id: invitation.bubble.id },
       });
     } catch (error) {

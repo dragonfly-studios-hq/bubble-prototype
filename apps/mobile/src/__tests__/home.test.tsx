@@ -12,7 +12,8 @@ import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { listSundays: jest.fn(), listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
+  media: { signedUrls: jest.fn(() => Promise.resolve({})) },
+  api: { listSundays: jest.fn(), listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), getFrontCard: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
 }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -90,6 +91,7 @@ const joinWith = async (text: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockApi.getFrontCard.mockResolvedValue(null);
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
@@ -169,12 +171,21 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
-  it('shows the newest thing from each bubble, and opens it there', async () => {
+  it('shows the newest thing in any of your bubbles, and opens it there', async () => {
     mockApi.getHome.mockResolvedValue(home());
+    mockApi.getFrontCard.mockResolvedValue({ kind: 'post', bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null } });
     render(<Landing />);
     fireEvent.press(await screen.findByText('I got the job!!'));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/try', params: { id: B1, s: 'post', x: 'job' } });
-    expect(screen.getByText('Skógafoss, Iceland')).toBeTruthy();
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'post', x: C1 } });
+  });
+
+  it('brings back an old album when it has been quiet', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.getFrontCard.mockResolvedValue({ kind: 'album', bubbleId: B1, albumId: E1, title: 'the boat day', at: '2030-08-25T12:00:00Z', photo: 'a/b', people: [{ id: 'u-other', name: 'Theo' }, { id: 'u-me', name: 'Ada' }] });
+    render(<Landing />);
+    fireEvent.press(await screen.findByText('Remember the boat day?'));
+    expect(screen.getByText(/You and Theo\./)).toBeTruthy();
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'album', x: E1 } });
   });
 
   it('starts someone with no bubbles off with a bubble or a link', async () => {
@@ -339,7 +350,7 @@ describe('home screen', () => {
     await joinWith('Join us: bubble://invite/' + 'ab'.repeat(32));
     expect(mockApi.joinWithLink).toHaveBeenCalledWith('ab'.repeat(32));
     expect(mockRefreshAccount).toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
+    expect(mockReplace).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2 } });
   });
 
   it('explains a pasted link that is not an invite and one that has been used', async () => {

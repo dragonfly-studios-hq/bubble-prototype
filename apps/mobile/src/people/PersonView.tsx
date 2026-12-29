@@ -53,8 +53,8 @@ export function PersonView({ person }: { person: PersonPage }) {
       {person.said.length > 0 ? (
         <Section title={person.mine ? 'You said it' : 'On the record'}>
           {person.said.map((quote) => (
-            <Pressable key={quote.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/feed/[id]', params: { id: quote.bubbleId, tab: 'lore' } })} style={({ pressed }) => pressed && styles.pressed}>
-              <Text style={[styles.quote, nameFont('classic', 24)]}>“{quote.text}”</Text>
+            <Pressable key={quote.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/front/[id]', params: { id: quote.bubbleId, s: 'lore' } })} style={({ pressed }) => pressed && styles.pressed}>
+              <Text style={[styles.quote, nameFont('clean', 24)]}>“{quote.text}”</Text>
               <Text style={styles.line}>{find(quote.bubbleId)?.name}</Text>
             </Pressable>
           ))}
@@ -64,7 +64,7 @@ export function PersonView({ person }: { person: PersonPage }) {
       {person.finds.length > 0 ? (
         <Section title={person.mine ? 'Your best finds' : 'Best finds'}>
           {person.finds.map((found) => (
-            <Pressable key={found.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/feed/[id]', params: { id: found.bubbleId, tab: 'list' } })} style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable key={found.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/front/[id]', params: { id: found.bubbleId, s: 'lists' } })} style={({ pressed }) => pressed && styles.pressed}>
               <Text style={styles.title}>{found.title}</Text>
               <Text style={styles.line}>
                 No. {found.rank} in {categoryLabel(found.category)}, {find(found.bubbleId)?.name}
@@ -78,7 +78,7 @@ export function PersonView({ person }: { person: PersonPage }) {
         <Section title="Both in">
           <View style={styles.bubbles}>
             {shared.map((bubble) => (
-              <Pressable key={bubble.id} accessibilityRole="button" accessibilityLabel={`Open ${bubble.name}`} onPress={() => router.push({ pathname: '/feed/[id]', params: { id: bubble.id } })} style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
+              <Pressable key={bubble.id} accessibilityRole="button" accessibilityLabel={`Open ${bubble.name}`} onPress={() => router.push({ pathname: '/front/[id]', params: { id: bubble.id } })} style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
                 <AnyBubble bubble={bubble} size={68} />
                 <Text numberOfLines={2} style={styles.under}>
                   {bubble.name}
