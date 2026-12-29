@@ -1,0 +1,80 @@
+// TRIAL: screens to look at, with made-up posts. Nothing here talks to the server.
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState, type ReactNode } from 'react';
+import { Image as Asset, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { PLAIN_LOOK, THEMES, type Theme } from '@/looks/looks';
+import { SoapBubble } from '@/looks/SoapBubble';
+import { initialOf } from '@/messages/rules';
+import { colors } from '@/theme';
+import { Avatar } from '@/ui/Avatar';
+import { Icon } from '@/ui/Icon';
+
+export const PHOTOS: Record<string, number> = {
+  s1: require('../../assets/try/s1.jpg'), s2: require('../../assets/try/s2.jpg'), s3: require('../../assets/try/s3.jpg'), s4: require('../../assets/try/s4.jpg'),
+  s5: require('../../assets/try/s5.jpg'), s6: require('../../assets/try/s6.jpg'), s7: require('../../assets/try/s7.jpg'), s8: require('../../assets/try/s8.jpg'),
+  s9: require('../../assets/try/s9.jpg'), s10: require('../../assets/try/s10.jpg'), s11: require('../../assets/try/s11.jpg'),
+  falls: require('../../assets/try/falls.jpg'), dune: require('../../assets/try/dune.jpg'), disc: require('../../assets/try/disc.jpg'),
+};
+
+export type Room = { name: string; theme: Theme; look: typeof PLAIN_LOOK; id: string; photo?: string };
+const room = (id: string, name: string, key: string, photo?: string): Room => ({ id, name, photo, theme: THEMES.find((t) => t.key === key)!, look: { ...PLAIN_LOOK, theme: key as 'cherry', cover: photo ? 'photo' : null } });
+export const ROOMS: Record<string, Room> = {
+  friends: room('fifth', 'Fifth Floor', 'cherry', 'disc'),
+  parents: room('maple', 'Maple Street Parents', 'butter'),
+  league: room('league', 'Sunday League', 'moss'),
+};
+
+const SEEDS: Record<string, string> = { Mira: '1', Dev: '2', Zoe: '4', Theo: '6', Kabir: '5', You: '3' };
+export const Who = ({ name, size = 34 }: { name: string; size?: number }) => <Avatar initial={initialOf(name)} seed={SEEDS[name] ?? name} size={size} />;
+export const Pic = ({ id, style }: { id: string; style: object }) => <Image contentFit="cover" source={PHOTOS[id]} style={style} />;
+export const Ball = ({ of, size }: { of: Room; size: number }) => <SoapBubble bubble={of} size={size} photoUri={of.photo ? Asset.resolveAssetSource(PHOTOS[of.photo]!)?.uri : undefined} />;
+
+/** A plain page with a little of the bubble's color at the top. The background is not picked yet, so it stays out of the way. */
+export function Page({ theme, children }: { theme: Theme; children: ReactNode }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <LinearGradient colors={[`${theme.mine}40`, `${theme.mine}00`]} style={{ height: 300, left: 0, position: 'absolute', right: 0, top: 0 }} />
+      {children}
+    </View>
+  );
+}
+
+export function Tap({ label, icon, quiet, onPress, wide }: { label: string; icon?: string; quiet?: boolean; wide?: boolean; onPress?(): void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.tap, quiet && s.quiet, wide && { flex: 1 }, pressed && { opacity: 0.6 }]}>
+      {icon ? <Icon name={icon} size={16} color={quiet ? colors.ink : colors.onBrand} /> : null}
+      <Text style={[s.tapText, quiet && { color: colors.ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const WORDS = ['Skip it', 'Not for me', 'It’s fine', 'Really good', 'Love it'];
+export const wordFor = (n: number) => WORDS[Math.min(4, Math.floor(n / 2.01))]!;
+
+/** Slide for how good it was. The word is for people, the number is for the list. */
+export function Slide({ value, onChange, theme }: { value: number; onChange(n: number): void; theme: Theme }) {
+  const [w, setW] = useState(0);
+  const at = ({ nativeEvent }: GestureResponderEvent) => w > 30 && onChange(Math.round(Math.min(1, Math.max(0, (nativeEvent.locationX - 14) / (w - 28))) * 20) / 2);
+  const left = (value / 10) * Math.max(0, w - 28);
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ color: colors.ink, fontSize: 19, fontWeight: '700' }}>{wordFor(value)}</Text>
+        <Text style={{ color: colors.ink, fontSize: 19, fontVariant: ['tabular-nums'], fontWeight: '700' }}>{value.toFixed(1)}</Text>
+      </View>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} onMoveShouldSetResponder={() => true} onResponderGrant={at} onResponderMove={at} onResponderTerminationRequest={() => false} onStartShouldSetResponder={() => true} style={{ height: 44, justifyContent: 'center' }}>
+        <View pointerEvents="none" style={{ backgroundColor: colors.wash, borderRadius: 4, height: 8, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: theme.mine, height: 8, width: left + 14 }} />
+        </View>
+        <View pointerEvents="none" style={{ backgroundColor: '#fff', borderColor: theme.mine, borderRadius: 14, borderWidth: 7, height: 28, left, position: 'absolute', width: 28 }} />
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  tap: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 21, flexDirection: 'row', gap: 7, justifyContent: 'center', minHeight: 42, paddingHorizontal: 18 },
+  quiet: { backgroundColor: colors.wash },
+  tapText: { color: colors.onBrand, fontSize: 15, fontWeight: '700' },
+});
