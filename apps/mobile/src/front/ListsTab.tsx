@@ -53,7 +53,7 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
   );
 }
 
-/** Every list at a glance, as big colored tiles. */
+/** Every list at a glance, as colored tiles, led by one with photos. */
 function Shelf({ data, lists, saved, onOpen }: { data: Data; lists: string[]; saved: number; onOpen(list: string): void }) {
   const pictured = (name: string) => Number(data.items.some((i) => i.list === name && i.photo));
   const shown = [...lists].sort((a, b) => pictured(b) - pictured(a));
@@ -65,7 +65,8 @@ function Shelf({ data, lists, saved, onOpen }: { data: Data; lists: string[]; sa
           const rows = ranked(data.items, name);
           const best = rows[0]!;
           const photos = [...new Set(rows.flatMap((r) => (r.photo ? [r.photo] : [])))].slice(0, 2);
-          const wide = lists.length % 2 === 1 && i === 0;
+          // One big tile on top, then pairs. A last one without a partner is big too.
+          const wide = i === 0 || (i === lists.length - 1 && i % 2 === 1);
           const color = TEAS[[2, 4, 6, 0, 1, 5, 3][i % 7]!]!;
           return (
             <View key={name} style={{ width: wide ? '100%' : '48%' }}>
