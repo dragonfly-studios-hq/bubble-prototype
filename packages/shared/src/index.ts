@@ -99,6 +99,8 @@ export type {
   PostThread,
   Profile,
   Question,
+  ChatReactionKey,
+  WordReactionKey,
   ReactionKey,
   ReactionSummary,
   Recommendation,

@@ -13,6 +13,7 @@ import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { useAction } from '@/ui/useAction';
+import { ThreadChip } from './ThreadChip';
 
 type Props = {
   message: ChatMessage & { plan: EventSummary };
@@ -23,10 +24,14 @@ type Props = {
   /** Your answer changed: the message as it is now. */
   onChange(message: ChatMessage): void;
   onStale(): void;
+  /** Opens the thread; left out inside one. */
+  onThread?(): void;
+  /** How many replies the thread has. */
+  replies?: number;
 };
 
 /** A plan in the chat: what, when and where, and one tap to say you're in. Tapping it opens the plan. */
-export function PlanCard({ message, name, theme, onHold, onChange, onStale }: Props) {
+export function PlanCard({ message, name, theme, onHold, onChange, onStale, onThread, replies = 0 }: Props) {
   const router = useRouter();
   const action = useAction();
   const { plan } = message;
@@ -116,6 +121,11 @@ export function PlanCard({ message, name, theme, onHold, onChange, onStale }: Pr
           {plan.counts.yes > 0 && !started ? <Text style={styles.count}>{plan.counts.yes} going</Text> : null}
         </View>
       )}
+      {onThread ? (
+        <View style={styles.chip}>
+          <ThreadChip count={replies} onPress={onThread} />
+        </View>
+      ) : null}
       {action.problem ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {action.problem}
@@ -140,5 +150,6 @@ const styles = StyleSheet.create({
   button: { backgroundColor: colors.wash, borderRadius: 19, justifyContent: 'center', minHeight: 38, paddingHorizontal: 16 },
   buttonText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   count: { color: colors.quiet, fontSize: 14, fontWeight: '500', marginLeft: 'auto' },
+  chip: { paddingHorizontal: 4 },
   error: { color: colors.danger, fontSize: 14, paddingBottom: 6, paddingHorizontal: 8 },
 });

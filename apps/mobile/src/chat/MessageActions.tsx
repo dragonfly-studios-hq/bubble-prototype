@@ -1,4 +1,4 @@
-import type { Bubble, ChatMessage, ChatUpdate, ReactionKey, ReactionSummary, ReportTarget } from '@bubble/shared';
+import type { Bubble, ChatMessage, ChatReactionKey, ChatUpdate, ReactionSummary, ReportTarget } from '@bubble/shared';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
@@ -17,7 +17,7 @@ export function useMessageActions({ refresh, setReactions, removed }: Source) {
   const { run, problem } = useAction();
   const [menu, setMenu] = useState<ChatMessage | null>(null);
   const react = useCallback(
-    (id: string, key: ReactionKey, on: boolean) =>
+    (id: string, key: ChatReactionKey, on: boolean) =>
       void run(
         async () => setReactions(id, await api.setChatReaction(id, key, on)),
         (error) => {

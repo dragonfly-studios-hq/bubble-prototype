@@ -85,6 +85,17 @@ select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', true) 
 select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', true) -> 0 ->> 'count', '1', 'once each');
 select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'love', false)), 0, 'and take it back');
 select throws_ok($$ select public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'boo', true) $$, 'Choose a reaction.');
+select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'lets_go', true) -> 0 ->> 'reaction', 'lets_go', 'a word can be a reaction');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'ty', true)), 2, 'and sits beside the others');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'ty', false)), 1, 'a word can be taken back');
+select throws_ok($$ select public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'lets go', true) $$, 'Choose a reaction.', 'only the listed words');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'lets_go', false)), 0, 'clean up');
+select is(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, '🔥', true) -> 0 ->> 'reaction', '🔥', 'any emoji can be a reaction');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, '👨‍👩‍👧', true)), 2, 'a joined emoji counts as one');
+select throws_ok($$ select public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, 'ok 🔥', true) $$, 'Choose a reaction.', 'an emoji with words is not one');
+select throws_ok($$ select public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, '1', true) $$, 'Choose a reaction.', 'nor is a digit');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, '🔥', false)), 1, 'an emoji can be taken back');
+select is(jsonb_array_length(public.set_chat_reaction((tests.msg(1) ->> 'id')::uuid, '👨‍👩‍👧', false)), 0, 'clean up again');
 
 -- Joining late, blocking ---------------------------------------------------------------------------------------------------
 reset role;
