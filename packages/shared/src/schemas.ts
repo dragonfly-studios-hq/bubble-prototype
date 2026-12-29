@@ -32,6 +32,9 @@ export const activityType = z.enum([
 export const verdict = z.enum(['highly_recommend', 'mixed', 'would_skip']);
 export const rating = z.number().int().min(1, 'Choose 1 to 5 stars.').max(5, 'Choose 1 to 5 stars.');
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
+/** Words to react with in the chat, beside the emoji. A fixed list; the app shows each one as its label ("let's go"). */
+export const wordReactionKey = z.enum(['wtf', 'lets_go', 'fr', 'iconic', 'no_way', 'goated', 'ack', 'same', 'ty', 'bless']);
+export const chatReactionKey = z.union([reactionKey, wordReactionKey]);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
 export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
 /** Words in a title that link somewhere: a book to its Open Library page, a place to the map, a person tagged with "@". */
@@ -400,7 +403,7 @@ export const nudge = z.object({ id, words: z.string(), at: timestamp });
 export const nudges = z.array(nudge);
 export const nudgeWords = text(1, 140, 'Use 1–140 characters for the reminder.');
 
-export const reactionSummary = z.object({ reaction: reactionKey, count: z.number(), mine: z.boolean() });
+export const reactionSummary = z.object({ reaction: chatReactionKey, count: z.number(), mine: z.boolean() });
 export const reactions = z.array(reactionSummary);
 export const activity = z.object({
   type: activityType,
@@ -1230,6 +1233,8 @@ export type CreateEventInput = z.input<typeof createEventInput>;
 export type EditEventInput = z.input<typeof editEventInput>;
 export type EditPlanInput = z.input<typeof editPlanInput>;
 export type ReactionKey = z.infer<typeof reactionKey>;
+export type WordReactionKey = z.infer<typeof wordReactionKey>;
+export type ChatReactionKey = z.infer<typeof chatReactionKey>;
 export type ReactionSummary = z.infer<typeof reactionSummary>;
 export type Post = z.infer<typeof post>;
 export type Reply = z.infer<typeof reply>;

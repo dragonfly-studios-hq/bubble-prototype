@@ -1,9 +1,8 @@
-import type { Bet, ChatMessage, EventSummary, ReactionKey } from '@bubble/shared';
+import type { Bet, ChatMessage, ChatReactionKey, EventSummary } from '@bubble/shared';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BetCard } from '@/bets/BetCard';
-import { REACTIONS } from '@/feed/rules';
 import type { Theme } from '@/looks/looks';
 import { MediaGrid } from '@/media/MediaGrid';
 import { initialOf } from '@/messages/rules';
@@ -14,13 +13,15 @@ import { Faces } from '@/ui/Faces';
 import { useLines } from '@/ui/useLines';
 import { PlanCard } from './PlanCard';
 import { chatSummary, chatTime, repliesLine, type Row } from './rules';
+import { SwipeToThread } from './SwipeToThread';
+import { reactionChips } from './words';
 
 type Props = {
   row: Row;
   userId: string;
   theme: Theme;
   onMenu(): void;
-  onReact(key: ReactionKey, on: boolean): void;
+  onReact(key: ChatReactionKey, on: boolean): void;
   /** A bet changed: the message as it is now. */
   onChange(message: ChatMessage): void;
   onStale(): void;
@@ -36,13 +37,11 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
   const { message, first, last, time } = row;
   const mine = message.senderId === userId;
   const on = mine ? { color: theme.onMine } : null;
-  const shown = REACTIONS.flatMap((r) => {
-    const summary = message.reactions.find((m) => m.reaction === r.key);
-    return summary && summary.count > 0 ? [{ ...r, ...summary }] : [];
-  });
+  const shown = reactionChips(message.reactions);
   const answer = message.replyTo && message.replyTo.id !== rootId ? message.replyTo : null;
   const { thread } = message;
   const card = !!(message.bet || message.update || message.plan);
+  const replies = thread?.count ?? 0;
   return (
     <View style={(first || card) && styles.first}>
       {time ? <Text style={styles.time}>{time}</Text> : null}
@@ -51,13 +50,19 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
         <View style={[styles.column, mine && styles.columnMine, card && styles.wide]}>
           {message.bet ? <Text style={styles.name}>{mine ? 'You' : message.senderName} called it</Text> : first && !mine ? <Text style={styles.name}>{message.senderName}</Text> : null}
           {message.bet ? (
-            <View style={styles.bet}>
-              <BetCard message={message as ChatMessage & { bet: Bet }} onChange={onChange} onHold={onMenu} onStale={onStale} theme={theme} userId={userId} />
-            </View>
+            <SwipeToThread onThread={onThread}>
+              <View style={styles.bet}>
+                <BetCard message={message as ChatMessage & { bet: Bet }} onChange={onChange} onHold={onMenu} onStale={onStale} onThread={onThread} replies={replies} theme={theme} userId={userId} />
+              </View>
+            </SwipeToThread>
           ) : message.update ? (
-            <UpdateCard name={mine ? 'You' : message.senderName} onHold={onMenu} theme={theme} update={message.update} />
+            <SwipeToThread onThread={onThread}>
+              <UpdateCard name={mine ? 'You' : message.senderName} onHold={onMenu} onThread={onThread} replies={replies} theme={theme} update={message.update} />
+            </SwipeToThread>
           ) : message.plan ? (
-            <PlanCard message={message as ChatMessage & { plan: EventSummary }} name={mine ? 'You' : message.senderName} onChange={onChange} onHold={onMenu} onStale={onStale} theme={theme} />
+            <SwipeToThread onThread={onThread}>
+              <PlanCard message={message as ChatMessage & { plan: EventSummary }} name={mine ? 'You' : message.senderName} onChange={onChange} onHold={onMenu} onStale={onStale} onThread={onThread} replies={replies} theme={theme} />
+            </SwipeToThread>
           ) : (
           <Pressable
             accessibilityRole="button"
@@ -99,13 +104,13 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
                   hitSlop={6}
                   onPress={() => onReact(r.key, !r.mine)}
                   style={[styles.reaction, r.mine && lines.chosen]}>
-                  <Text style={styles.emoji}>{r.emoji}</Text>
+                  <Text style={r.word ? styles.word : styles.emoji}>{r.text}</Text>
                   {r.count > 1 ? <Text style={styles.count}>{r.count}</Text> : null}
                 </Pressable>
               ))}
             </View>
           ) : null}
-          {thread && onThread ? (
+          {thread && onThread && !card ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${repliesLine(thread.count)}, last ${chatTime(thread.lastAt)}. Open the thread`}
@@ -152,5 +157,6 @@ const styles = StyleSheet.create({
   threadTime: { color: colors.quiet, fontSize: 13 },
   lore: { color: colors.quiet, fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingTop: 3 },
   emoji: { fontSize: 13 },
+  word: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   count: { color: colors.ink, fontSize: 12, fontWeight: '600' },
 });
