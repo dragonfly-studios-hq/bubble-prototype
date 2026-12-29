@@ -8,6 +8,7 @@ import { colors, plain } from '@/theme';
 import { SmallButton } from '@/ui/SmallButton';
 import { useAction } from '@/ui/useAction';
 import { useNow } from '@/ui/useNow';
+import { ThreadChip } from '@/chat/ThreadChip';
 import { Press } from './Press';
 import { awaitsYou, betLine, canSettle, ENDINGS, sideLabel, sideNames, wallAt } from './rules';
 
@@ -20,10 +21,14 @@ type Props = {
   /** What is shown turned out to be out of date. */
   onStale(): void;
   onHold?(): void;
+  /** Opens the thread; left out inside one. */
+  onThread?(): void;
+  /** How many replies the thread has. */
+  replies?: number;
 };
 
 /** A friendly bet: what was called, what it costs, and who is on which side. Never any money. */
-export function BetCard({ message, userId, theme, onChange, onStale, onHold }: Props) {
+export function BetCard({ message, userId, theme, onChange, onStale, onHold, onThread, replies = 0 }: Props) {
   const action = useAction();
   const now = useNow();
   const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -108,6 +113,7 @@ export function BetCard({ message, userId, theme, onChange, onStale, onHold }: P
           <SmallButton label="How did it end?" name={`Say how it ended: ${message.body}`} quiet disabled={action.busy} onPress={ask} />
         </View>
       ) : null}
+      {onThread ? <ThreadChip count={replies} onPress={onThread} /> : null}
       {action.problem ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {action.problem}

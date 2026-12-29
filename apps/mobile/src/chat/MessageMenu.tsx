@@ -1,4 +1,4 @@
-import type { ChatMessage, ReactionKey } from '@bubble/shared';
+import type { ChatMessage, ChatReactionKey } from '@bubble/shared';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,13 +6,14 @@ import { REACTIONS } from '@/feed/rules';
 import { colors } from '@/theme';
 import { useLines } from '@/ui/useLines';
 import { chatSummary } from './rules';
+import { WORDS } from './words';
 
 type Props = {
   message: ChatMessage | null;
   mine: boolean;
   canDelete: boolean;
   onClose(): void;
-  onReact(key: ReactionKey, on: boolean): void;
+  onReact(key: ChatReactionKey, on: boolean): void;
   /** Left out inside a thread, where the text field already answers. */
   onAnswer?(): void;
   /** Answers only the person who said it; for somebody else's message. */
@@ -58,6 +59,21 @@ export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnsw
               );
             })}
           </View>
+          <View style={styles.words}>
+            {WORDS.map(({ key, label }) => {
+              const on = message.reactions.some((r) => r.reaction === key && r.mine);
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={on ? `Take back ${label}` : `React with ${label}`}
+                  onPress={pick(() => onReact(key, !on))}
+                  style={({ pressed }) => [styles.word, on && [styles.on, lines.chosen], pressed && styles.pressed]}>
+                  <Text style={styles.wordText}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           {onAnswer ? <Row label="Reply in a thread" onPress={pick(onAnswer)} /> : null}
           {onPrivate ? <Row label="Reply privately" onPress={pick(onPrivate)} /> : null}
           {onShare ? <Row label="Share to other bubbles" onPress={pick(onShare)} /> : null}
@@ -85,6 +101,9 @@ const styles = StyleSheet.create({
   quote: { color: colors.quiet, fontSize: 15, lineHeight: 20 },
   reactions: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 10, paddingTop: 14 },
   reaction: { alignItems: 'center', backgroundColor: colors.wash, borderRadius: 24, height: 48, justifyContent: 'center', width: 48 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 14 },
+  word: { alignItems: 'center', backgroundColor: colors.wash, borderRadius: 18, height: 36, justifyContent: 'center', paddingHorizontal: 11 },
+  wordText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   on: { borderWidth: 2 },
   emoji: { fontSize: 24 },
   row: { borderTopColor: colors.edge, borderTopWidth: StyleSheet.hairlineWidth, justifyContent: 'center', minHeight: 52 },

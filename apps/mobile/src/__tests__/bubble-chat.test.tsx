@@ -164,6 +164,16 @@ describe('a bubble’s chat', () => {
     expect(mockApi.setChatReaction).toHaveBeenLastCalledWith('m-1', 'love', false);
   });
 
+  it('reacts with a word from the menu, shows it as text, and takes it back with a tap', async () => {
+    mockApi.setChatReaction.mockResolvedValueOnce([{ reaction: 'lets_go', count: 2, mine: true }, { reaction: 'love', count: 1, mine: false }]).mockResolvedValue([]);
+    render(<BubbleScreen />);
+    await hold(/line 1$/);
+    fireEvent.press(screen.getByRole('button', { name: 'React with let’s go' }));
+    expect(mockApi.setChatReaction).toHaveBeenCalledWith('m-1', 'lets_go', true);
+    fireEvent.press(await screen.findByRole('button', { name: 'let’s go, 2, you reacted' }));
+    await waitFor(() => expect(mockApi.setChatReaction).toHaveBeenLastCalledWith('m-1', 'lets_go', false));
+  });
+
   it('lets members report but not delete, and hosts delete after confirming', async () => {
     const view = render(<BubbleScreen />);
     await hold(/line 1$/);
