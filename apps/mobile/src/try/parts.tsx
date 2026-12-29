@@ -2,7 +2,8 @@
 import type { BubbleLook } from '@bubble/shared';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { useNavigation } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image as Asset, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { PLAIN_LOOK, THEMES, type Theme } from '@/looks/looks';
 import { SoapBubble } from '@/looks/SoapBubble';
@@ -56,6 +57,12 @@ export const wordFor = (n: number) => WORDS[Math.min(4, Math.floor(n / 2.01))]!;
 /** Slide for how good it was. The word is for people, the number is for the list. */
 export function Slide({ value, onChange, theme }: { value: number; onChange(n: number): void; theme: Theme }) {
   const [w, setW] = useState(0);
+  // Swiping anywhere goes back on new iPhones, and would take the page away mid-slide.
+  const nav = useNavigation();
+  useEffect(() => {
+    nav.setOptions({ gestureEnabled: false });
+    return () => nav.setOptions({ gestureEnabled: true });
+  }, [nav]);
   const at = ({ nativeEvent }: GestureResponderEvent) => w > 30 && onChange(Math.round(Math.min(1, Math.max(0, (nativeEvent.locationX - 14) / (w - 28))) * 20) / 2);
   const left = (value / 10) * Math.max(0, w - 28);
   return (

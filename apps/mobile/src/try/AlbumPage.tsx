@@ -5,8 +5,8 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
-import { Icon } from '@/ui/Icon';
-import { Page, Pic, PHOTOS, Tap, Who, type Room } from './parts';
+import { GlassButton } from './Glass';
+import { Page, Pic, PHOTOS, Who, type Room } from './parts';
 import { Back, None, t, useGo } from './shared';
 import { addPhotos, change, choosePhotos, ME, removePhoto, useData, type Photo } from './store';
 
@@ -40,7 +40,7 @@ export function AlbumPage({ room, id }: { room: Room; id: string }) {
           </View>
         )}
       </ScrollView>
-      <View style={{ bottom: 0, left: 16, paddingBottom: Math.max(16, inset.bottom), position: 'absolute', right: 16 }}><Tap icon="plus" label="Add photos" onPress={() => void choosePhotos().then((all) => addPhotos(room.id, id, all))} /></View>
+      <View style={{ alignItems: 'center', bottom: Math.max(16, inset.bottom), left: 16, position: 'absolute', right: 16 }}><GlassButton icon="plus" label="Add photos" size={52} text="Add photos" onPress={() => void choosePhotos().then((all) => addPhotos(room.id, id, all))} /></View>
       <Viewer at={open} onClose={() => setOpen(null)} onRemove={(photo) => { setOpen(null); removePhoto(room.id, id, photo.id); }} photos={shown} />
     </Page>
   );
@@ -60,9 +60,9 @@ function Viewer({ photos, at, onClose, onRemove }: { photos: Photo[]; at: number
           {photos.map((p) => <Image contentFit="contain" key={p.id} source={PHOTOS[p.src] ?? { uri: p.src }} style={{ height, width }} />)}
         </ScrollView>
         <View style={[s.top, { top: inset.top + 6 }]}>
-          <Pressable accessibilityLabel="Close" accessibilityRole="button" hitSlop={14} onPress={close}><Icon name="xmark" size={20} color="#ffffff" /></Pressable>
+          <GlassButton dark icon="xmark" label="Close" onPress={close} />
           {now ? <><Who name={now.by} size={28} /><Text style={s.name}>{now.by}</Text></> : null}
-          {now?.by === ME ? <Pressable accessibilityLabel="Delete this photo" accessibilityRole="button" hitSlop={14} onPress={() => Alert.alert('Delete this photo?', 'It leaves the album for everyone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { setPage(null); onRemove(now); } }])}><Icon name="trash" size={20} color="#ffffff" /></Pressable> : null}
+          {now?.by === ME ? <GlassButton dark icon="trash" label="Delete this photo" onPress={() => Alert.alert('Delete this photo?', 'It leaves the album for everyone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { setPage(null); onRemove(now); } }])} /> : null}
         </View>
       </View>
     </Modal>

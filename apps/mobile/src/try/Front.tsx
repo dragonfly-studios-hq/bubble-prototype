@@ -7,10 +7,11 @@ import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { News, Rec, Tea, Ticket } from './Cards';
+import { Glass, GLASS, GlassButton } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
 import { Ball, Page, type Room } from './parts';
-import { Fade, line, menu, None, t, useGo } from './shared';
+import { Fade, menu, None, t, useGo } from './shared';
 import { bringBack, openAlbum, startEmpty, useData, type Data } from './store';
 
 type Tab = 'lately' | 'lists' | 'lore';
@@ -61,10 +62,10 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} onContentSizeChange={() => y > 0 && scroll.current?.scrollTo({ y, animated: false })} ref={scroll} showsVerticalScrollIndicator={false}>
         {tab === 'lately' ? <Lately data={data} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
       </ScrollView>
-      <Fade />
+      {GLASS ? null : <Fade />}
       <View style={s.bar}>
-        <Pressable accessibilityRole="button" onPress={write} style={{ flex: 1, height: 56, justifyContent: 'center' }}><Text style={{ color: colors.quiet, fontSize: 17 }}>{ASK[tab]}</Text></Pressable>
-        <Pressable accessibilityLabel="Post something else" accessibilityRole="button" hitSlop={8} onPress={more} style={t.round}><Icon name="plus" size={17} color={colors.onBrand} /></Pressable>
+        <Glass press style={{ borderRadius: 28, flex: 1 }}><Pressable accessibilityRole="button" onPress={write} style={{ height: 56, justifyContent: 'center', paddingHorizontal: 22 }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '500' }}>{ASK[tab]}</Text></Pressable></Glass>
+        <GlassButton icon="plus" label="Post something else" onPress={more} size={56} />
       </View>
     </Page>
   );
@@ -87,5 +88,5 @@ const s = StyleSheet.create({
   room: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
   tabs: { flexDirection: 'row', gap: 22, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
   tab: { color: colors.quiet, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, opacity: 0.65 },
-  bar: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 28, borderWidth: line, bottom: 32, flexDirection: 'row', height: 56, left: 16, paddingLeft: 20, paddingRight: 9, position: 'absolute', right: 16 },
+  bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 16 },
 });
