@@ -12,7 +12,7 @@ import { News, Rec, Tea, Ticket } from './Cards';
 import { Glass, GLASS, GlassButton } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
-import { Sheet, type Room } from './parts';
+import { Sheet, Tap, type Room } from './parts';
 import { Fade, menu, None, t, useGo } from './shared';
 import { startAlbum, type Data } from './store';
 
@@ -59,7 +59,7 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
     </View>
   );
   return (
-    <Sheet head={head} theme={room.theme}>
+    <Sheet head={head} room={room}>
       <View style={s.tabs}>
         {(['lately', 'lists', 'lore'] as const).map((key) => (
           <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => show(key)}>
@@ -90,6 +90,7 @@ function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?():
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
       {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
       {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : p.kind === 'rec' ? <Rec data={data} key={p.id} post={p} room={room} /> : <News key={p.id} post={p} />))}
+      {onInvite ? <View style={{ alignItems: 'center', paddingTop: 10 }}><Tap label="Invite people" onPress={onInvite} /></View> : null}
     </View>
   );
 }

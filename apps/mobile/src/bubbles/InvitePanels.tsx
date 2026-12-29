@@ -35,7 +35,7 @@ export function IssuedCard({ bubbleName, issued, onDone }: { bubbleName: string;
           ? 'It works only for that email address and expires in 7 days. Send it yourself for now; automatic email delivery comes later.'
           : 'It works once and expires in 7 days, so send it to one person. You can only see it now.'}
       </Text>
-      <Button label="Share invitation link" onPress={() => Share.share({ message: `Join ${bubbleName} on Bubbles: ${link}` })} />
+      <Button label="Share invitation link" onPress={() => Share.share({ message: `Join ${bubbleName} on bubbled: ${link}` })} />
       <Button label="Done" variant="quiet" onPress={onDone} />
     </View>
   );

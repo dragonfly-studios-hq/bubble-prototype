@@ -1,14 +1,14 @@
 // The pieces a bubble's own page is drawn with.
 import type { Bubble } from '@bubble/shared';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View, type GestureResponderEvent } from 'react-native';
-import { steady, type Theme } from '@/looks/looks';
+import { steady, TOPS, type Theme } from '@/looks/looks';
 import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
 import { Avatar, SHADES } from '@/ui/Avatar';
+import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
 import { usePicture } from './pictures';
 import { faceOf } from './store';
@@ -31,25 +31,15 @@ function Kept({ id, style, fit }: { id: string; style: object; fit: 'cover' | 'c
   return <Image accessibilityIgnoresInvertColors cachePolicy="disk" contentFit={fit} onError={failed} source={source} style={[fit === 'cover' && { backgroundColor: colors.wash }, style]} transition={120} />;
 }
 
-/** Each bubble's own color, clean and flat, behind the top of its page in the light. */
-const TOPS: Record<Theme['key'], string> = { pearl: '#f9c6e6', midnight: '#c2ccff', lagoon: '#a9e8e2', cherry: '#ffb8c8', moss: '#c8edab', butter: '#ffe28c' };
-
-/** The page rising over the bubble's color. In the dark there is no color block, only a little of it at the top. */
-export function Sheet({ theme, head, children }: { theme: Theme; head: ReactNode; children: ReactNode }) {
+/** The page rising over the bubble's color. In the dark, or over foam or soap film, there is no color block. */
+export function Sheet({ room, head, children }: { room: Room; head: ReactNode; children: ReactNode }) {
   const dark = useColorScheme() === 'dark';
-  if (dark) return <Page theme={theme}>{head}{children}</Page>;
-  return <View style={{ backgroundColor: TOPS[theme.key], flex: 1 }}>{head}<View style={s.sheet}>{children}</View></View>;
+  if (dark || room.look.backdrop) return <Page room={room}>{head}{children}</Page>;
+  return <View style={{ backgroundColor: TOPS[room.theme.key], flex: 1 }}>{head}<View style={s.sheet}>{children}</View></View>;
 }
 
-/** A plain page with a little of the bubble's color at the top. */
-export function Page({ theme, children }: { theme: Theme; children: ReactNode }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <LinearGradient colors={[`${theme.mine}40`, `${theme.mine}00`]} style={{ height: 300, left: 0, position: 'absolute', right: 0, top: 0 }} />
-      {children}
-    </View>
-  );
-}
+/** A page with whatever its hosts picked behind it. */
+export const Page = ({ room, children }: { room: Room; children: ReactNode }) => <Backdrop moving={room.look.backdrop} theme={room.theme}>{children}</Backdrop>;
 
 export function Tap({ label, icon, quiet, veil, onPress, wide, off }: { label: string; veil?: boolean; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
   return (

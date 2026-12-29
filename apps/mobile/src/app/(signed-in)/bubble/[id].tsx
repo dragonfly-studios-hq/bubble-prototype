@@ -14,7 +14,7 @@ import { useBubbleAct } from '@/bubbles/useBubbleAct';
 import { api } from '@/lib/supabase';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { Drift } from '@/looks/Drift';
-import { backdropOf, nameFont, themeOf } from '@/looks/looks';
+import { nameFont, themeOf } from '@/looks/looks';
 import { MutePanel } from '@/safety/MutePanel';
 import { ReportsPanel } from '@/safety/ReportsPanel';
 import { colors } from '@/theme';
@@ -48,7 +48,7 @@ export default function BubbleInfo() {
   const go = (tab: BubbleTab) => router.push({ pathname: '/feed/[id]', params: { id, tab } });
 
   return (
-    <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={themeOf(bubble.id, bubble.look)}>
+    <Backdrop moving={bubble.look.backdrop} theme={themeOf(bubble.id, bubble.look)}>
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24, paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled" refreshControl={<AccountRefresh />}>
         <View style={styles.top}>
           <Drift turn={0}>

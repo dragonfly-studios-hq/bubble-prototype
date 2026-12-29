@@ -3,7 +3,7 @@ import type { ReportTarget } from '@bubble/shared';
 import { createContext, use } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { formatClock, fromDateString } from '@/events/rules';
-import { Pops, Squish, useCardLook } from '@/looks/cardLook';
+import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -22,13 +22,12 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   const report = use(Report);
   const day = fromDateString(post.date!);
   const word = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString('en-US', options).toUpperCase();
-  const candy = useCardLook() === 'candy';
   const going = post.going.includes(ME);
   const unsure = post.unsure.includes(ME);
   return (
     <Squish disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
-      <Paper bubble={room} />
-      <View style={[s.date, candy && s.sticker]}><Text style={[s.dow, candy && s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, candy && s.dark]}>{day.getDate()}</Text><Text style={[s.dow, candy && s.dark]}>{word({ month: 'short' })}</Text></View>
+      <Paper />
+      <View style={[s.date, s.sticker]}><Text style={[s.dow, s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, s.dark]}>{day.getDate()}</Text><Text style={[s.dow, s.dark]}>{word({ month: 'short' })}</Text></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={s.plan}>{post.title}</Text>
         <Text style={s.sub}>{[formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
@@ -37,7 +36,6 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
           <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => void answer(room.id, post, 'unsure')} quiet={!unsure} veil />
         </View>
       </View>
-      <Pops seed={post.id} />
     </Squish>
   );
 }
@@ -48,13 +46,11 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
   const { go } = moves;
   const report = use(Report);
   const dark = useColorScheme() === 'dark';
-  const candy = useCardLook() === 'candy';
-  const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
+  const on = dark ? '#ffffff' : '#17131b';
   const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
-    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
-      {!candy && on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
+    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: teaOf(post.by, dark) }]}>
       <View style={s.by}><Who id={post.by} size={30} /><Text style={[t.name, { color: on }]}>{nameOf(post.by)}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}

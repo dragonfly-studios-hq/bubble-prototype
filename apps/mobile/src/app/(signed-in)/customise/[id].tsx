@@ -10,13 +10,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { BubbleBarPreview } from '@/bubbles/BubbleBar';
 import { api } from '@/lib/supabase';
-import { Living } from '@/looks/Living';
 import { SoapBubble } from '@/looks/SoapBubble';
-import { backdropOf, BACKDROPS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
+import { BACKDROPS, NAME_STYLES, nameFont, THEMES, themeOf } from '@/looks/looks';
 import { pickPhoto } from '@/media/pick';
 import type { PreparedFile } from '@/media/rules';
 import { transferFile } from '@/media/transfer';
 import { colors } from '@/theme';
+import { Setting } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Section } from '@/ui/Section';
@@ -41,7 +41,7 @@ function Form({ bubble }: { bubble: Bubble }) {
   const [photo, setPhoto] = useState<PreparedFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const theme = themeOf(bubble.id, look);
-  const backdrop = backdropOf(bubble.id, look);
+  const { backdrop } = look;
   const change = (next: Partial<BubbleLook>) => setLook((current) => ({ ...current, ...next }));
 
   async function choosePhoto() {
@@ -72,7 +72,7 @@ function Form({ bubble }: { bubble: Bubble }) {
     <SafeAreaView edges={['bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
         <View accessibilityLabel="Preview" style={styles.preview}>
-          <Living kind={backdrop} theme={theme} />
+          <Setting kind={backdrop} theme={theme} />
           <BubbleBarPreview bubble={{ ...bubble, look }} members={bubble.members} photoUri={photo?.uri} />
           <View style={styles.sample}>
             <View style={styles.theirs}>
@@ -97,9 +97,9 @@ function Form({ bubble }: { bubble: Bubble }) {
         <Section title="Background">
           <View accessibilityRole="radiogroup" style={styles.wrap}>
             {BACKDROPS.map((item) => (
-              <Option across={2} key={item.key} label={item.label} on={backdrop === item.key} onPress={() => change({ backdrop: item.key })}>
+              <Option across={3} key={item.label} label={item.label} on={backdrop === item.key} onPress={() => change({ backdrop: item.key })}>
                 <View style={[styles.tile, styles.moving]}>
-                  <Living kind={item.key} theme={theme} />
+                  <Setting kind={item.key} theme={theme} />
                 </View>
               </Option>
             ))}

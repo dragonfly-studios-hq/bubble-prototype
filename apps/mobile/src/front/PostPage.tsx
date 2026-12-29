@@ -22,9 +22,9 @@ export function PostPage({ room, id }: { room: Room; id: string }) {
   const post = data.posts.find((p) => p.id === id);
   const album = data.albums.find((a) => a.id === post?.eventId);
   // Older posts, and ones made in the chat, aren't on the front page. Their own screen shows them, or says they are gone.
-  if (!post) return leaving ? <Page theme={room.theme}>{null}</Page> : <Redirect href={{ pathname: '/post/[postId]', params: { postId: id } }} />;
+  if (!post) return leaving ? <Page room={room}>{null}</Page> : <Redirect href={{ pathname: '/post/[postId]', params: { postId: id } }} />;
   return (
-    <Page theme={room.theme}>
+    <Page room={room}>
       <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
         <Back onPress={back} />
         <Pressable accessibilityLabel="More" accessibilityRole="button" hitSlop={12} onPress={() => postMenu(room.id, post, moves, report, () => { setLeaving(true); back(); })}><Icon name="ellipsis" size={21} color={colors.ink} /></Pressable>

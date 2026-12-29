@@ -10,7 +10,7 @@ import { MessageActions, useMessageActions } from '@/chat/MessageActions';
 import { repliesLine, rowsOf } from '@/chat/rules';
 import { useThread } from '@/chat/useThread';
 import { api } from '@/lib/supabase';
-import { backdropOf, nameFont, themeOf } from '@/looks/looks';
+import { nameFont, themeOf } from '@/looks/looks';
 import { Composer } from '@/messages/Composer';
 import { colors } from '@/theme';
 import { Backdrop } from '@/ui/Backdrop';
@@ -44,7 +44,7 @@ export default function Thread() {
   const replies = rows.filter((row) => row.message.id !== rootId).length;
   const problem = actions.problem ?? thread.problem;
   return (
-    <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
+    <Backdrop moving={bubble.look.backdrop} theme={theme}>
       <View style={[styles.bar, { paddingTop: insets.top }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${bubble.name}`} onPress={back} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
           <Icon name="chevron.left" size={20} color={colors.ink} />

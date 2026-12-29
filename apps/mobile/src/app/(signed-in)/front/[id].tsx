@@ -41,7 +41,7 @@ export default function FrontScreen() {
 
   if (status !== 'ready') {
     return (
-      <Page theme={room.theme}>
+      <Page room={room}>
         <View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View>
         {status === 'error' ? <None action="Try again" onAction={() => void refresh()} text={problem ?? ''} title="That didn’t load" /> : <ActivityIndicator accessibilityLabel="Loading" color={colors.brand} style={{ paddingTop: 120 }} />}
       </Page>

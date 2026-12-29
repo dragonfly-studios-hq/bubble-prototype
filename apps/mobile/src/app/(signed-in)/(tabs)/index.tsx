@@ -31,8 +31,6 @@ import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
-/** Lavender, a step deeper than the bubbles' own cards so it stands off the page in the light. */
-const WELCOME_PALE = '#cdbbec';
 
 /** The one main page: a card to create or join a bubble, your bubbles in a row, and anyone waiting for an answer. Plans wait behind the calendar. */
 export default function Home() {
@@ -136,7 +134,7 @@ export default function Home() {
             </View>
           ) : null}
 
-          <CoverCard welcome bubble={WELCOME} pale={WELCOME_PALE} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+          <CoverCard welcome bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>

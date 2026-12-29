@@ -15,10 +15,10 @@ import { colors } from '@/theme';
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
-export function CoverCard({ bubble, pale, title, lines, children, onPress, label, welcome }: { /** The card that starts a bubble: bigger words, and soap bubbles to pop beside them. */ welcome?: boolean; bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+export function CoverCard({ bubble, title, lines, children, onPress, label, welcome }: { /** The card that starts a bubble: bigger words, and soap bubbles to pop beside them. */ welcome?: boolean; bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
   return (
     <View style={styles.card}>
-      <Paper bubble={bubble} kind="home" pale={pale} />
+      <Paper kind="home" />
       <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, welcome && styles.welcome]}>
         <Text numberOfLines={welcome ? 3 : 2} style={[styles.title, nameFont(bubble.look.nameStyle, welcome ? 36 : 32), welcome && styles.shout]}>
           {title}
@@ -32,7 +32,7 @@ export function CoverCard({ bubble, pale, title, lines, children, onPress, label
       {children ? <OnPaper.Provider value>
           <View style={styles.foot}>{children}</View>
         </OnPaper.Provider> : null}
-      <Pops seed={bubble.id} spot={welcome ? 'welcome' : 'home'} />
+      {welcome ? <Pops seed={bubble.id} /> : null}
     </View>
   );
 }

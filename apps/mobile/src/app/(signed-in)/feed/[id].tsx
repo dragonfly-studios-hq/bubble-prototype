@@ -18,7 +18,7 @@ import { PostsTab } from '@/feed/PostsTab';
 import { api } from '@/lib/supabase';
 import { ListTab } from '@/list/ListTab';
 import { LoreTab } from '@/lore/LoreTab';
-import { backdropOf, themeOf } from '@/looks/looks';
+import { themeOf } from '@/looks/looks';
 import { popsLine } from '@/merges/rules';
 import { colors } from '@/theme';
 import { Backdrop } from '@/ui/Backdrop';
@@ -75,7 +75,7 @@ export default function BubbleScreen() {
   const at: BubbleTab = bubble.merge && tab !== 'plans' ? 'chat' : tab;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
-    <Backdrop moving={backdropOf(bubble.id, bubble.look)} theme={theme}>
+    <Backdrop moving={bubble.look.backdrop} theme={theme}>
       <BubbleBar bubble={bubble} onBack={back} onPress={at === 'chat' ? () => router.push({ pathname: '/bubble/[id]', params: { id } }) : back} title={TITLES[at]} top={insets.top} />
       {/* Only ever one line above the chat, and only when something is on. */}
       {at !== 'chat' ? null : bubble.merge ? (

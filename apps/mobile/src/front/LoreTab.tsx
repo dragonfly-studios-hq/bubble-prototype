@@ -4,7 +4,7 @@ import { use } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { filmOf, steady } from '@/looks/looks';
 import { Drift } from '@/looks/Drift';
-import { Pops, Squish, useCardLook } from '@/looks/cardLook';
+import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -60,7 +60,6 @@ function Night({ album, onPress }: { album: Album; onPress(): void }) {
 }
 
 function Quote({ line, room }: { line: Line; room: Room }) {
-  const look = useCardLook();
   const words = line.by ? `“${line.text}”` : line.text;
   const report = use(Report);
   const options = [
@@ -68,14 +67,13 @@ function Quote({ line, room }: { line: Line; room: Room }) {
     ...(line.canRemove ? [{ label: 'Take it out of Lore', danger: true, run: () => void removeLine(room.id, line.id) }] : []),
   ];
   return (
-    <Squish button hint="Hold for more" onLongPress={() => options.length > 0 && menu(options)} style={[s.quote, look === 'candy' && { transform: [{ rotate: line.text.length % 2 ? '-1.6deg' : '1.6deg' }] }]}>
-      <Paper bubble={room} kind="lore" />
+    <Squish button hint="Hold for more" onLongPress={() => options.length > 0 && menu(options)} style={[s.quote, { transform: [{ rotate: line.text.length % 2 ? '-1.6deg' : '1.6deg' }] }]}>
+      <Paper kind="lore" />
       <Text style={[s.words, { fontSize: words.length > 70 ? 23 : 30 }]}>{words}</Text>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
         {line.by ? <Who id={line.by} size={24} /> : null}
-        <Text style={[t.said, { color: colors.onPaper }, look === 'pop' && { maxWidth: '72%' }]}>{line.by ? <Text style={{ color: colors.ink, fontWeight: '700' }}>{nameOf(line.by)}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
+        <Text style={[t.said, { color: colors.onPaper }]}>{line.by ? <Text style={{ color: colors.ink, fontWeight: '700' }}>{nameOf(line.by)}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
       </View>
-      <Pops seed={line.id} />
     </Squish>
   );
 }

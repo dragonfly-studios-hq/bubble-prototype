@@ -22,7 +22,7 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
   const [rating, setRating] = useState(asked);
   const [value, setValue] = useState(mine?.n ?? 8);
   const [text, setText] = useState(mine?.text ?? '');
-  if (!item) return <Page theme={room.theme}><View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View><None title="It’s gone" text="Somebody took this off the list." /></Page>;
+  if (!item) return <Page room={room}><View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View><None title="It’s gone" text="Somebody took this off the list." /></Page>;
   const others = item.ratings.filter((r) => r.by !== item.by).map((r) => r.by);
   const place = ranked(data.items, item.list).findIndex((i) => i.id === id) + 1;
   const wanted = item.want.includes(ME);
@@ -34,7 +34,7 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
     setRating(false);
   };
   return (
-    <Page theme={room.theme}>
+    <Page room={room}>
         <ScrollView contentContainerStyle={{ paddingBottom: 130, paddingTop: item.photo ? 0 : inset.top + 4 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
           {item.photo ? <Pic id={item.photo} style={{ height: 330, width: '100%' }} /> : <View style={{ height: 44 }} />}
           <View style={{ paddingHorizontal: 20 }}>

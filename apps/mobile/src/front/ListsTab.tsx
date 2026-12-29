@@ -1,7 +1,7 @@
 // Every list as a colored tile, and inside one, everything on it ranked by what everyone thought.
 import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pops, Squish, useCardLook } from '@/looks/cardLook';
+import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
@@ -13,7 +13,6 @@ import { ME, names, ranked, scoreText, type Data, type Item } from './store';
 const SAVED = 'Saved';
 export function ListsTab({ data, room, list, onList }: { data: Data; room: Room; list: string | null; onList(list: string | null): void }) {
   const { go } = useGo();
-  const look = useCardLook();
   const sizes = new Map<string, number>();
   data.items.forEach((i) => sizes.set(i.list, (sizes.get(i.list) ?? 0) + 1));
   const lists = [...sizes.keys()].sort((a, b) => sizes.get(b)! - sizes.get(a)!);
@@ -22,7 +21,6 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
   if (lists.length === 0) return <None title="No lists yet" text="Recommend a film, a restaurant, a doctor, anything. The right list starts by itself." />;
   if (!open) return <Shelf data={data} lists={lists} onOpen={onList} saved={saved.length} />;
   const rows = open === SAVED ? saved : ranked(data.items, open);
-  const candy = look === 'candy' && !rows[0]?.photo;
   const [first, ...rest] = rows as [Item, ...Item[]];
   const show = (id: string) => go({ s: 'item', x: id });
   return (
@@ -33,20 +31,19 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
         {lists.map((name) => <Chip icon={sortOf(name).icon} key={name} label={name} on={open === name} onPress={() => onList(name)} />)}
       </ScrollView>
       <Squish button onPress={() => show(first.id)} style={[s.top, first.photo ? { height: 290 } : { minHeight: 180 }]}>
-        {first.photo ? <><Pic id={first.photo} style={StyleSheet.absoluteFill} /><LinearGradient colors={['rgba(14,11,17,0)', 'rgba(14,11,17,0.82)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} /></> : <Paper bubble={room} kind="list" />}
+        {first.photo ? <><Pic id={first.photo} style={StyleSheet.absoluteFill} /><LinearGradient colors={['rgba(14,11,17,0)', 'rgba(14,11,17,0.82)']} locations={[0.35, 1]} style={StyleSheet.absoluteFill} /></> : <Paper kind="list" />}
         <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1, gap: 8 }}>
             <Text style={[s.name, first.photo ? s.white : null]}>{first.title}</Text>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Faces item={first} /><Text numberOfLines={1} style={[t.when, { color: first.photo ? 'rgba(255,255,255,0.88)' : colors.onPaper, flex: 1 }]}>{names(first.ratings.map((r) => r.by))}</Text></View>
           </View>
-          <Text style={[t.huge, first.photo ? s.white : null, candy && s.sticker]}>{scoreText(first)}</Text>
+          <Text style={[t.huge, first.photo ? s.white : s.sticker]}>{scoreText(first)}</Text>
         </View>
-        {first.photo ? null : <Pops spot="high" seed={first.id} />}
       </Squish>
       <View style={{ paddingHorizontal: 16 }}>
         {rest.map((item, i) => (
           <Pressable accessibilityRole="button" key={item.id} onPress={() => show(item.id)} style={[t.row, i > 0 && t.rule, { paddingVertical: 11 }]}>
-            {item.photo ? <Pic id={item.photo} style={s.tile} /> : <View style={[s.tile, s.blank]}><Paper bubble={room} kind="list" /><Icon name={sortOf(item.list).icon} size={22} color={colors.ink} /></View>}
+            {item.photo ? <Pic id={item.photo} style={s.tile} /> : <View style={[s.tile, s.blank]}><Paper kind="list" /><Icon name={sortOf(item.list).icon} size={22} color={colors.ink} /></View>}
             <View style={{ flex: 1, gap: 5 }}><Text numberOfLines={2} style={t.thing}>{item.title}</Text><Faces item={item} /></View>
             <Text style={s.score}>{scoreText(item)}</Text>
           </Pressable>

@@ -22,7 +22,7 @@ export function AlbumPage({ room, id }: { room: Room; id: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const album = useData(room.id).albums.find((a) => a.id === id);
   const adding = useAddToAlbum(id, room.id, () => load(room.id));
-  if (!album) return <Page theme={room.theme}><View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View><None title="It’s gone" text="Somebody deleted this album." /></Page>;
+  if (!album) return <Page room={room}><View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View><None title="It’s gone" text="Somebody deleted this album." /></Page>;
   const people = [...new Set(album.photos.map((p) => p.by))];
   const who = only && people.includes(only) ? only : null;
   const shown = who ? album.photos.filter((p) => p.by === who) : album.photos;
@@ -30,7 +30,7 @@ export function AlbumPage({ room, id }: { room: Room; id: string }) {
   const word = shown.some(isVideo) ? 'photos and videos' : shown.length === 1 ? 'photo' : 'photos';
   const busy = adding.progress ? `Adding ${Math.min(adding.progress.sent + 1, adding.progress.total)} of ${adding.progress.total}` : null;
   return (
-    <Page theme={room.theme}>
+    <Page room={room}>
       <ScrollView contentContainerStyle={{ paddingBottom: 130, paddingTop: inset.top + 4 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 18 }}><Back onPress={back} /></View>
         <View style={{ gap: 4, paddingBottom: 18, paddingHorizontal: 20 }}>

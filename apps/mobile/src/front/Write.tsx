@@ -87,7 +87,7 @@ export function Write({ room, first }: { room: Room; first?: Kind }) {
     void send(() => publish(room.id, { kind, title: head.slice(0, kind === 'rec' ? 80 : 120), body: body === head ? '' : body, photos: kind === 'plan' ? [] : photos, list: list.trim(), rating, ...when, place: when.place.trim() }));
   }
   return (
-    <Page theme={room.theme}>
+    <Page room={room}>
       <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={back}><Text style={t.said}>Cancel</Text></Pressable>
         <Text numberOfLines={1} style={[t.name, { flexShrink: 1 }]}>{room.name}</Text>
@@ -153,7 +153,7 @@ export function LinePage({ room, text: kept, by: from }: { room: Room; text?: st
   const { busy, send } = useSend(back);
   const keep = () => void send(() => keepLine(room.id, { text: text.trim(), by, story: story.trim() }));
   return (
-    <Page theme={room.theme}>
+    <Page room={room}>
       <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={back}><Text style={t.said}>Cancel</Text></Pressable>
         <Text style={t.name}>For the lore</Text>
