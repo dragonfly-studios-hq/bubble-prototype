@@ -9,7 +9,6 @@ import { api, supabase } from '@/lib/supabase';
 import { enablePush, forgetPush } from '@/notifications/push';
 import { describeNotification, pushDestination } from '@/notifications/rules';
 
-jest.mock('expo-secure-store', () => ({ getItem: () => null }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 jest.mock('@/lib/supabase', () => ({
   api: {

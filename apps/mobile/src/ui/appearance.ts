@@ -1,9 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
-import { reloadAppAsync } from 'expo';
 import { Appearance } from 'react-native';
-
-import { darkKey, saveDark, type DarkKey } from '@/dark';
 
 export type Mode = 'auto' | 'light' | 'dark';
 
@@ -48,11 +45,4 @@ export function useMode() {
     void SecureStore.setItemAsync(KEY, next).catch(() => undefined);
   }
   return { mode, choose };
-}
-
-/** Every screen is drawn in one dark color from the start, so the app opens again in the other. */
-export async function chooseDark(next: DarkKey) {
-  if (next === darkKey) return;
-  await saveDark(next);
-  await reloadAppAsync('dark color');
 }

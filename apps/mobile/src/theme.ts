@@ -9,7 +9,7 @@ type Pair = { light: string; dark: string };
 const pair = (light: string, dark: string) => DynamicColorIOS({ light, dark }) as unknown as string;
 
 /**
- * In the light the page is neutral. In the dark it is a deep color, burgundy or midnight. Cards are candy colored in both,
+ * In the light the page is neutral. In the dark it is midnight blue. Cards are candy colored in both,
  * so anything on a card uses `paperInk` and its neighbors, which never change.
  */
 export const colors = {

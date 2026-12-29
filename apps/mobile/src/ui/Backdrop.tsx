@@ -3,16 +3,15 @@ import type { BubbleBackdrop } from '@bubble/shared';
 import type { ReactNode } from 'react';
 import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Living, type FilmStrength } from '@/looks/Living';
+import { Living } from '@/looks/Living';
 import { TOPS, THEMES, type Theme } from '@/looks/looks';
 import { colors, radius } from '@/theme';
 
-/** The page behind every tab: soap film draining down from the top in the light, one deep color in the dark. Inside a bubble, `moving` is whichever one the group picked. */
-export function Backdrop({ children, theme = THEMES[0]!, moving, film = 'quiet' }: { children: ReactNode; theme?: Theme; /** What a host picked for their bubble. Left out, this is a page outside any bubble. */ moving?: BubbleBackdrop | null; /** How much of the film shows outside a bubble. */ film?: FilmStrength }) {
-  const dark = useColorScheme() === 'dark';
+/** The page behind every screen: plain, unless it is in a bubble whose hosts picked foam or soap film. */
+export function Backdrop({ children, theme = THEMES[0]!, moving }: { children: ReactNode; theme?: Theme; /** What a host picked for their bubble. Left out, this is a page outside any bubble. */ moving?: BubbleBackdrop | null }) {
   return (
     <View style={styles.fill}>
-      {moving === undefined ? dark ? null : <Living kind="film" theme={theme} strength={film} /> : <Setting kind={moving} theme={theme} />}
+      {moving === undefined ? null : <Setting kind={moving} theme={theme} />}
       {children}
     </View>
   );
