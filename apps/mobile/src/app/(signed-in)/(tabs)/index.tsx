@@ -22,6 +22,7 @@ import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { Newest } from '@/try/Newest';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -135,7 +136,7 @@ export default function Home() {
             </View>
           ) : null}
 
-          <CoverCard bubble={WELCOME} pale={WELCOME_PALE} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+          <CoverCard welcome bubble={WELCOME} pale={WELCOME_PALE} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>
@@ -151,6 +152,8 @@ export default function Home() {
           ) : null}
 
           <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
+
+          {bubbles.length > 0 ? <Newest bubbles={ordered} /> : null}
 
           {popped ? (
             <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>

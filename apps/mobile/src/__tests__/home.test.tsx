@@ -169,6 +169,14 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
+  it('shows the newest thing from each bubble, and opens it there', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    render(<Landing />);
+    fireEvent.press(await screen.findByText('I got the job!!'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/try', params: { id: B1, s: 'post', x: 'job' } });
+    expect(screen.getByText('Skógafoss, Iceland')).toBeTruthy();
+  });
+
   it('starts someone with no bubbles off with a bubble or a link', async () => {
     const { bubbles } = mockAccount;
     mockAccount.bubbles = [];
@@ -176,6 +184,7 @@ describe('home screen', () => {
     render(<Landing />);
     expect(await screen.findByText(dailyLine(Date.now()))).toBeTruthy();
     expect(screen.queryByText('Since you left')).toBeNull();
+    expect(screen.queryByText('I got the job!!')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Create a bubble' }));
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
     mockAccount.bubbles = bubbles;

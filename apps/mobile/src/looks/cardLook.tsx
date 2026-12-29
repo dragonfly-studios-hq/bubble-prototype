@@ -39,14 +39,15 @@ export function Squish({ children, style, onPress, onLongPress, disabled, button
   );
 }
 
-const SPOTS = { low: [[-18, -22, 84], [14, 65, 24], [66, 44, 15]], high: [[-18, -22, 104], [92, 14, 42], [70, 66, 20]], home: [[-26, -26, 78], [10, 58, 20]] } as const;
+const SPOTS = { low: [[-18, -22, 84], [14, 65, 24], [66, 44, 15]], high: [[-18, -22, 104], [92, 14, 42], [70, 66, 20]], home: [[-26, -26, 78], [10, 58, 20]], welcome: [[-34, -30, 150], [92, 22, 44], [22, 118, 30]] } as const;
 /** Real soap bubbles floating in the corner of a card. Tap one and it pops, then a new one grows back. */
 export function Pops({ seed, spot = 'low' }: { seed: string; spot?: keyof typeof SPOTS }) {
-  if (useCardLook() !== 'pop') return null;
+  const welcome = spot === 'welcome';
+  if (useCardLook() !== 'pop' && !welcome) return null;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {SPOTS[spot].map(([right, edge, size], i) => (
-        <Drift key={i} turn={i} style={{ height: size, position: 'absolute', right, width: size, ...(spot === 'high' ? { top: edge } : { bottom: edge }) }}><Pop seed={`${seed}${i}`} /></Drift>
+        <Drift key={i} turn={i} style={{ height: size, position: 'absolute', right, width: size, ...(spot === 'high' || welcome ? { top: edge } : { bottom: edge }) }}><Pop seed={`${seed}${i}`} /></Drift>
       ))}
     </View>
   );

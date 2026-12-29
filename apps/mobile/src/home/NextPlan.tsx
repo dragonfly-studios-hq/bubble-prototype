@@ -15,12 +15,12 @@ import { colors } from '@/theme';
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
-export function CoverCard({ bubble, pale, title, lines, children, onPress, label }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+export function CoverCard({ bubble, pale, title, lines, children, onPress, label, welcome }: { /** The card that starts a bubble: bigger words, and soap bubbles to pop beside them. */ welcome?: boolean; bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
   return (
     <View style={styles.card}>
       <Paper bubble={bubble} kind="home" pale={pale} />
-      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.words}>
-        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, 32)]}>
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, welcome && styles.welcome]}>
+        <Text numberOfLines={welcome ? 3 : 2} style={[styles.title, nameFont(bubble.look.nameStyle, welcome ? 36 : 32), welcome && styles.shout]}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -32,7 +32,7 @@ export function CoverCard({ bubble, pale, title, lines, children, onPress, label
       {children ? <OnPaper.Provider value>
           <View style={styles.foot}>{children}</View>
         </OnPaper.Provider> : null}
-      <Pops seed={bubble.id} spot="home" />
+      <Pops seed={bubble.id} spot={welcome ? 'welcome' : 'home'} />
     </View>
   );
 }
@@ -91,6 +91,8 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 const styles = StyleSheet.create({
   card: { borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
   words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
+  welcome: { paddingRight: 118, paddingTop: 26 },
+  shout: { fontWeight: '800', letterSpacing: -1.2, lineHeight: 39 },
   title: { color: colors.ink, marginBottom: 2 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
