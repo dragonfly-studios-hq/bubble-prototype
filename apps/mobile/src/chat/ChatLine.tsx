@@ -14,6 +14,7 @@ import { useLines } from '@/ui/useLines';
 import { PlanCard } from './PlanCard';
 import { chatSummary, chatTime, repliesLine, type Row } from './rules';
 import { SwipeToThread } from './SwipeToThread';
+import { Sticker } from './Sticker';
 import { reactionChips } from './words';
 
 type Props = {
@@ -103,8 +104,8 @@ export const ChatLine = memo(function ChatLine({ row, userId, theme, onMenu, onR
                   accessibilityLabel={`${r.label}, ${r.count}${r.mine ? ', you reacted' : ''}`}
                   hitSlop={6}
                   onPress={() => onReact(r.key, !r.mine)}
-                  style={[styles.reaction, r.mine && lines.chosen]}>
-                  <Text style={r.word ? styles.word : styles.emoji}>{r.text}</Text>
+                  style={[styles.reaction, r.word && styles.wordHolder, r.mine && !r.word && lines.chosen]}>
+                  {r.word ? <Sticker word={r.word} size="chip" chosen={r.mine} /> : <Text style={styles.emoji}>{r.text}</Text>}
                   {r.count > 1 ? <Text style={styles.count}>{r.count}</Text> : null}
                 </Pressable>
               ))}
@@ -157,6 +158,6 @@ const styles = StyleSheet.create({
   threadTime: { color: colors.quiet, fontSize: 13 },
   lore: { color: colors.quiet, fontSize: 12, fontWeight: '600', paddingHorizontal: 12, paddingTop: 3 },
   emoji: { fontSize: 13 },
-  word: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  wordHolder: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0 },
   count: { color: colors.ink, fontSize: 12, fontWeight: '600' },
 });

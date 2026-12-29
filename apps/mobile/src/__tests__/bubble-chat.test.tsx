@@ -174,6 +174,42 @@ describe('a bubble’s chat', () => {
     await waitFor(() => expect(mockApi.setChatReaction).toHaveBeenLastCalledWith('m-1', 'lets_go', false));
   });
 
+  it('opens the emoji list from the + and reacts with any emoji', async () => {
+    mockApi.setChatReaction.mockResolvedValue([{ reaction: '🔥', count: 1, mine: true }]);
+    render(<BubbleScreen />);
+    await hold(/line 1$/);
+    expect(screen.getByRole('button', { name: 'React with Wow' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
+    expect(screen.queryByRole('button', { name: 'Reply in a thread' })).toBeNull();
+    fireEvent.press(screen.getAllByRole('button', { name: 'React with 🔥' })[0]!);
+    expect(mockApi.setChatReaction).toHaveBeenCalledWith('m-1', '🔥', true);
+    expect(await screen.findByRole('button', { name: '🔥, 1, you reacted' })).toBeTruthy();
+    await hold(/line 1$/);
+    expect(screen.getByRole('button', { name: 'Take back 🔥' })).toBeTruthy();
+  });
+
+  it('keeps the six familiar emoji under their own names when picked from the full list', async () => {
+    mockApi.setChatReaction.mockResolvedValue([]);
+    render(<BubbleScreen />);
+    await hold(/line 1$/);
+    fireEvent.press(screen.getByRole('button', { name: 'More emoji' }));
+    fireEvent.press(screen.getAllByRole('button', { name: 'React with Like' })[0]!);
+    expect(mockApi.setChatReaction).toHaveBeenCalledWith('m-1', 'like', true);
+  });
+
+  it('opens every word from the second +, goes back, and reacts with one', async () => {
+    mockApi.setChatReaction.mockResolvedValue([{ reaction: 'goated', count: 1, mine: true }]);
+    render(<BubbleScreen />);
+    await hold(/line 1$/);
+    expect(screen.queryByRole('button', { name: 'React with goated' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'More reactions' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Back to the menu' }));
+    expect(screen.getByRole('button', { name: 'More reactions' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'More reactions' }));
+    fireEvent.press(screen.getByRole('button', { name: 'React with goated' }));
+    expect(mockApi.setChatReaction).toHaveBeenCalledWith('m-1', 'goated', true);
+  });
+
   it('lets members report but not delete, and hosts delete after confirming', async () => {
     const view = render(<BubbleScreen />);
     await hold(/line 1$/);
