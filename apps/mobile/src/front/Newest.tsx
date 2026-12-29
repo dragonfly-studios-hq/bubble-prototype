@@ -1,5 +1,5 @@
 // Under your bubbles on the main page: one card that stays where it is while what is in it changes.
-// Swipe left and it turns into photos from a while ago, right to go back. Swipe down for the one before, up for the one after.
+// Swipe left and it turns into photos from a while ago, right to go back. Swipe up for the one before it, down to come back.
 import type { Bubble, FrontCards, LatestCard, MemoryCard } from '@bubble/shared';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -108,20 +108,19 @@ function Frame({ sides, first }: { sides: One[][]; first: number }) {
   );
 }
 
-/** The newest is at the bottom, so pulling down brings the one before it. */
 function Side({ all, i, width, height, on, x }: { all: One[]; i: number; width: number; height: number; on: boolean; x: SharedValue<number> }) {
   const last = all.length - 1;
   // Which one it is on: 0 is the newest.
   const y = useSharedValue(0);
   const [now, setNow] = useState(0);
-  const onScroll = useAnimatedScrollHandler((e) => { y.set(last - e.contentOffset.y / height); });
+  const onScroll = useAnimatedScrollHandler((e) => { y.set(e.contentOffset.y / height); });
   useAnimatedReaction(() => clamp(Math.round(y.get()), 0, last), (next, was) => { if (was !== null && next !== was) scheduleOnRN(setNow, next); });
   const held = useAnimatedStyle(() => ({ opacity: i ? clamp(x.get() - i + 1, 0, 1) : 1, transform: [{ translateX: (x.get() - i) * width }] }));
   const ink = all[now]?.photo ? colors.onPaperInk : colors.paperInk;
   return (
     <Animated.View pointerEvents={on ? 'auto' : 'none'} style={[{ height, width }, held]}>
-      <Animated.ScrollView contentOffset={{ x: 0, y: last * height }} directionalLockEnabled onScroll={onScroll} pagingEnabled scrollEnabled={last > 0} scrollEventThrottle={16} scrollsToTop={false} showsVerticalScrollIndicator={false}>
-        {all.map((one, n) => <Card height={height} i={i} key={one.key} last={last} n={n} on={on && now === n} one={one} x={x} y={y} />).reverse()}
+      <Animated.ScrollView directionalLockEnabled onScroll={onScroll} pagingEnabled scrollEnabled={last > 0} scrollEventThrottle={16} scrollsToTop={false} showsVerticalScrollIndicator={false}>
+        {all.map((one, n) => <Card height={height} i={i} key={one.key} last={last} n={n} on={on && now === n} one={one} x={x} y={y} />)}
       </Animated.ScrollView>
       {last > 0 ? <View pointerEvents="none" style={s.rail}>{all.map((one, n) => <View key={one.key} style={[s.pip, { backgroundColor: ink }, now === n && s.pipOn]} />)}</View> : null}
     </Animated.View>
@@ -130,14 +129,14 @@ function Side({ all, i, width, height, on, x }: { all: One[]; i: number; width: 
 
 function Card({ one, n, last, i, on, height, x, y }: { one: One; n: number; last: number; i: number; on: boolean; height: number; x: SharedValue<number>; y: SharedValue<number> }) {
   const ink = one.photo ? colors.onPaperInk : colors.paperInk;
-  // Newer ones lie on top, and fade away to show the one before.
-  const held = useAnimatedStyle(() => ({ opacity: n === last ? 1 : clamp(1 - (y.get() - n), 0, 1), transform: [{ translateY: (last - y.get() - (last - n)) * height }] }));
+  // Older ones lie on top, and fade in over the one after them.
+  const held = useAnimatedStyle(() => ({ opacity: n === 0 ? 1 : clamp(1 + y.get() - n, 0, 1), transform: [{ translateY: (y.get() - n) * height }] }));
   // The words go before the next ones come, so two never show at once.
   const words = useAnimatedStyle(() => {
     const down = y.get() - n;
     const over = x.get() - i;
     const away = (down < 0 && n === 0) || (down > 0 && n === last) ? 0 : Math.abs(down);
-    return { opacity: clamp(1 - 2 * away, 0, 1) * clamp(1 - 2 * Math.abs(over), 0, 1), transform: [{ translateX: -70 * over }, { translateY: 60 * down }] };
+    return { opacity: clamp(1 - 2 * away, 0, 1) * clamp(1 - 2 * Math.abs(over), 0, 1), transform: [{ translateX: -70 * over }, { translateY: -60 * down }] };
   });
   return (
     <Animated.View accessibilityElementsHidden={!on} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} pointerEvents={on ? 'auto' : 'none'} style={[{ height }, held]}>
