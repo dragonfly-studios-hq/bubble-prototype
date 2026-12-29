@@ -24,7 +24,7 @@ export function QuestionCard({ question, bubble, userId, busy, onAnswer, onOpen 
       </Pressable>
       {question.answers && question.mine !== null ? (
         <View style={styles.pad}>
-          <Answers question={question} userId={userId} />
+          <Answers card question={question} userId={userId} />
         </View>
       ) : question.kind === 'who' ? (
         <ScrollView horizontal contentContainerStyle={styles.people} showsHorizontalScrollIndicator={false}>
@@ -74,14 +74,14 @@ const styles = StyleSheet.create({
   card: { borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden', paddingVertical: 18 },
   words: { flexGrow: 1, gap: 6, paddingHorizontal: 18 },
   from: { color: colors.onPaper, fontSize: 14, fontWeight: '600' },
-  prompt: { color: colors.ink, marginBottom: 16 },
+  prompt: { color: colors.paperInk, marginBottom: 16 },
   pad: { paddingHorizontal: 14 },
   people: { gap: 6, paddingHorizontal: 12 },
   person: { alignItems: 'center', gap: 6, width: 72 },
-  name: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  name: { color: colors.paperInk, fontSize: 13, fontWeight: '600' },
   pair: { flexDirection: 'row', gap: 8 },
-  choice: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, flex: 1, justifyContent: 'center', minHeight: 72, padding: 12 },
-  choiceText: { color: colors.onBrand, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  choice: { alignItems: 'center', backgroundColor: colors.paperInk, borderRadius: 18, flex: 1, justifyContent: 'center', minHeight: 72, padding: 12 },
+  choiceText: { color: colors.onPaperInk, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   foot: { color: colors.onPaper, fontSize: 14, marginTop: 14, paddingHorizontal: 18 },
   dim: { opacity: 0.6 },
 });

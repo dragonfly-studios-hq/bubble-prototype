@@ -2,12 +2,13 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { DARK } from '@/dark';
 import { Drift } from './Drift';
 import { filmOf } from './looks';
 
 /** Which card it is. Each has its own color: light mode first, then dark. */
 export type CardKind = 'home' | 'plan' | 'list' | 'lore';
-export const CANDY: Record<CardKind, [string, string]> = { home: ['#dccfff', '#6242c4'], plan: ['#d6c8ff', '#6242c4'], list: ['#bfdcff', '#2450b4'], lore: ['#bcebdb', '#0c6a60'] };
+export const CANDY: Record<CardKind, [string, string]> = { home: ['#dccfff', DARK.home], plan: ['#d6c8ff', DARK.plan], list: ['#bfdcff', '#bfdcff'], lore: ['#bcebdb', '#bcebdb'] };
 
 /** A card that gives a little when you press it, then springs back. */
 export function Squish({ children, style, onPress, onLongPress, disabled, button, hint }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?(): void; onLongPress?(): void; disabled?: boolean; button?: boolean; hint?: string }) {

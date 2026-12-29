@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useColorScheme, View } from 'react-native';
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 
+import { DARK } from '@/dark';
 import { SHADER, wallsAt } from './livingShader';
 import type { Theme } from './looks';
 
@@ -18,6 +19,8 @@ const effect = Skia.RuntimeEffect.Make(SHADER);
 
 /** The colour of a hex string as three numbers from 0 to 1. */
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+
+const NIGHT = rgb(DARK.canvas);
 
 /**
  * The slow, moving backdrop inside a bubble: walls of foam at the edges, or a soap film draining down from the top.
@@ -56,7 +59,7 @@ export function Living({ kind, theme, strength = 'full' }: { kind: BubbleBackdro
 
   const uniforms = useDerivedValue(() => {
     const seconds = clock.get();
-    return { T: seconds, D: dark ? 1 : 0, K: kind === 'film' ? 1 : 0, W: Math.max(width, 1), M: FILM[strength], C: tint, S: wallsAt(seconds).flat() };
+    return { T: seconds, D: dark ? 1 : 0, B: NIGHT, K: kind === 'film' ? 1 : 0, W: Math.max(width, 1), M: FILM[strength], C: tint, S: wallsAt(seconds).flat() };
   });
 
   // Without it the plain page still shows.

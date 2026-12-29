@@ -12,6 +12,7 @@ import { useLive } from '@/live/LiveProvider';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { CANDY, Squish } from '@/looks/cardLook';
 import { initialOf } from '@/messages/rules';
+import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
 import { candyOf, Pic } from './parts';
@@ -32,7 +33,7 @@ export function Newest({ bubbles }: { bubbles: Bubble[] }) {
   const bubble = bubbles.find((b) => b.id === card?.bubbleId);
   if (!card || !bubble) return null;
   const open = (s: string, x: string) => router.push({ pathname: '/front/[id]', params: { id: bubble.id, s, x } });
-  const ink = card.photo || dark ? '#ffffff' : '#17131b';
+  const ink = card.photo ? colors.onPaperInk : colors.paperInk;
   const top = (right: string) => <View style={s.line}><AnyBubble bubble={bubble} size={30} /><Text numberOfLines={1} style={[s.small, { color: ink, flex: 1 }]}>{bubble.name}</Text><Text style={[s.when, { color: ink }]}>{right}</Text></View>;
   const picture = card.photo ? (
     <>
@@ -56,7 +57,7 @@ export function Newest({ bubbles }: { bubbles: Bubble[] }) {
 
   const { post } = card;
   const size = post.title.length > 60 ? 25 : post.title.length > 28 ? 31 : 42;
-  const color = post.kind === 'tea' ? candyOf(post.by, dark) : CANDY[post.kind === 'plan' ? 'plan' : 'list'][dark ? 1 : 0];
+  const color = post.kind === 'tea' ? candyOf(post.by) : CANDY[post.kind === 'plan' ? 'plan' : 'list'][dark ? 1 : 0];
   const mine = post.by === myId;
   const who = mine ? 'You' : card.name;
   const plan = post.plan ? `${fromDateString(post.plan.date).toLocaleDateString('en-US', { weekday: 'long' })}, ${formatClock(post.plan.time)}` : '';

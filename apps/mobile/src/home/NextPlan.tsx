@@ -11,7 +11,7 @@ import { nameFont, type Dressed } from '@/looks/looks';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
 
-/** True on a card, which turns pale in the light. Elsewhere these buttons sit on a night page. */
+/** True on a card, which is always pale. Elsewhere these buttons sit on a night page. */
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
@@ -93,17 +93,17 @@ const styles = StyleSheet.create({
   words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
   welcome: { paddingRight: 118, paddingTop: 26 },
   shout: { fontWeight: '800', letterSpacing: -1.2, lineHeight: 39 },
-  title: { color: colors.ink, marginBottom: 2 },
+  title: { color: colors.paperInk, marginBottom: 2 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
   quiet: { backgroundColor: 'rgba(255,255,255,0.2)' },
   buttonText: { color: '#141017', fontSize: 15, fontWeight: '700' },
   quietText: { color: '#ffffff', fontWeight: '600' },
-  onPaper: { backgroundColor: colors.brand },
-  onPaperText: { color: colors.onBrand },
+  onPaper: { backgroundColor: colors.paperInk },
+  onPaperText: { color: colors.onPaperInk },
   veil: { backgroundColor: colors.veil },
-  veilText: { color: colors.ink, fontWeight: '600' },
+  veilText: { color: colors.paperInk, fontWeight: '600' },
   dim: { opacity: 0.6 },
   count: { color: colors.onPaper, fontSize: 14, fontWeight: '600', marginLeft: 'auto' },
 });

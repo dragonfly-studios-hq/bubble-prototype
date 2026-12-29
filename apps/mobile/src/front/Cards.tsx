@@ -1,7 +1,7 @@
 // The four shapes a post can have. You should know which is which before reading a word.
 import type { ReportTarget } from '@bubble/shared';
 import { createContext, use } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatClock, fromDateString } from '@/events/rules';
 import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
@@ -45,12 +45,11 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
   const moves = useGo();
   const { go } = moves;
   const report = use(Report);
-  const dark = useColorScheme() === 'dark';
-  const on = dark ? '#ffffff' : '#17131b';
+  const on = colors.paperInk;
   const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
-    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: teaOf(post.by, dark) }]}>
+    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: teaOf(post.by) }]}>
       <View style={s.by}><Who id={post.by} size={30} /><Text style={[t.name, { color: on }]}>{nameOf(post.by)}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
@@ -131,8 +130,8 @@ const s = StyleSheet.create({
   sticker: { alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 18, height: 96, transform: [{ rotate: '-7deg' }], width: 68 },
   dark: { color: '#17131b' },
   dow: { color: colors.onPaper, fontSize: 13, fontWeight: '700', letterSpacing: 0.6 },
-  num: { color: colors.ink, fontSize: 42, fontWeight: '700', letterSpacing: -1.5, lineHeight: 46 },
-  plan: { color: colors.ink, fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },
+  num: { color: colors.paperInk, fontSize: 42, fontWeight: '700', letterSpacing: -1.5, lineHeight: 46 },
+  plan: { color: colors.paperInk, fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },
   sub: { color: colors.onPaper, fontSize: 14, lineHeight: 19 },
   by: { alignItems: 'center', flexDirection: 'row', gap: 9 },
   faint: { fontSize: 14, opacity: 0.75 },

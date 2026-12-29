@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
-import { colors } from '@/theme';
+import { colors, plain } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Tap, Who } from './parts';
 import { ME, nameOf, removePost, type Post, type Reply } from './store';
@@ -44,7 +44,7 @@ export function postMenu(room: string, post: Post, { go, plan }: ReturnType<type
 }
 
 export function Fade({ height = 120 }: { height?: number }) {
-  const base = useColorScheme() === 'dark' ? '#0e0b11' : '#f8f6fa';
+  const base = plain(colors.canvas, useColorScheme() === 'dark' ? 'dark' : 'light');
   return <LinearGradient colors={[`${base}00`, base]} locations={[0, 0.6]} pointerEvents="none" style={{ bottom: 0, height, left: 0, position: 'absolute', right: 0 }} />;
 }
 

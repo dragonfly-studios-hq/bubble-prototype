@@ -72,7 +72,7 @@ function Quote({ line, room }: { line: Line; room: Room }) {
       <Text style={[s.words, { fontSize: words.length > 70 ? 23 : 30 }]}>{words}</Text>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
         {line.by ? <Who id={line.by} size={24} /> : null}
-        <Text style={[t.said, { color: colors.onPaper }]}>{line.by ? <Text style={{ color: colors.ink, fontWeight: '700' }}>{nameOf(line.by)}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
+        <Text style={[t.said, { color: colors.onPaper }]}>{line.by ? <Text style={{ color: colors.paperInk, fontWeight: '700' }}>{nameOf(line.by)}{line.story ? '. ' : ''}</Text> : null}{line.story}</Text>
       </View>
     </Squish>
   );
@@ -111,7 +111,7 @@ const s = StyleSheet.create({
   titles: { flexDirection: 'row', paddingBottom: 6 },
   title: { alignItems: 'center', flex: 1, gap: 3 },
   titleName: { color: colors.ink, fontSize: 15, fontWeight: '700', paddingTop: 5 },
-  words: { color: colors.ink, fontWeight: '800', letterSpacing: -0.9 },
+  words: { color: colors.paperInk, fontWeight: '800', letterSpacing: -0.9 },
   empty: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.wash, borderRadius: 60, height: 120, justifyContent: 'center', width: 120 },
   quote: { borderRadius: 26, gap: 16, justifyContent: 'space-between', minHeight: 150, overflow: 'hidden', padding: 22 },
 });

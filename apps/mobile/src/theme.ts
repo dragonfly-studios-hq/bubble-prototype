@@ -1,5 +1,7 @@
 import { DynamicColorIOS, type ColorValue } from 'react-native';
 
+import { DARK } from './dark';
+
 type Pair = { light: string; dark: string };
 
 // Colours that follow light and dark by themselves, so screens keep one stylesheet. Typed as strings because every
@@ -7,29 +9,33 @@ type Pair = { light: string; dark: string };
 const pair = (light: string, dark: string) => DynamicColorIOS({ light, dark }) as unknown as string;
 
 /**
- * The page is neutral on purpose: buttons are plain black or white, and colour comes from each bubble's own theme.
+ * In the light the page is neutral. In the dark it is a deep color, burgundy or midnight. Cards are candy colored in both,
+ * so anything on a card uses `paperInk` and its neighbors, which never change.
  */
 export const colors = {
   /** Buttons, links and anything chosen. Text on it is `onBrand`. */
   brand: pair('#17131b', '#ffffff'),
-  onBrand: pair('#ffffff', '#141017'),
-  ink: pair('#17131b', '#f8f5fa'),
-  quiet: pair('#635b6b', '#b5adbc'),
-  canvas: pair('#f8f6fa', '#0e0b11'),
-  card: pair('#ffffff', '#1b1720'),
+  onBrand: pair('#ffffff', DARK.onBrand),
+  ink: pair('#17131b', DARK.ink),
+  quiet: pair('#635b6b', DARK.quiet),
+  canvas: pair('#f8f6fa', DARK.canvas),
+  card: pair('#ffffff', DARK.card),
   /** A step away from the card: chosen rows, quiet buttons, empty pictures. */
-  wash: pair('#ece8f0', '#2a2431'),
+  wash: pair('#ece8f0', DARK.wash),
   /** A quiet button on a bubble's card. */
-  veil: pair('rgba(23, 19, 27, 0.09)', 'rgba(255, 255, 255, 0.2)'),
+  veil: 'rgba(23, 19, 27, 0.09)',
+  /** Words and main buttons on a candy card. Button words are `onPaperInk`. */
+  paperInk: '#17131b',
+  onPaperInk: '#ffffff',
   /** Smaller words on a bubble's card. */
-  onPaper: pair('rgba(23, 19, 27, 0.74)', 'rgba(255, 255, 255, 0.88)'),
+  onPaper: 'rgba(23, 19, 27, 0.74)',
   /** Outlines and dividers. See-through greys, because borders can't follow light and dark themselves: see `useLines`. */
   edge: 'rgba(125, 112, 138, 0.28)',
   line: 'rgba(125, 112, 138, 0.8)',
   danger: pair('#b3261e', '#ff9088'),
   /** A chosen option. */
   good: pair('#2e8b57', '#6fcf97'),
-  dangerWash: pair('#fdf0ee', '#371b1b'),
+  dangerWash: pair('#fdf0ee', DARK.dangerWash),
   /** Always dark: behind pictures and videos, whatever the mode. */
   night: '#0e0b11',
   onNight: '#ffffff',

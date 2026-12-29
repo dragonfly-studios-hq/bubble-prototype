@@ -1,5 +1,5 @@
 // Every list as a colored tile, and inside one, everything on it ranked by what everyone thought.
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
@@ -43,7 +43,7 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
       <View style={{ paddingHorizontal: 16 }}>
         {rest.map((item, i) => (
           <Pressable accessibilityRole="button" key={item.id} onPress={() => show(item.id)} style={[t.row, i > 0 && t.rule, { paddingVertical: 11 }]}>
-            {item.photo ? <Pic id={item.photo} style={s.tile} /> : <View style={[s.tile, s.blank]}><Paper kind="list" /><Icon name={sortOf(item.list).icon} size={22} color={colors.ink} /></View>}
+            {item.photo ? <Pic id={item.photo} style={s.tile} /> : <View style={[s.tile, s.blank]}><Paper kind="list" /><Icon name={sortOf(item.list).icon} size={22} color={colors.paperInk} /></View>}
             <View style={{ flex: 1, gap: 5 }}><Text numberOfLines={2} style={t.thing}>{item.title}</Text><Faces item={item} /></View>
             <Text style={s.score}>{scoreText(item)}</Text>
           </Pressable>
@@ -55,7 +55,6 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
 
 /** Every list at a glance, as big colored tiles. */
 function Shelf({ data, lists, saved, onOpen }: { data: Data; lists: string[]; saved: number; onOpen(list: string): void }) {
-  const mode = useColorScheme() === 'dark' ? 1 : 0;
   const pictured = (name: string) => Number(data.items.some((i) => i.list === name && i.photo));
   const shown = [...lists].sort((a, b) => pictured(b) - pictured(a));
   return (
@@ -67,11 +66,11 @@ function Shelf({ data, lists, saved, onOpen }: { data: Data; lists: string[]; sa
           const best = rows[0]!;
           const photos = [...new Set(rows.flatMap((r) => (r.photo ? [r.photo] : [])))].slice(0, 2);
           const wide = lists.length % 2 === 1 && i === 0;
-          const color = TEAS[(mode ? [2, 4, 3, 1, 0, 5, 6] : [2, 4, 6, 0, 1, 5, 3])[i % 7]!]![mode];
+          const color = TEAS[[2, 4, 6, 0, 1, 5, 3][i % 7]!]!;
           return (
             <View key={name} style={{ width: wide ? '100%' : '48%' }}>
               <Squish button onPress={() => onOpen(name)} style={[s.card, { backgroundColor: color, height: wide ? 196 : 232 }]}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Icon name={sortOf(name).icon} size={19} color={colors.ink} /><Text numberOfLines={1} style={s.list}>{name}</Text></View>
+                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Icon name={sortOf(name).icon} size={19} color={colors.paperInk} /><Text numberOfLines={1} style={s.list}>{name}</Text></View>
                 {photos.map((id, n) => <Pic id={id} key={id} style={[s.snap, wide ? { height: 128, width: 128 } : null, { bottom: wide ? (n ? 22 : 40) : n ? 66 : 84, right: wide ? (n ? 22 : 128) : n ? -14 : 40, transform: [{ rotate: n ? '9deg' : '-6deg' }] }]} />)}
                 <View style={{ gap: 1, marginTop: 'auto' }}><Text style={s.count}>{rows.length}</Text><Text numberOfLines={1} style={s.best}>{scoreText(best)}  {best.title}</Text></View>
               </Squish>
@@ -90,12 +89,12 @@ const Faces = ({ item }: { item: Item }) => (
 const s = StyleSheet.create({
   shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 4 },
   card: { borderRadius: 28, overflow: 'hidden', padding: 18 },
-  list: { color: colors.ink, flexShrink: 1, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
-  count: { color: colors.ink, fontSize: 60, fontVariant: ['tabular-nums'], fontWeight: '800', letterSpacing: -3, lineHeight: 62 },
+  list: { color: colors.paperInk, flexShrink: 1, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
+  count: { color: colors.paperInk, fontSize: 60, fontVariant: ['tabular-nums'], fontWeight: '800', letterSpacing: -3, lineHeight: 62 },
   best: { color: colors.onPaper, fontSize: 14, fontWeight: '600' },
   snap: { borderColor: '#ffffff', borderRadius: 16, borderWidth: 3, height: 84, position: 'absolute', width: 84 },
   top: { borderRadius: 28, justifyContent: 'flex-end', marginHorizontal: 14, overflow: 'hidden', padding: 20 },
-  name: { color: colors.ink, fontSize: 30, fontWeight: '700', letterSpacing: -0.9, lineHeight: 33 },
+  name: { color: colors.paperInk, fontSize: 30, fontWeight: '700', letterSpacing: -0.9, lineHeight: 33 },
   sticker: { backgroundColor: '#ffffff', borderRadius: 22, color: '#17131b', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 8, transform: [{ rotate: '6deg' }] },
   white: { color: '#ffffff' },
   tile: { borderRadius: 16, height: 62, width: 62 },

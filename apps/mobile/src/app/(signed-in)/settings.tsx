@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
 import { BirthdayPicker } from '@/account/BirthdayPicker';
@@ -6,7 +6,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { usePerson } from '@/people/usePerson';
 import { DeletionPanel } from '@/safety/DeletionPanel';
 import { colors } from '@/theme';
-import { MODES, useMode } from '@/ui/appearance';
+import { DARKS, darkKey } from '@/dark';
+import { chooseDark, MODES, useMode } from '@/ui/appearance';
 import { Button } from '@/ui/Button';
 import { Section } from '@/ui/Section';
 import { Segments } from '@/ui/Segments';
@@ -22,6 +23,11 @@ export default function Settings() {
       <Section title="Appearance" hint="Automatic follows your phone.">
         <Segments label="Appearance" options={MODES} value={mode} onChange={choose} />
       </Section>
+      {mode === 'light' ? null : (
+        <Section title="Dark color" hint="The app opens again to change it.">
+          <Segments label="Dark color" options={DARKS} value={darkKey} onChange={(key) => void chooseDark(key).catch(() => Alert.alert('Couldn’t change it', 'Try again.'))} />
+        </Section>
+      )}
       <BirthdayPicker saved={person?.birthday} onSaved={() => void refresh()} />
       <Section title="Account">
         <Text style={styles.copy}>{account?.email}</Text>

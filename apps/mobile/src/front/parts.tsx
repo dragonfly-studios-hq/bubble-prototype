@@ -16,10 +16,10 @@ import { faceOf } from './store';
 /** The bubble a page belongs to. */
 export type Room = Bubble & { theme: Theme };
 
-/** Each person's candy color, in the order of the avatar shades, so a tea matches the face on it: light mode first, then dark. */
-export const TEAS: [string, string][] = [['#ffc7e3', '#a82a72'], ['#bfdcff', '#2450b4'], ['#b5ebe3', '#0c6a60'], ['#ffc9cf', '#b0263f'], ['#dccfff', '#6242c4'], ['#cdeeb4', '#35701f'], ['#ffe59a', '#7a5600']];
-export const candyOf = (userId: string, dark: boolean) => TEAS[steady(userId) % SHADES.length]![dark ? 1 : 0];
-export const teaOf = (id: string, dark: boolean) => candyOf(faceOf(id).seed, dark);
+/** Each person's candy color, in the order of the avatar shades, so a tea matches the face on it. The same in light and dark. */
+export const TEAS = ['#ffc7e3', '#bfdcff', '#b5ebe3', '#ffc9cf', '#dccfff', '#cdeeb4', '#ffe59a'];
+export const candyOf = (userId: string) => TEAS[steady(userId) % SHADES.length]!;
+export const teaOf = (id: string) => candyOf(faceOf(id).seed);
 export function Who({ id, size = 34 }: { id: string; size?: number }) {
   const { name, seed } = faceOf(id);
   return <Avatar initial={initialOf(name)} seed={seed} size={size} />;
@@ -41,11 +41,12 @@ export function Sheet({ room, head, children }: { room: Room; head: ReactNode; c
 /** A page with whatever its hosts picked behind it. */
 export const Page = ({ room, children }: { room: Room; children: ReactNode }) => <Backdrop moving={room.look.backdrop} theme={room.theme}>{children}</Backdrop>;
 
-export function Tap({ label, icon, quiet, veil, onPress, wide, off }: { label: string; veil?: boolean; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
+export function Tap({ label, icon, quiet, veil, onPress, wide, off }: { label: string; /** On a candy card. */ veil?: boolean; icon?: string; quiet?: boolean; wide?: boolean; off?: boolean; onPress?(): void }) {
+  const ink = veil ? (quiet ? colors.paperInk : colors.onPaperInk) : quiet ? colors.ink : colors.onBrand;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.tap, quiet && (veil ? s.veil : s.quiet), wide && { flex: 1 }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
-      {icon ? <Icon name={icon} size={16} color={quiet ? colors.ink : colors.onBrand} /> : null}
-      <Text numberOfLines={1} style={[s.tapText, quiet && { color: colors.ink }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.tap, veil && s.paper, quiet && (veil ? s.veil : s.quiet), wide && { flex: 1 }, off && { opacity: 0.35 }, pressed && { opacity: 0.6 }]}>
+      {icon ? <Icon name={icon} size={16} color={ink} /> : null}
+      <Text numberOfLines={1} style={[s.tapText, { color: ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -84,6 +85,7 @@ const s = StyleSheet.create({
   sheet: { backgroundColor: colors.canvas, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, marginTop: 14, overflow: 'hidden', paddingTop: 8 },
   tap: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 21, flexDirection: 'row', gap: 7, justifyContent: 'center', minHeight: 42, paddingHorizontal: 18 },
   quiet: { backgroundColor: colors.wash },
+  paper: { backgroundColor: colors.paperInk },
   veil: { backgroundColor: colors.veil },
-  tapText: { color: colors.onBrand, fontSize: 15, fontWeight: '700' },
+  tapText: { fontSize: 15, fontWeight: '700' },
 });

@@ -8,8 +8,8 @@ import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { colors, plain } from '@/theme';
 import { applySavedMode } from '@/ui/appearance';
 
-// Expected for a new account: its first page is the name, not the main page.
-LogBox.ignoreLogs(['Expo Router skipped the anchor']);
+// Expected: a new account starts on the name page, and the app reopens to change its dark color.
+LogBox.ignoreLogs(['Expo Router skipped the anchor', 'with no listeners registered']);
 SplashScreen.preventAutoHideAsync();
 void applySavedMode();
 
