@@ -99,7 +99,7 @@ describe('swiping a card', () => {
       { reaction: 'ty', count: 0, mine: false },
     ]);
     expect(chips.map((c) => c.key)).toEqual(['laugh', 'wtf', 'iconic']);
-    expect(chips.map((c) => c.word)).toEqual([false, true, true]);
+    expect(chips.map((c) => c.word !== null)).toEqual([false, true, true]);
   });
 });
 

@@ -34,7 +34,32 @@ export const rating = z.number().int().min(1, 'Choose 1 to 5 stars.').max(5, 'Ch
 export const reactionKey = z.enum(['like', 'love', 'laugh', 'wow', 'sad', 'celebrate']);
 /** Words to react with in the chat, beside the emoji. A fixed list; the app shows each one as its label ("let's go"). */
 export const wordReactionKey = z.enum(['wtf', 'lets_go', 'fr', 'iconic', 'no_way', 'goated', 'ack', 'same', 'ty', 'bless']);
-export const chatReactionKey = z.union([reactionKey, wordReactionKey]);
+
+// The ranges the database accepts for an emoji reaction (`bubble_private.is_chat_reaction`), checked by code point.
+const EMOJI_RANGES: [number, number][] = [
+  [0x1f000, 0x1faff],
+  [0x2190, 0x2bff],
+  [0x203c, 0x203c],
+  [0x2049, 0x2049],
+  [0x2122, 0x2122],
+  [0x2139, 0x2139],
+  [0x3030, 0x3030],
+  [0x303d, 0x303d],
+  [0x3297, 0x3297],
+  [0x3299, 0x3299],
+  [0xa9, 0xa9],
+  [0xae, 0xae],
+  [0x200d, 0x200d],
+  [0xfe0f, 0xfe0f],
+];
+/** Whether the text is made only of emoji characters (a family or a flag is several joined), up to 12 of them. */
+export function isEmojiReaction(value: string): boolean {
+  const points = Array.from(value, (c) => c.codePointAt(0) ?? 0);
+  return points.length >= 1 && points.length <= 12 && points.every((p) => EMOJI_RANGES.some(([from, to]) => p >= from && p <= to));
+}
+/** Any emoji, as itself. */
+export const emojiReaction = z.string().refine(isEmojiReaction, 'Choose a reaction.');
+export const chatReactionKey = z.union([reactionKey, wordReactionKey, emojiReaction]);
 export const postBody = text(1, 2000, 'Use 1–2000 characters for a post.');
 export const activityTitle = text(1, 120, 'Use 1–120 characters for what you did.');
 /** Words in a title that link somewhere: a book to its Open Library page, a place to the map, a person tagged with "@". */
