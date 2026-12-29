@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('what the server sends', () => {
-  it('turns whoever is signed in into you, and new photos into one line per person and day', async () => {
+  it('turns whoever is signed in into you, and leaves new photos out of Lately', async () => {
     render(<FrontScreen />);
     await screen.findByText('Nothing yet');
     const photo = (n: number, by: string, at: string) => ({ id: `${POST}${n}`, path: `p${n}`, contentType: 'image/jpeg' as const, byteSize: 1, durationMs: null, width: 1, height: 1, by, at });
@@ -67,7 +67,8 @@ describe('what the server sends', () => {
     expect(data.members).toEqual([ME, BOB]);
     expect(scoreOf(data.items[0]!)).toBe(8.5);
     expect(ranked(data.items, 'Movies')).toHaveLength(1);
-    expect(data.posts.map((p) => [p.by, p.photos.length])).toEqual([[ME, 2], [BOB, 1]]);
+    expect(data.posts).toEqual([]);
+    expect(data.albums[0]!.photos.map((p) => p.by)).toEqual([ME, ME, BOB]);
     expect(names([BOB, ME])).toBe('You and Bob');
   });
 });

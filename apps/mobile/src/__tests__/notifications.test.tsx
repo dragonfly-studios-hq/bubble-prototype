@@ -100,6 +100,9 @@ describe('what a notification says and where it leads', () => {
     const planned = describeNotification(note({ kind: 'event_created', postId: null, replyId: null, event }));
     expect(planned).toMatchObject({ title: 'Cara planned Picnic', href: { pathname: '/event/[eventId]', params: { eventId: 'e1' } } });
     expect(planned.detail).toContain('Book club');
+    const photos = { kind: 'photos', postId: null, replyId: null, event } as const;
+    expect(describeNotification(note({ ...photos, detail: '3' }))).toMatchObject({ title: 'Cara added 3 photos to Picnic', detail: 'Book club', href: { pathname: '/front/[id]', params: { id: 'b1', s: 'album', x: 'e1' } } });
+    expect(describeNotification(note({ ...photos, detail: '1' })).title).toBe('Cara added a photo to Picnic');
     expect(describeNotification(note({ kind: 'event_updated', detail: 'poll', postId: null, replyId: null, event })).title).toBe('Cara reopened voting on Picnic');
     expect(describeNotification(note({ kind: 'event_updated', detail: 'changed', postId: null, replyId: null, event }))).toMatchObject({
       title: 'Cara updated Picnic',

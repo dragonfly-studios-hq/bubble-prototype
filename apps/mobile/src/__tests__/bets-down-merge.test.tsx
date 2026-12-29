@@ -20,7 +20,7 @@ import { cardFor } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'getFrontCard', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
+    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'getFrontCards', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -30,6 +30,16 @@ let mockParams: Record<string, string> = {};
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismissTo = jest.fn();
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('react-native-reanimated', () => {
+  const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const useSharedValue = (first: number) => useState(() => ({ get: () => first, set: () => undefined }))[0];
+  return {
+    __esModule: true, default: { ScrollView, View }, useSharedValue, useAnimatedReaction: jest.fn(), useAnimatedScrollHandler: jest.fn(),
+    clamp: (n: number, low: number, high: number) => Math.min(Math.max(n, low), high), useAnimatedStyle: (style: () => object) => style(),
+  };
+});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   const router = { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: () => mockBack(), canGoBack: () => true, dismissTo: (...args: unknown[]) => mockDismissTo(...args) };
@@ -84,7 +94,7 @@ const choose = async (name: string | RegExp, label: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockApi.getFrontCard.mockResolvedValue(null);
+  mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [] });
   sheet.mockImplementation(() => undefined);
   mockParams = { id: 'b-1', bubbleId: 'b-1' };
   mockAccount = { displayName: 'Ada', bubbles: [bubble()], invitations: [] };

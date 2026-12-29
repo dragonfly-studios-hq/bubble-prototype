@@ -8,7 +8,7 @@ import { AnyBubble } from '@/looks/AnyBubble';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { News, Rec, Tea, Ticket } from './Cards';
+import { Rec, Tea, Ticket } from './Cards';
 import { Glass, GLASS, GlassButton } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
@@ -89,7 +89,7 @@ function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?():
   return (
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
       {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
-      {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : p.kind === 'rec' ? <Rec data={data} key={p.id} post={p} room={room} /> : <News key={p.id} post={p} />))}
+      {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : <Rec data={data} key={p.id} post={p} room={room} />))}
       {onInvite ? <View style={{ alignItems: 'center', paddingTop: 10 }}><Tap label="Invite people" onPress={onInvite} /></View> : null}
     </View>
   );

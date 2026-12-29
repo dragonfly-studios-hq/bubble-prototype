@@ -820,7 +820,8 @@ export function createApi(client: RpcClient) {
     removeEventMedia: async (mediaId: string) => call('remove_event_media', { p_media: mediaId }, s.eventDetail),
     /** Everything on a bubble's own page. */
     getFront: async (bubbleId: string) => call('get_front', { p_bubble: parseInput(z.guid(), bubbleId) }, s.front),
-    getFrontCard: async () => call('get_front_card', {}, s.frontCard.nullable()),
+    /** For the main page: the latest from all your bubbles, and photos from a while ago. */
+    getFrontCards: async () => call('get_front_cards', {}, s.frontCards),
     /** Tea, or a rec when it has a list and a score. Pass the same requestId when retrying. Returns the post's id. */
     postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { list: string; score: number } | null; requestId: string }) =>
       call(

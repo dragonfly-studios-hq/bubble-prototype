@@ -13,8 +13,18 @@ import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
   media: { signedUrls: jest.fn(() => Promise.resolve({})) },
-  api: { listSundays: jest.fn(), listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), getFrontCard: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
+  api: { listSundays: jest.fn(), listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), getFrontCards: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
 }));
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('react-native-reanimated', () => {
+  const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const useSharedValue = (first: number) => useState(() => ({ get: () => first, set: () => undefined }))[0];
+  return {
+    __esModule: true, default: { ScrollView, View }, useSharedValue, useAnimatedReaction: jest.fn(), useAnimatedScrollHandler: jest.fn(),
+    clamp: (n: number, low: number, high: number) => Math.min(Math.max(n, low), high), useAnimatedStyle: (style: () => object) => style(),
+  };
+});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -91,7 +101,7 @@ const joinWith = async (text: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockApi.getFrontCard.mockResolvedValue(null);
+  mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [] });
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
@@ -173,7 +183,7 @@ describe('home screen', () => {
 
   it('shows the newest thing in any of your bubbles, and opens it there', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    mockApi.getFrontCard.mockResolvedValue({ kind: 'post', bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null } });
+    mockApi.getFrontCards.mockResolvedValue({ memories: [], latest: [{ bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null } }] });
     render(<Landing />);
     fireEvent.press(await screen.findByText('I got the job!!'));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'post', x: C1 } });
@@ -181,7 +191,7 @@ describe('home screen', () => {
 
   it('brings back an old album when it has been quiet', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    mockApi.getFrontCard.mockResolvedValue({ kind: 'album', bubbleId: B1, albumId: E1, title: 'the boat day', at: '2030-08-25T12:00:00Z', photo: 'a/b', people: [{ id: 'u-other', name: 'Theo' }, { id: 'u-me', name: 'Ada' }] });
+    mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [{ bubbleId: B1, albumId: E1, title: 'the boat day', at: '2030-08-25T12:00:00Z', photo: 'a/b', people: [{ id: 'u-other', name: 'Theo' }, { id: 'u-me', name: 'Ada' }] }] });
     render(<Landing />);
     fireEvent.press(await screen.findByText('Remember the boat day?'));
     expect(screen.getByText(/You and Theo\./)).toBeTruthy();

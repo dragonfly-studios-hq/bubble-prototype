@@ -233,7 +233,7 @@ export type Database = {
 "get_front":
 { Args: { "p_bubble": string }; Returns: Json
                            },
-"get_front_card":
+"get_front_cards":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "post_to_front":

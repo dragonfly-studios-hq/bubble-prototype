@@ -15,8 +15,8 @@ import { uploadAll } from './upload';
 export const ME = 'me';
 export type Reply = { id: string; by: string; text: string };
 export type Post = {
-  id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean;
-  itemId?: string; albumId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
+  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean;
+  itemId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
 };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string | null; ratings: Rating[]; want: string[] };
@@ -67,30 +67,16 @@ export function fromServer(front: Front): Data {
   const albums = front.albums.map((a) => ({ ...a, at: Date.parse(a.at), photos: a.photos.map((p) => ({ ...p, by: mine(p.by), at: Date.parse(p.at) })) }));
   return {
     members: front.people.filter((p) => p.here).map((p) => mine(p.id)).sort((a, b) => Number(b === ME) - Number(a === ME)),
-    posts: [
-      ...front.posts.map(({ plan, thingId, by, at, loves, replies, ...post }): Post => ({
-        ...post, by: mine(by), at: Date.parse(at), loves: all(loves), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
-        going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
-      })),
-      ...albums.flatMap(news),
-    ],
+    posts: front.posts.map(({ plan, thingId, by, at, loves, replies, ...post }): Post => ({
+      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
+      going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
+    })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
     albums,
     lines: front.lines.map((l) => ({ ...l, by: l.by && mine(l.by), at: Date.parse(l.at) })),
   };
 }
 
-/** New photos show up in the feed once per person and day, not once a photo. */
-function news(album: Album): Post[] {
-  const days = new Map<string, Photo[]>();
-  for (const photo of album.photos) {
-    const key = `${album.id}:${photo.by}:${new Date(photo.at).toDateString()}`;
-    days.set(key, [...(days.get(key) ?? []), photo]);
-  }
-  return [...days].map(([id, photos]) => ({
-    id, kind: 'album', by: photos[0]!.by, at: Math.max(...photos.map((p) => p.at)), title: album.title, body: '', photos: stills(photos), replies: [], loves: [], going: [], unsure: [], canRemove: false, albumId: album.id,
-  }));
-}
 export const stills = (photos: Photo[]) => photos.filter((p) => p.contentType !== 'video/mp4').map((p) => p.path);
 
 export async function load(room: string) {

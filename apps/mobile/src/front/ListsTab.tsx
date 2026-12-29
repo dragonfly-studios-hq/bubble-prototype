@@ -53,32 +53,51 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
   );
 }
 
-/** Every list at a glance, as colored tiles, led by one with photos. */
+/** Every list at a glance, laid like bricks: a big tile, two small ones, a big one. Lists with photos get the big ones first. */
 function Shelf({ data, lists, saved, onOpen }: { data: Data; lists: string[]; saved: number; onOpen(list: string): void }) {
-  const pictured = (name: string) => Number(data.items.some((i) => i.list === name && i.photo));
-  const shown = [...lists].sort((a, b) => pictured(b) - pictured(a));
+  const pictured = (name: string) => data.items.some((i) => i.list === name && i.photo);
+  // Starting with a pair when that is what makes the last row come out full.
+  const rows: number[] = [];
+  for (let left = lists.length, wide = lists.length % 3 !== 2; left > 0; wide = !wide) {
+    rows.push(wide ? 1 : 2);
+    left -= wide ? 1 : 2;
+  }
+  const order = [...lists.filter(pictured), ...lists.filter((name) => !pictured(name))];
+  const big = order.splice(0, rows.filter((n) => n === 1).length).sort((a, b) => lists.indexOf(a) - lists.indexOf(b));
+  const small = order.sort((a, b) => lists.indexOf(a) - lists.indexOf(b));
+  let at = 0;
+  let pairs = 0;
   return (
     <View style={{ gap: 14 }}>
       {saved > 0 ? <View style={{ flexDirection: 'row', paddingHorizontal: 16 }}><Chip icon="bookmark" label={`${SAVED} (${saved})`} on={false} onPress={() => onOpen(SAVED)} /></View> : null}
       <View style={s.shelf}>
-        {shown.map((name, i) => {
-          const rows = ranked(data.items, name);
-          const best = rows[0]!;
-          const photos = [...new Set(rows.flatMap((r) => (r.photo ? [r.photo] : [])))].slice(0, 2);
-          // One big tile on top, then pairs. A last one without a partner is big too.
-          const wide = i === 0 || (i === lists.length - 1 && i % 2 === 1);
-          const color = TEAS[[2, 4, 6, 0, 1, 5, 3][i % 7]!]!;
+        {rows.map((count, r) => {
+          const names = count === 1 ? big.splice(0, 1) : small.splice(0, 2);
+          // The gap between two small ones moves from side to side, so it never lines up down the page.
+          const lean = count === 2 && pairs++ % 2 === 0 ? [56, 44] : [44, 56];
           return (
-            <View key={name} style={{ width: wide ? '100%' : '48%' }}>
-              <Squish button onPress={() => onOpen(name)} style={[s.card, { backgroundColor: color, height: wide ? 196 : 232 }]}>
-                <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Icon name={sortOf(name).icon} size={19} color={colors.paperInk} /><Text numberOfLines={1} style={s.list}>{name}</Text></View>
-                {photos.map((id, n) => <Pic id={id} key={id} style={[s.snap, wide ? { height: 128, width: 128 } : null, { bottom: wide ? (n ? 22 : 40) : n ? 66 : 84, right: wide ? (n ? 22 : 128) : n ? -14 : 40, transform: [{ rotate: n ? '9deg' : '-6deg' }] }]} />)}
-                <View style={{ gap: 1, marginTop: 'auto' }}><Text style={s.count}>{rows.length}</Text><Text numberOfLines={1} style={s.best}>{scoreText(best)}  {best.title}</Text></View>
-              </Squish>
+            <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
+              {names.map((name, i) => <Tile color={TEAS[[2, 4, 6, 0, 1, 5, 3][at++ % 7]!]!} data={data} key={name} name={name} onPress={() => onOpen(name)} share={count === 1 ? 100 : lean[i]!} />)}
             </View>
           );
         })}
       </View>
+    </View>
+  );
+}
+
+function Tile({ data, name, color, share, onPress }: { data: Data; name: string; color: string; /** How much of its row it takes. */ share: number; onPress(): void }) {
+  const rows = ranked(data.items, name);
+  const best = rows[0]!;
+  const wide = share === 100;
+  const photos = [...new Set(rows.flatMap((r) => (r.photo ? [r.photo] : [])))].slice(0, wide ? 2 : 1);
+  return (
+    <View style={{ flex: share }}>
+      <Squish button onPress={onPress} style={[s.card, { backgroundColor: color, height: wide ? 172 : 184 }]}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Icon name={sortOf(name).icon} size={19} color={colors.paperInk} /><Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={s.list}>{name}</Text></View>
+        {photos.map((id, n) => <Pic id={id} key={id} style={[s.snap, wide ? { bottom: n ? 24 : 44, height: 114, right: n ? 20 : 116, width: 114 } : { bottom: 52, right: 14 }, { transform: [{ rotate: n ? '8deg' : '-6deg' }] }]} />)}
+        <View style={{ gap: 1, marginTop: 'auto' }}><Text style={s.count}>{rows.length}</Text><Text numberOfLines={1} style={s.best}>{scoreText(best)}  {best.title}</Text></View>
+      </Squish>
     </View>
   );
 }
@@ -88,12 +107,12 @@ const Faces = ({ item }: { item: Item }) => (
 );
 
 const s = StyleSheet.create({
-  shelf: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 4 },
+  shelf: { gap: 10, paddingHorizontal: 14, paddingTop: 4 },
   card: { borderRadius: 28, overflow: 'hidden', padding: 18 },
   list: { color: colors.paperInk, flexShrink: 1, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
   count: { color: colors.paperInk, fontSize: 60, fontVariant: ['tabular-nums'], fontWeight: '800', letterSpacing: -3, lineHeight: 62 },
   best: { color: colors.onPaper, fontSize: 14, fontWeight: '600' },
-  snap: { borderColor: '#ffffff', borderRadius: 16, borderWidth: 3, height: 84, position: 'absolute', width: 84 },
+  snap: { borderColor: '#ffffff', borderRadius: 16, borderWidth: 3, height: 72, position: 'absolute', width: 72 },
   top: { borderRadius: 28, justifyContent: 'flex-end', marginHorizontal: 14, overflow: 'hidden', padding: 20 },
   name: { color: colors.paperInk, fontSize: 30, fontWeight: '700', letterSpacing: -0.9, lineHeight: 33 },
   sticker: { backgroundColor: '#ffffff', borderRadius: 22, color: '#17131b', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 8, transform: [{ rotate: '6deg' }] },

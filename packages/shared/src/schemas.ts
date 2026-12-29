@@ -1116,7 +1116,7 @@ export const home = z.object({
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat',
   'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album',
-  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention']);
+  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention', 'photos']);
 export const notification = z.object({
   id,
   kind: notificationKind,
@@ -1124,7 +1124,8 @@ export const notification = z.object({
   readAt: timestamp.nullable(),
   /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore` and bets: which
    *  one. For a merge: the name of the other bubble. For a thread: the
-   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words. */
+   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words.
+   *  For `photos`: how many. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -1206,11 +1207,10 @@ export const front = z.object({
   albums: z.array(z.object({ id, title: z.string(), at: timestamp, canRename: z.boolean(), photos: z.array(attachment.extend({ by: id, at: timestamp })) })),
   lines: z.array(z.object({ id, text: z.string(), by: id.nullable(), story: z.string(), at: timestamp, canRemove: z.boolean() })),
 });
-/** The one card under your bubbles: the newest post, or an old album when it has been quiet. */
-export const frontCard = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('post'), bubbleId: id, name: z.string(), post: frontPost, photo: z.string().nullable(), score: z.number().nullable() }),
-  z.object({ kind: z.literal('album'), bubbleId: id, albumId: id, title: z.string(), at: timestamp, photo: z.string(), people: z.array(z.object({ id, name: z.string() })) }),
-]);
+/** The card under your bubbles: the newest posts, and old albums. */
+export const latestCard = z.object({ bubbleId: id, name: z.string(), post: frontPost, photo: z.string().nullable(), score: z.number().nullable() });
+export const memoryCard = z.object({ bubbleId: id, albumId: id, title: z.string(), at: timestamp, photo: z.string(), people: z.array(z.object({ id, name: z.string() })) });
+export const frontCards = z.object({ latest: z.array(latestCard), memories: z.array(memoryCard) });
 export const headline = z.string().trim().min(1, 'Write a headline.').max(120, 'Use up to 120 characters for the headline.');
 export const FRONT_PHOTOS = 10;
 
@@ -1277,7 +1277,9 @@ export type NotificationList = z.infer<typeof notificationList>;
 export type NotificationListCursor = z.infer<typeof notificationListCursor>;
 export type Front = z.infer<typeof front>;
 export type FrontPost = z.infer<typeof frontPost>;
-export type FrontCard = z.infer<typeof frontCard>;
+export type LatestCard = z.infer<typeof latestCard>;
+export type MemoryCard = z.infer<typeof memoryCard>;
+export type FrontCards = z.infer<typeof frontCards>;
 export type LiveScope = z.infer<typeof liveScope>;
 export type LiveSignal = z.infer<typeof liveSignal>;
 export type Home = z.infer<typeof home>;

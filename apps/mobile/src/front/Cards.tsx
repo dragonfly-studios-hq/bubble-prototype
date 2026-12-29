@@ -95,19 +95,6 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
   );
 }
 
-/** New photos: the pictures are the post. */
-export function News({ post }: { post: Post }) {
-  const { go } = useGo();
-  const count = post.photos.length;
-  if (count === 0) return null;
-  return (
-    <Pressable onPress={() => go({ s: 'album', x: post.albumId })} style={{ gap: 10, paddingVertical: 6 }}>
-      <Photos ids={post.photos} />
-      <View style={[s.by, { paddingHorizontal: 6 }]}><Who id={post.by} size={24} /><Text style={t.said}><Text style={{ fontWeight: '700' }}>{nameOf(post.by)}</Text> added {count} {count === 1 ? 'photo' : 'photos'} to <Text style={{ fontWeight: '700' }}>{post.title}</Text></Text><Text style={t.when}>{ago(post.at)}</Text></View>
-    </Pressable>
-  );
-}
-
 export function Photos({ ids }: { ids: string[] }) {
   const [a, b, c] = ids;
   const more = ids.length - 3;
