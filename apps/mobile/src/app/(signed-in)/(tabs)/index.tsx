@@ -146,7 +146,7 @@ export default function Home() {
               bubbles={ordered}
               pinnedIds={pinnedIds}
               onHold={hold}
-              onOpen={(id) => router.push({ pathname: '/feed/[id]', params: { id } })}
+              onOpen={(id) => router.push({ pathname: '/try', params: { id } })}
             />
           ) : null}
 

@@ -1,4 +1,5 @@
 // TRIAL: screens to look at, with made-up posts. Nothing here talks to the server.
+import type { BubbleLook } from '@bubble/shared';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, type ReactNode } from 'react';
@@ -17,7 +18,7 @@ export const PHOTOS: Record<string, number> = {
   falls: require('../../assets/try/falls.jpg'), dune: require('../../assets/try/dune.jpg'), disc: require('../../assets/try/disc.jpg'),
 };
 
-export type Room = { name: string; theme: Theme; look: typeof PLAIN_LOOK; id: string; photo?: string };
+export type Room = { name: string; theme: Theme; look: BubbleLook; id: string; photo?: string };
 const room = (id: string, name: string, key: string, photo?: string): Room => ({ id, name, photo, theme: THEMES.find((t) => t.key === key)!, look: { ...PLAIN_LOOK, theme: key as 'cherry', cover: photo ? 'photo' : null } });
 export const ROOMS: Record<string, Room> = {
   friends: room('fifth', 'Fifth Floor', 'cherry', 'disc'),

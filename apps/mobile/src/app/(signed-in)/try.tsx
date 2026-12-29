@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Appearance, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { nameFont, filmOf } from '@/looks/looks';
+import { useAccount } from '@/account/AccountProvider';
+import { nameFont, filmOf, themeOf } from '@/looks/looks';
 import { Drift } from '@/looks/Drift';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
@@ -12,14 +13,17 @@ import { Icon } from '@/ui/Icon';
 import { Image } from 'expo-image';
 import { Ball, Page, Pic, ROOMS, Slide, Tap, Who, wordFor, type Room } from '@/try/parts';
 
-type Params = { s?: string; k?: string; b?: string; y?: string; mode?: string; done?: string };
+type Params = { id?: string; s?: string; k?: string; b?: string; y?: string; mode?: string; done?: string };
 
 export default function Try() {
   const p = useLocalSearchParams<Params>();
   useEffect(() => {
     if (p.mode) Appearance.setColorScheme(p.mode as 'dark');
   }, [p.mode]);
-  const room = ROOMS[p.b ?? 'friends'] ?? ROOMS.friends!;
+  const { account } = useAccount();
+  // Opened from one of your bubbles: its name and look, with the made-up posts inside.
+  const own = account?.bubbles.find((bubble) => bubble.id === p.id);
+  const room: Room = own ? { id: own.id, name: own.name, look: own.look, theme: themeOf(own.id, own.look) } : (ROOMS[p.b ?? 'friends'] ?? ROOMS.friends!);
   if (p.s === 'write') return <Write key={p.k} room={room} kind={(p.k as Kind) ?? 'tea'} />;
   if (p.s === 'item') return <Item key={p.done} room={room} done={p.done === '1'} />;
   if (p.s === 'album') return <Album room={room} />;
@@ -28,7 +32,8 @@ export default function Try() {
 
 function useGo() {
   const router = useRouter();
-  return { go: (params: Params) => router.push({ pathname: '/try', params }), back: () => (router.canGoBack() ? router.back() : router.replace('/')) };
+  const { id } = useLocalSearchParams<Params>();
+  return { go: (params: Params) => router.push({ pathname: '/try', params: id ? { ...params, id } : params }), back: () => (router.canGoBack() ? router.back() : router.replace('/')) };
 }
 
 /* ---------- the front page ---------- */
@@ -43,7 +48,7 @@ function Front({ room, tab: first, y, b }: { room: Room; tab: 'lately' | 'lists'
       <View style={[t.head, { paddingTop: top + 4 }]}>
         <Pressable accessibilityLabel="Back" hitSlop={10} onPress={back}><Icon name="chevron.left" size={20} color={colors.ink} /></Pressable>
         <Ball of={room} size={42} />
-        <Text numberOfLines={1} style={[t.room, nameFont(room.id === 'fifth' ? 'poster' : 'clean', 22)]}>{room.name}</Text>
+        <Text numberOfLines={1} style={[t.room, nameFont(room.id === 'fifth' ? 'poster' : room.look.nameStyle, 22)]}>{room.name}</Text>
         <Pressable accessibilityLabel="Group chat" hitSlop={8}><Icon name="bubble.left.and.bubble.right" size={24} color={colors.ink} /><View style={[t.dot, { backgroundColor: colors.ink }]} /></Pressable>
       </View>
       <View style={t.tabs}>
