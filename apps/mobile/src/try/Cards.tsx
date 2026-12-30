@@ -54,7 +54,6 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
       <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
         <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => editPost(room.id, post.id, (p) => ({ ...p, loves: toggle(p.loves) }))} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
         <View style={s.act}><Icon name="bubble.left" size={19} color={on} /><Text style={[s.count, { color: on }]}>{post.replies.length || ''}</Text></View>
-        {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{post.replies.at(-1)!.by}</Text>  {post.replies.at(-1)!.text}</Text> : null}
       </View>
     </Pressable>
   );
