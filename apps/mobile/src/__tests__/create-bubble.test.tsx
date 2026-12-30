@@ -4,9 +4,16 @@ import { BubbleError } from '@bubble/shared';
 import CreateBubble from '@/app/(signed-in)/create-bubble';
 import { ideasFor } from '@/bubbles/names';
 import { api } from '@/lib/supabase';
+import { pickPhoto } from '@/media/pick';
+import { transferFile } from '@/media/transfer';
 
-jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), createInviteLink: jest.fn(), inviteConnection: jest.fn(), listContacts: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), createInviteLink: jest.fn(), inviteConnection: jest.fn(), listContacts: jest.fn(), setBubbleLook: jest.fn() } }));
 const mockApi = jest.mocked(api);
+jest.mock('@/media/pick', () => ({ pickPhoto: jest.fn() }));
+jest.mock('@/media/transfer', () => ({ transferFile: jest.fn() }));
+const mockPick = jest.mocked(pickPhoto);
+const mockTransfer = jest.mocked(transferFile);
+const photo = { uri: 'file:///cover.jpg', contentType: 'image/jpeg', byteSize: 1000, durationMs: null, width: 800, height: 600 } as const;
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
@@ -202,5 +209,50 @@ describe('CreateBubble', () => {
     expect(mockApi.createBubble).toHaveBeenCalledTimes(1);
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(3);
     expect(mockApi.inviteConnection).toHaveBeenLastCalledWith('b-1', mary.userId);
+    // The link made the first time is still there after the retry.
+    expect(mockApi.createInviteLink).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('uploads a chosen cover photo and makes it the cover once the bubble exists', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    mockTransfer.mockResolvedValue({ mediaId: '55555555-5555-4555-8555-555555555555' } as Awaited<ReturnType<typeof transferFile>>);
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    expect(await screen.findByLabelText('Cover photo preview')).toBeTruthy();
+    await nameYourBubble('Brunch');
+    pressCreate();
+    await finish();
+    expect(mockTransfer).toHaveBeenCalledWith('b-1', photo, expect.any(String), null, expect.any(Function));
+    expect(mockApi.setBubbleLook).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', cover: 'photo', photoId: '55555555-5555-4555-8555-555555555555' }));
+  });
+
+  it('keeps the bubble when the cover photo fails and retries only the photo', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    mockTransfer.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
+    mockTransfer.mockResolvedValueOnce({ mediaId: '55555555-5555-4555-8555-555555555555' } as Awaited<ReturnType<typeof transferFile>>);
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    await screen.findByLabelText('Cover photo preview');
+    await nameYourBubble('Brunch');
+    pressCreate();
+    expect(await screen.findByText(/Couldn’t set the cover photo: Could not reach/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mockApi.setBubbleLook).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByText(/Couldn’t set the cover photo/)).toBeNull(), { timeout: 3000 });
+    expect(mockTransfer).toHaveBeenCalledTimes(2);
+    expect(mockApi.createBubble).toHaveBeenCalledTimes(1);
+    expect(mockApi.createInviteLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets you remove the photo before creating', async () => {
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    await screen.findByLabelText('Cover photo preview');
+    fireEvent.press(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(screen.queryByLabelText('Cover photo preview')).toBeNull();
   });
 });
