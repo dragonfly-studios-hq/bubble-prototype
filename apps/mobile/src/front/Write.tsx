@@ -10,7 +10,7 @@ import { Icon } from '@/ui/Icon';
 import { Five } from './Bubbles';
 import { Page, Pic, Tap, type Room } from './parts';
 import { known, nearly, sortOf, type Offer } from './read';
-import { useReading } from './reading';
+import { useReading, type Reading } from './reading';
 import { useSend } from './sending';
 import { t, useGo } from './shared';
 import { ME, nameOf, publish, useData } from './store';
@@ -18,7 +18,7 @@ import { WritePlan } from './WritePlan';
 
 const MOST = 10;
 /** What is being rated. `names` is only there when it would start a list. */
-type Rating = { thing: string; /** What to ask the name of, such as "movie". */ kind?: string; n: number; list: string; names: string[]; open: boolean };
+type Rating = { thing: string; /** What to ask the name of, such as "movie". */ kind?: string; n: number; list: string; names: string[]; open: boolean; /** Filled in from the post, so it changes and goes with the words. */ from?: boolean; /** The person changed something on it. */ touched?: boolean };
 
 export function Write({ room, first }: { room: Room; first?: string }) {
   const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
@@ -36,7 +36,8 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
   const { busy, send } = useSend(back);
   const people = members.filter((id) => id !== ME).map(nameOf);
-  const { offers, spot, unnamed, list: fits, names } = useReading(text, items, lists, people);
+  const reading = useReading(text, items, lists, people, follow);
+  const { offers, spot, unnamed } = reading;
   const left = offers.filter((offer) => !(offer === 'rate' && rate) && !(offer === 'ask' && ask));
 
   const words = text.trim();
@@ -44,13 +45,32 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const list = rate?.list.trim() ?? '';
   const ready = (words || thing) && (!rate?.n || thing);
 
-  function startRating() {
+  function ratingFor({ spot, unnamed, list: fits, names }: Reading, text: string): Rating {
     const item = known(text, items);
     const found = item?.title ?? spot?.name;
     const on = item?.list || fits;
-    setRate({ thing: found ?? '', kind: found ? '' : unnamed, n: 0, list: on || (names[0] ?? ''), names: on ? [] : names, open: !on && names.length === 0 && lists.length > 0 });
+    return { thing: found ?? '', kind: found ? '' : unnamed, n: 0, list: on || (names[0] ?? ''), names: on ? [] : names, open: !on && names.length === 0 && lists.length > 0, from: !!found || !!unnamed };
+  }
+  function startRating() {
+    const next = ratingFor(reading, text);
+    setRate(next);
     // The keyboard would cover the bubbles. With no name yet, the name comes first.
-    if (found) Keyboard.dismiss();
+    if (next.thing) Keyboard.dismiss();
+  }
+  /** Keeps a card that came from the post in step with it, until the person changes the card themselves. */
+  function follow(next: Reading, words: string) {
+    setRate((now) => {
+      if (!now?.from || now.touched) return now;
+      const fresh = ratingFor(next, words);
+      return fresh.from ? fresh : null;
+    });
+  }
+  function write(next: string) {
+    setText(next);
+    if (next.trim()) return;
+    // With the words gone, so is everything that came from them.
+    setRate((now) => (now?.from ? null : now));
+    setAsk(false);
   }
   async function addPhotos() {
     if (photos.length >= MOST) return Alert.alert(`${MOST} photos is the most`, 'Tap one to take it out.');
@@ -76,7 +96,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
-          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={setText} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
+          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={write} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
             {lit ? <Text>{text.slice(0, lit.at)}<Text style={s.lit}>{lit.said}</Text>{text.slice(lit.at + lit.said.length)}</Text> : <Text>{text}</Text>}
           </TextInput>
           {left.length > 0 ? <View style={s.offers}>{left.map((offer) => <Tap icon={label[offer][0]} key={offer} label={label[offer][1]} onPress={() => tap(offer)} />)}</View> : null}
@@ -114,7 +134,7 @@ function RateCard({ rate, lists, onChange }: { rate: Rating; lists: string[]; on
   const dark = useColorScheme() === 'dark';
   const name = useRef<ComponentRef<typeof TextInput>>(null);
   const [unnamed] = useState(!rate.thing);
-  const set = (change: Partial<Rating>) => onChange({ ...rate, ...change });
+  const set = (change: Partial<Rating>) => onChange({ ...rate, ...change, touched: true });
   const have = lists.includes(rate.list);
   // With names to suggest, the lists it doesn't fit stay out of the way.
   const starting = !rate.open && rate.names.length > 0;

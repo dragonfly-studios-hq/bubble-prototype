@@ -21,29 +21,34 @@ export function toReading(answer: schemas.PostReading | null, text: string): Rea
   return { offers: [...(ask ? ['ask' as const] : []), ...(rates ? ['rate' as const] : [])], spot, unnamed: spot ? '' : unnamed, list: rates ? list : '', names: rates ? names : [] };
 }
 
-export function useReading(text: string, items: { title: string }[], lists: string[], people: string[]): Reading {
+export function useReading(text: string, items: { title: string }[], lists: string[], people: string[], onRead: (reading: Reading, text: string) => void): Reading {
   const [reading, setReading] = useState(NOTHING);
   // The newest of these, without starting over each time the bubble refreshes.
-  const around = useRef({ items, lists, people });
+  const around = useRef({ items, lists, people, onRead });
   useEffect(() => {
-    around.current = { items, lists, people };
+    around.current = { items, lists, people, onRead };
   });
   const words = text.trim();
   useEffect(() => {
     let live = true;
+    const done = (next: Reading) => {
+      if (!live) return;
+      setReading(next);
+      around.current.onRead(next, text);
+    };
     const timer = setTimeout(() => {
-      if (words.length < LEAST) return setReading(NOTHING);
+      if (words.length < LEAST) return done(NOTHING);
       const { items, lists, people } = around.current;
       postReader.read({ text, lists, things: items.map((item) => item.title), people }).then(
-        (reply) => live && setReading(reply.available ? toReading(reply.reading, text) : NOTHING),
+        (reply) => done(reply.available ? toReading(reply.reading, text) : NOTHING),
         // Offline or slow: no offers, and the buttons at the bottom still do everything.
         () => live && setReading(NOTHING),
       );
-    }, PAUSE);
+    }, words.length < LEAST ? 0 : PAUSE);
     return () => {
       live = false;
       clearTimeout(timer);
     };
   }, [text, words]);
-  return reading;
+  return words.length < LEAST ? NOTHING : reading;
 }

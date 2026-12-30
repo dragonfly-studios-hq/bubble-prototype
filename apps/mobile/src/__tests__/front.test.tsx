@@ -168,6 +168,31 @@ describe('writing', () => {
     expect(screen.getByLabelText('Name the list').props.value).toBe('Movies');
   });
 
+  it('takes the card away with the words it came from, but not one started by hand', async () => {
+    mockParams = { id: B, s: 'write' };
+    const unnamed = { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false };
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: unnamed });
+    render(<FrontScreen />);
+    const words = await screen.findByLabelText('What’s new?');
+    fireEvent.changeText(words, 'I watched a movie yesterday');
+    fireEvent.press(await screen.findByText('Rate the movie'));
+    fireEvent.changeText(words, '');
+    expect(screen.queryByLabelText('Your rating')).toBeNull();
+
+    fireEvent.changeText(words, 'I watched a movie yesterday');
+    fireEvent.press(await screen.findByText('Rate the movie'));
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { ...unnamed, unnamed: '', names: [] } });
+    fireEvent.changeText(words, 'I went to bed early yesterday');
+    // Compared as a yes or no: printing a whole element on each try stalls the test.
+    await waitFor(() => expect(!!screen.queryByLabelText('Your rating')).toBe(false));
+
+    fireEvent.changeText(words, '');
+    fireEvent.press(screen.getByText('Rate'));
+    fireEvent.changeText(words, 'So');
+    fireEvent.changeText(words, '');
+    expect(screen.getByLabelText('Your rating')).toBeTruthy();
+  });
+
   it('offers nothing when the AI can’t be reached, and the buttons still work', async () => {
     mockParams = { id: B, s: 'write' };
     jest.mocked(postReader.read).mockRejectedValue(new Error('Network request failed'));
