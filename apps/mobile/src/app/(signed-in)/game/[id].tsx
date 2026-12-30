@@ -6,7 +6,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useAccount } from '@/account/AccountProvider';
 import { useAuth } from '@/auth/AuthProvider';
 import { gameLine, points, questionReady, shortDay, localDay } from '@/games/rules';
-import { api } from '@/lib/supabase';
+import { useGameAiOn } from '@/games/useGameAi';
+import { api, gameQuestions } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
@@ -154,6 +155,8 @@ function HostControls({ round, onChange, onDone }: { round: GameRound; onChange(
   const [options, setOptions] = useState(['', '', '', '']);
   const [right, setRight] = useState<number | null>(null);
   const running = game.state !== 'complete';
+  const aiOn = useGameAiOn(game.kind === 'question' && running);
+  const [wrote, setWrote] = useState<number | null>(null);
   const filled = options.map((o) => o.trim());
   // Blank answers are left out, so the right one is counted among the filled ones.
   const index = right === null ? null : filled.slice(0, right).filter(Boolean).length;
@@ -169,6 +172,11 @@ function HostControls({ round, onChange, onDone }: { round: GameRound; onChange(
       await onDone();
     });
   const swap = () => void action.run(async () => onChange(await api.swapQuestion(game.id, localDay())));
+  const writeWithFizz = () =>
+    void action.run(async () => {
+      setWrote(await gameQuestions.write(game.id));
+      await onDone();
+    });
   const end = () =>
     Alert.alert('End this game?', 'Scores stay and the winner is announced.', [
       { text: 'Keep going', style: 'cancel' },
@@ -184,7 +192,7 @@ function HostControls({ round, onChange, onDone }: { round: GameRound; onChange(
     <Section title="Host controls">
       {game.kind === 'question' && running ? (
         <>
-          {game.queued > 0 ? <Text style={s.sub}>{game.queued} of your questions {game.queued === 1 ? 'is' : 'are'} waiting.</Text> : null}
+          {game.queued > 0 ? <Text style={s.sub}>{game.queued} {game.queued === 1 ? 'question is' : 'questions are'} waiting.</Text> : null}
           {adding ? (
             <View style={{ gap: 12 }}>
               <Field label="Your question" maxLength={200} multiline onChangeText={setText} value={text} />
@@ -203,6 +211,8 @@ function HostControls({ round, onChange, onDone }: { round: GameRound; onChange(
           ) : (
             <>
               <Button label="Write a question" variant="soft" onPress={() => setAdding(true)} />
+              {aiOn ? <Button label="Ask Fizz for questions" variant="soft" busy={action.busy} onPress={writeWithFizz} /> : null}
+              {wrote ? <Text style={s.sub}>Fizz added {wrote} {wrote === 1 ? 'question' : 'questions'} after yours.</Text> : null}
               {game.state === 'running' && round.question && round.question.myChoice === null ? <Button label="Swap today’s question" variant="soft" busy={action.busy} onPress={swap} /> : null}
             </>
           )}
