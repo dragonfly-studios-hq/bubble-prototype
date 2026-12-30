@@ -29,8 +29,11 @@ function mistakes({ things, list, flags }, got) {
   const out = [];
   // The app shows only the plan when there is one.
   const said = got?.plan && flags.includes('p') ? undefined : got?.thing?.said;
-  if (!said && !things.includes('-')) out.push('missed the thing');
-  else if (said && things.length === 1 && things[0] === '-') out.push(`extra thing "${said}"`);
+  const hidden = got?.plan && flags.includes('p') ? '' : got?.unnamed;
+  if (things.includes('?') && !things.includes('-') && !hidden && !said) out.push('missed the unnamed thing');
+  if (hidden && !things.includes('?')) out.push(`extra unnamed "${hidden}"`);
+  if (!said && !things.includes('-') && !things.includes('?')) out.push('missed the thing');
+  else if (said && things.every((name) => name === '-' || name === '?')) out.push(`extra thing "${said}"`);
   else if (said && !things.some((name) => bare(name) === bare(said))) out.push(`wrong thing "${said}"`);
   else if (said && list === '+' && got.list) out.push(`forced into "${got.list}"`);
   else if (said && list === '+' && !got.names.length) out.push('no name for a new list');
@@ -86,7 +89,7 @@ function openai(model, effort) {
 const pretend = (right) => (post) => {
   const { things, list, flags, context } = posts.find((item) => item.post === post);
   const name = things[0];
-  return { dollars: 0, text: right ? JSON.stringify({ thing: name === '-' ? null : { said: name, name }, list: context.lists.includes(list) ? list : '', names: ['New'], ask: flags.includes('a'), plan: flags.includes('p') }) : '' };
+  return { dollars: 0, text: right ? JSON.stringify({ thing: name === '-' || name === '?' ? null : { said: name, name }, unnamed: name === '?' ? 'thing' : '', list: context.lists.includes(list) ? list : '', names: ['New'], ask: flags.includes('a'), plan: flags.includes('p') }) : '' };
 };
 
 const runs = dry
@@ -123,7 +126,8 @@ async function run(name, ask) {
   };
 }
 
-const results = await Promise.all(Object.entries(runs).map(([name, ask]) => run(name, ask)));
+// ONLY=Haiku runs just the ones with that in their name.
+const results = await Promise.all(Object.entries(runs).filter(([name]) => name.includes(process.env.ONLY ?? '')).map(([name, ask]) => run(name, ask)));
 console.table(Object.fromEntries(results.map(({ name, line }) => [name, line])));
 if (!dry) {
   writeFileSync(`${process.env.SDKS}/results-${process.argv.includes('new-posts.txt') ? 'new' : 'main'}.json`, JSON.stringify(results, null, 1));

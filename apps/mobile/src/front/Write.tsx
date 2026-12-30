@@ -18,7 +18,7 @@ import { WritePlan } from './WritePlan';
 
 const MOST = 10;
 /** What is being rated. `names` is only there when it would start a list. */
-type Rating = { thing: string; n: number; list: string; names: string[]; open: boolean };
+type Rating = { thing: string; /** What to ask the name of, such as "movie". */ kind?: string; n: number; list: string; names: string[]; open: boolean };
 
 export function Write({ room, first }: { room: Room; first?: string }) {
   const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
@@ -36,7 +36,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
   const { busy, send } = useSend(back);
   const people = members.filter((id) => id !== ME).map(nameOf);
-  const { offers, spot, list: fits, names } = useReading(text, items, lists, people);
+  const { offers, spot, unnamed, list: fits, names } = useReading(text, items, lists, people);
   const left = offers.filter((offer) => !(offer === 'rate' && rate) && !(offer === 'ask' && ask));
 
   const words = text.trim();
@@ -48,7 +48,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
     const item = known(text, items);
     const found = item?.title ?? spot?.name;
     const on = item?.list || fits;
-    setRate({ thing: found ?? '', n: 0, list: on || (names[0] ?? ''), names: on ? [] : names, open: !on && names.length === 0 && lists.length > 0 });
+    setRate({ thing: found ?? '', kind: found ? '' : unnamed, n: 0, list: on || (names[0] ?? ''), names: on ? [] : names, open: !on && names.length === 0 && lists.length > 0 });
     // The keyboard would cover the bubbles. With no name yet, the name comes first.
     if (found) Keyboard.dismiss();
   }
@@ -66,7 +66,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const post = () => void send(() => publish(room.id, { text: words || thing, photos, ask: ask && !!words, rec: rate?.n ? { thing, list, score: rate.n } : null }));
 
   const lit = spot && !rate?.n && text.slice(spot.at, spot.at + spot.said.length) === spot.said ? spot : null;
-  const label = { rate: ['star', 'Rate it'], ask: ['hand.raised', 'Ask everyone'], plan: ['calendar', 'Make it a plan'] } as const;
+  const label = { rate: ['star', unnamed ? `Rate the ${unnamed}` : 'Rate it'], ask: ['hand.raised', 'Ask everyone'], plan: ['calendar', 'Make it a plan'] } as const;
   return (
     <Page room={room}>
       <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
@@ -83,7 +83,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
           {photos.length > 0 ? <View style={s.offers}>{photos.map((p) => <Pressable accessibilityLabel="Take this photo out" accessibilityRole="button" key={p.uri} onPress={() => setPhotos(photos.filter((x) => x !== p))}><Pic id={p.uri} style={{ borderRadius: 14, height: 84, width: 84 }} /><View style={s.off}><Icon name="xmark" size={10} color="#ffffff" /></View></Pressable>)}</View> : null}
           {rate ? <RateCard lists={lists} onChange={setRate} rate={rate} /> : null}
         </ScrollView>
-        {words || rate ? <Where asks={ask ? room.name : ''} list={rate?.n ? list : ''} missing={rate?.n && !thing ? 'Name what you’re rating' : ''} /> : null}
+        {words || rate ? <Where asks={ask ? room.name : ''} list={rate?.n ? list : ''} missing={rate?.n && !thing ? (rate.kind ? `Which ${rate.kind} was it?` : 'Name what you’re rating') : ''} /> : null}
         <View style={[s.tools, { paddingBottom: Math.max(12, inset.bottom - 20) }]}>
           <Tool icon="photo" label="Photo" on={photos.length > 0} onPress={() => void addPhotos()} />
           <Tool icon="star" label="Rate" on={!!rate} onPress={() => (rate ? setRate(null) : startRating())} />
@@ -123,7 +123,7 @@ function RateCard({ rate, lists, onChange }: { rate: Rating; lists: string[]; on
     <View style={[s.card, { backgroundColor: CANDY.list[dark ? 1 : 0] }]}>
       <View style={s.line}>
         <Icon name={rate.list ? sortOf(rate.list).icon : 'star'} size={20} color={colors.paperInk} />
-        <TextInput accessibilityLabel="What are you rating?" autoFocus={unnamed} maxLength={80} onChangeText={(thing) => set({ thing })} placeholder="What are you rating?" placeholderTextColor={colors.onPaper} ref={name} returnKeyType="done" style={s.name} value={rate.thing} />
+        <TextInput accessibilityLabel="What are you rating?" autoFocus={unnamed} maxLength={80} onChangeText={(thing) => set({ thing })} placeholder={rate.kind ? `Which ${rate.kind}?` : 'What are you rating?'} placeholderTextColor={colors.onPaper} ref={name} returnKeyType="done" style={s.name} value={rate.thing} />
         <Pressable accessibilityLabel="Take the rating out" accessibilityRole="button" hitSlop={12} onPress={() => onChange(null)}><Icon name="xmark" size={17} color={colors.paperInk} /></Pressable>
       </View>
       <Five ink={colors.paperInk} onChange={(n) => { Keyboard.dismiss(); set({ n }); }} value={rate.n} />

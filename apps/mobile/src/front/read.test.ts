@@ -3,7 +3,7 @@ import { toReading } from './reading';
 
 jest.mock('@/lib/supabase', () => ({ postReader: { read: jest.fn() } }));
 
-const none = { thing: null, list: '', names: [], ask: false, plan: false };
+const none = { thing: null, unnamed: '', list: '', names: [], ask: false, plan: false };
 test('turns the AI’s answer into offers, and marks exactly the words it means', () => {
   const text = 'is din tai fung any good?';
   const got = toReading({ ...none, thing: { said: 'din tai fung', name: 'Din Tai Fung' }, list: 'Food', ask: true }, text);
@@ -12,12 +12,15 @@ test('turns the AI’s answer into offers, and marks exactly the words it means'
   expect(got.list).toBe('Food');
 });
 test('offers only the plan when there is one, and nothing when nothing fits', () => {
-  expect(toReading({ ...none, plan: true, ask: true, thing: { said: 'Dune', name: 'Dune' } }, 'Dune friday at 8, who’s in')).toEqual({ offers: ['plan'], spot: null, list: '', names: [] });
+  expect(toReading({ ...none, plan: true, ask: true, thing: { said: 'Dune', name: 'Dune' } }, 'Dune friday at 8, who’s in')).toEqual({ offers: ['plan'], spot: null, unnamed: '', list: '', names: [] });
   expect(toReading(none, 'I got the job').offers).toEqual([]);
   expect(toReading(null, 'I got the job').offers).toEqual([]);
-  expect(toReading({ ...none, thing: { said: 'Heat', name: 'Heat' }, names: ['Movies'] }, 'something else')).toEqual({ offers: [], spot: null, list: '', names: [] });
+  expect(toReading({ ...none, thing: { said: 'Heat', name: 'Heat' }, names: ['Movies'] }, 'something else')).toEqual({ offers: [], spot: null, unnamed: '', list: '', names: [] });
 });
 
+test('offers a rating for something they had but did not name', () => {
+  expect(toReading({ ...none, unnamed: 'movie', list: 'Movies' }, 'I watched a movie')).toEqual({ offers: ['rate'], spot: null, unnamed: 'movie', list: 'Movies', names: [] });
+});
 test('mentions a list that is nearly the same', () => {
   expect(nearly('movie', ['Movies'])).toBe('Movies');
   expect(nearly('Where to eat', ['Food'])).toBe('Food');

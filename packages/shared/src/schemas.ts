@@ -149,6 +149,8 @@ export const updateDraftReply = z.union([
 /** What the AI sees in a post being written. The app only offers it, and the person decides. */
 export const postReading = z.object({
   thing: z.object({ said: z.string().min(1), name: z.string().min(1) }).nullable(),
+  /** What they had but did not name, such as "movie". */
+  unnamed: z.string(),
   list: z.string(),
   names: z.array(z.string()),
   ask: z.boolean(),

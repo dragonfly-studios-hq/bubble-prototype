@@ -7,17 +7,18 @@ import type { Offer, Spot } from './read';
 const PAUSE = 450;
 /** Too short to mean anything yet. */
 const LEAST = 6;
-export type Reading = { offers: Offer[]; spot: Spot | null; list: string; names: string[] };
-const NOTHING: Reading = { offers: [], spot: null, list: '', names: [] };
+export type Reading = { offers: Offer[]; spot: Spot | null; /** What they had but did not name, such as "movie". */ unnamed: string; list: string; names: string[] };
+const NOTHING: Reading = { offers: [], spot: null, unnamed: '', list: '', names: [] };
 
 /** The AI's answer as offers, never more than two. */
 export function toReading(answer: schemas.PostReading | null, text: string): Reading {
   if (!answer) return NOTHING;
-  const { thing, list, names, ask, plan } = answer;
+  const { thing, unnamed, list, names, ask, plan } = answer;
   const at = thing ? text.indexOf(thing.said) : -1;
   const spot = thing && at >= 0 ? { name: thing.name, said: thing.said, at } : null;
+  const rates = !!spot || !!unnamed;
   if (plan) return { ...NOTHING, offers: ['plan'] };
-  return { offers: [...(ask ? ['ask' as const] : []), ...(spot ? ['rate' as const] : [])], spot, list: spot ? list : '', names: spot ? names : [] };
+  return { offers: [...(ask ? ['ask' as const] : []), ...(rates ? ['rate' as const] : [])], spot, unnamed: spot ? '' : unnamed, list: rates ? list : '', names: rates ? names : [] };
 }
 
 export function useReading(text: string, items: { title: string }[], lists: string[], people: string[]): Reading {

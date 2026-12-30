@@ -143,7 +143,7 @@ describe('writing', () => {
     const thing = { id: THING, list: 'Food', title: 'Din Tai Fung', by: ANA, photo: null, scores: [{ by: ANA, n: 4, text: '' }], wants: [] };
     mockApi.getFront.mockResolvedValueOnce(front()).mockResolvedValue(front({ posts: [tea({ by: ANA, kind: 'rec', title: 'We had dinner at din tai fung', thingId: THING })], things: [thing] }));
     mockApi.postToFront.mockResolvedValue(POST);
-    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'din tai fung', name: 'Din Tai Fung' }, list: '', names: ['Food', 'Where to eat'], ask: false, plan: false } });
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'din tai fung', name: 'Din Tai Fung' }, unnamed: '', list: '', names: ['Food', 'Where to eat'], ask: false, plan: false } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'We had dinner at din tai fung');
     fireEvent.press(await screen.findByText('Rate it'));
@@ -156,6 +156,16 @@ describe('writing', () => {
     fireEvent.press(screen.getByText('Post'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ headline: 'We had dinner at din tai fung', ask: false, rec: { thing: 'Din Tai Fung', list: 'Food', score: 4 } }));
+  });
+
+  it('asks for the name when they left it out', async () => {
+    mockParams = { id: B, s: 'write' };
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false } });
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'I watched a movie yesterday');
+    fireEvent.press(await screen.findByText('Rate the movie'));
+    expect(screen.getByPlaceholderText('Which movie?').props.value).toBe('');
+    expect(screen.getByLabelText('Name the list').props.value).toBe('Movies');
   });
 
   it('offers nothing when the AI can’t be reached, and the buttons still work', async () => {
@@ -172,7 +182,7 @@ describe('writing', () => {
   it('asks everyone, and leaves the rating out when no bubble was tapped', async () => {
     mockParams = { id: B, s: 'write' };
     mockApi.postToFront.mockResolvedValue(POST);
-    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'Lucali', name: 'Lucali' }, list: '', names: ['Food'], ask: true, plan: false } });
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: true, plan: false } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'Is Lucali worth it?');
     fireEvent.press(await screen.findByText('Ask everyone'));
