@@ -1,4 +1,4 @@
-import { headlines, kindOf, known, listOf, thingIn } from './read';
+import { headlines, kindOf, known, listOf, teaFields, thingIn } from './read';
 
 test.each([
   ['so they called this morning and I got the job!! I start in February', 'tea'],
@@ -25,4 +25,32 @@ test('knows what is already on a list, and leaves the list empty when it cannot 
   expect(known('finally tried tia carmen last night', [{ title: 'Tía Carmen' }])?.title).toBe('Tía Carmen');
   expect(known('we went out', [{ title: 'Up' }])).toBeUndefined();
   expect(listOf('finally tried zorbing', ['Movies'])).toBe('');
+});
+
+describe('teaFields', () => {
+  it('uses the title as written, with the words as the body', () => {
+    expect(teaFields('  Big news ', 'I got the job')).toEqual({ title: 'Big news', body: 'I got the job' });
+    expect(teaFields('Big news', '')).toEqual({ title: 'Big news', body: '' });
+  });
+
+  it('turns short words into the title when there is no title', () => {
+    expect(teaFields('', ' we broke up ')).toEqual({ title: 'we broke up', body: '' });
+  });
+
+  it('takes the loudest line of long words as the title and keeps all of it as the body', () => {
+    const text = 'So they called this morning and I got the job!! I start in February and the first round is on me, so everyone come.';
+    expect(teaFields('', text)).toEqual({ title: 'I got the job!!', body: text });
+  });
+
+  it('cuts a long run of words at a word when no line is short enough', () => {
+    const text = `${'long words without any stops '.repeat(5)}`.trim();
+    const fields = teaFields('', text)!;
+    expect(fields.title.length).toBeLessThanOrEqual(61);
+    expect(fields.title.endsWith('…')).toBe(true);
+    expect(fields.body).toBe(text);
+  });
+
+  it('is null when both boxes are empty', () => {
+    expect(teaFields('  ', '\n')).toBeNull();
+  });
 });
