@@ -19,7 +19,7 @@ const whenOf = (iso: string) => {
   return `${formatDay(toDateString(at))}, ${formatClock(at.toTimeString().slice(0, 5))}`;
 };
 
-/** Your own line to bubbled: ask for a reminder, and see the ones that are waiting. */
+/** Your own line to Fizz: ask for a reminder, and see the ones that are waiting. */
 export default function Agent() {
   const on = useAgentOn();
   const agent = useAgent();

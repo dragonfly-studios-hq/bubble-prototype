@@ -54,10 +54,10 @@ export default function Inbox() {
         }
       />
       {agentOn ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Ask bubbled" onPress={() => router.push('/agent')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ask Fizz" onPress={() => router.push('/agent')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
           <Icon name="bubbles.and.sparkles" size={26} color={colors.ink} />
           <View style={styles.text}>
-            <Text style={styles.name}>bubbled</Text>
+            <Text style={styles.name}>Fizz</Text>
             <Text style={styles.preview}>Ask me to remind you of something</Text>
           </View>
         </Pressable>
