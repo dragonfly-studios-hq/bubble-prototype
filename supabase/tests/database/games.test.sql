@@ -37,29 +37,29 @@ grant all on kv to authenticated;
 
 -- Making games -------------------------------------------------------------------------------------------------------
 select tests.act_as(3);
-select throws_ilike($$select public.create_game((select id from made), 'checkin', 'Run', null, 'Did you run?', 'km', current_date, 2, current_date, tests.req(1))$$,
+select throws_ilike($$select public.create_game((select id from made), 'checkin', 'Run', 'Did you run?', 'km', current_date, 2, current_date, tests.req(1))$$,
   '%Only a bubble admin%', 'a member cannot make a game');
 select tests.act_as(5);
 select throws_ilike($$select public.list_games((select id from made), current_date)$$, '%not found%', 'an outsider sees no games');
 
 select tests.act_as(1);
-insert into g select 'run', (public.create_game((select id from made), 'checkin', 'Run club', null, 'Did you run today?', 'km', current_date, 2, current_date, tests.req(1)) ->> 'id')::uuid;
+insert into g select 'run', (public.create_game((select id from made), 'checkin', 'Run club', 'Did you run today?', 'km', current_date, 2, current_date, tests.req(1)) ->> 'id')::uuid;
 select is((select (public.list_games((select id from made), current_date) -> 0 ->> 'weeks')::int), 2, 'the host makes a two-week check-in');
-select is(public.create_game((select id from made), 'checkin', 'Run club', null, 'Did you run today?', 'km', current_date, 2, current_date, tests.req(1)) ->> 'id', (select id::text from g where name = 'run'),
+select is(public.create_game((select id from made), 'checkin', 'Run club', 'Did you run today?', 'km', current_date, 2, current_date, tests.req(1)) ->> 'id', (select id::text from g where name = 'run'),
   'asking again with the same request makes no second game');
-select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', 'Movies', null, null, current_date, 3, current_date, tests.req(2))$$,
+select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', null, null, current_date, 3, current_date, tests.req(2))$$,
   '%1, 2 or 4 weeks%', 'three weeks is refused');
-select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', 'Movies', null, null, current_date - 1, 1, current_date, tests.req(2))$$,
+select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', null, null, current_date - 1, 1, current_date, tests.req(2))$$,
   '%start in the next 60 days%', 'a start in the past is refused');
-select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', 'Movies', null, null, current_date, 1, current_date - 5, tests.req(2))$$,
+select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', null, null, current_date, 1, current_date - 5, tests.req(2))$$,
   '%today’s date%', 'a wrong date from the phone is refused');
-select throws_ilike($$select public.create_game((select id from made), 'question', 'Quiz', null, null, null, current_date, 1, current_date, tests.req(2))$$,
-  '%theme%', 'a question game needs a theme');
+select throws_ilike($$select public.create_game((select id from made), 'checkin', 'Run', null, null, current_date, 1, current_date, tests.req(2))$$,
+  '%activity%', 'a check-in needs something to do');
 
 select tests.act_as(2);
-insert into g select 'quiz', (public.create_game((select id from made), 'question', 'Movie night', 'Movies', null, null, current_date, 1, current_date, tests.req(3)) ->> 'id')::uuid;
+insert into g select 'quiz', (public.create_game((select id from made), 'question', 'Movie night', null, null, current_date, 1, current_date, tests.req(3)) ->> 'id')::uuid;
 select ok((select id from g where name = 'quiz') is not null, 'a co-host makes a question game');
-select throws_ilike($$select public.create_game((select id from made), 'checkin', 'Third', null, 'Walk', null, current_date, 1, current_date, tests.req(4))$$,
+select throws_ilike($$select public.create_game((select id from made), 'checkin', 'Third', 'Walk', null, current_date, 1, current_date, tests.req(4))$$,
   '%two games at a time%', 'a third game is refused');
 select is(jsonb_array_length(public.list_games((select id from made), current_date)), 2, 'both show up');
 
@@ -84,29 +84,17 @@ select is(public.get_leaderboard((select id from g where name = 'run'), current_
 select is(public.get_leaderboard((select id from g where name = 'run'), current_date) -> 'rows' -> 3 ->> 'rank', '2', 'ties share a rank');
 
 -- Question of the day ------------------------------------------------------------------------------------------------
+-- What is asked, and who sees what, is in list_and_questions.test.sql.
 select tests.act_as(3);
 insert into kv select 'round', public.get_round((select id from g where name = 'quiz'), current_date)::text;
-select ok((select (v::jsonb) -> 'question' ->> 'text' from kv where k = 'round') is not null, 'there is a question today');
-select ok(not ((select (v::jsonb) -> 'question' from kv where k = 'round') ? 'answer'), 'the answer is not given while the day is on');
-select is((select jsonb_array_length((v::jsonb) -> 'past') from kv where k = 'round'), 0, 'nothing is revealed yet');
-select throws_ilike($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 9, current_date)$$, '%Choose one%', 'an answer outside the options is refused');
-select lives_ok($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 0, current_date)$$, 'Cy answers');
-select throws_ilike($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 1, current_date)$$, '%already answered%', 'only once');
-select tests.act_as(1);
-select throws_ilike($$select public.swap_question((select id from g where name = 'quiz'), current_date)$$, '%already answered%', 'a question someone answered cannot be swapped');
-select lives_ok($$select public.queue_question((select id from g where name = 'quiz'), 'What is Ana’s favourite film?', array['Jaws', 'Heat'], 1)$$, 'the host queues a question');
-select tests.act_as(3);
-select throws_ilike($$select public.queue_question((select id from g where name = 'quiz'), 'x', array['a', 'b'], 0)$$, '%Only a bubble admin%', 'a member cannot');
-select is(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'question' ->> 'text', 'What is Ana’s favourite film?', 'the host’s question is asked first');
-select is(jsonb_array_length(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'past'), 1, 'yesterday’s question is revealed');
-select ok(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'past' -> 0 ? 'answer', 'with its answer');
-select is(jsonb_array_length(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'queue'), 0, 'a member sees no queue');
-select tests.act_as(1);
-select isnt(public.swap_question((select id from g where name = 'quiz'), current_date + 1) -> 'question' ->> 'text', 'What is Ana’s favourite film?', 'swapping moves on to the next question');
-reset role;
-update bubble_private.game_questions set answer = 0 where game_id = (select id from g where name = 'quiz') and day = current_date;
-select tests.act_as(3);
-select is(public.get_leaderboard((select id from g where name = 'quiz'), current_date) -> 'rows' -> 0 ->> 'name', 'Cy', 'a right answer is a point');
+select ok((select (v::jsonb) -> 'question' ->> 'prompt' from kv where k = 'round') is not null, 'there is a question today');
+select is(public.answer_game_question((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round')::uuid,
+  (select (v::jsonb) -> 'question' -> 'options' -> 0 ->> 'key' from kv where k = 'round'), current_date) -> 'game' ->> 'myPoints', '1', 'answering is a point');
+select is(public.answer_game_question((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round')::uuid,
+  (select (v::jsonb) -> 'question' -> 'options' -> 1 ->> 'key' from kv where k = 'round'), current_date) -> 'game' ->> 'myPoints', '1', 'once a day');
+select isnt(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'question' ->> 'id', (select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'), 'tomorrow brings another');
+select is(jsonb_array_length(public.get_round((select id from g where name = 'quiz'), current_date + 1) -> 'past'), 1, 'and today’s joins the ones before');
+select is(public.get_leaderboard((select id from g where name = 'quiz'), current_date) -> 'rows' -> 0 ->> 'name', 'Cy', 'Cy leads');
 
 -- Ending, deleting and settling -----------------------------------------------------------------------------------------
 select tests.act_as(3);
@@ -129,11 +117,11 @@ select is(jsonb_array_length(public.list_games((select id from made), current_da
 
 -- A finished game is settled on its own the day after it runs out.
 reset role;
-insert into bubble_private.games (id, bubble_id, kind, title, theme, starts_on, weeks, ends_on, created_by)
-  values ('50000000-0000-4000-8000-000000000001', (select id from made), 'question', 'Old quiz', 'Food', current_date - 20, 1, current_date - 14, tests.uid(1));
-insert into bubble_private.game_questions (id, game_id, day, source, question, options, answer)
-  values ('51000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', current_date - 15, 'host', 'Old?', '{"a","b"}', 0);
-insert into bubble_private.game_answers (question_id, user_id, choice) values ('51000000-0000-4000-8000-000000000001', tests.uid(4), 0);
+insert into bubble_private.games (id, bubble_id, kind, title, starts_on, weeks, ends_on, created_by)
+  values ('50000000-0000-4000-8000-000000000001', (select id from made), 'question', 'Old quiz', current_date - 20, 1, current_date - 14, tests.uid(1));
+insert into bubble_private.questions (id, bubble_id, game_id, day, kind, prompt, option_a, option_b)
+  values ('51000000-0000-4000-8000-000000000001', (select id from made), '50000000-0000-4000-8000-000000000001', current_date - 15, 'either', 'Old?', 'a', 'b');
+insert into bubble_private.question_answers (question_id, user_id, choice) values ('51000000-0000-4000-8000-000000000001', tests.uid(4), 'a');
 select is(tests.settle(), 1, 'a game past its end is settled');
 select is(tests.settle(), 0, 'once');
 select is(tests.cards((select id from made), 'winner'), 3::bigint, 'with its winner card');

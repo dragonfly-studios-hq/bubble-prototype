@@ -78,7 +78,7 @@ describe('CreateBubble', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
     pressCreate();
     await finish();
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-9' } });
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-9' } });
     const ids = mockApi.createBubble.mock.calls.map(([input]) => input.requestId);
     expect(ids).toEqual(['11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111']);
     expect(mockRefresh).toHaveBeenCalled();
@@ -165,7 +165,7 @@ describe('CreateBubble', () => {
     await nameYourBubble('Brunch');
     pressCreate();
     await finish();
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-1' } });
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-1' } });
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(1);
     expect(mockApi.inviteConnection).toHaveBeenCalledWith('b-1', cara.userId);
     expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
@@ -188,7 +188,7 @@ describe('CreateBubble', () => {
     expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
     expect(mockReplace).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-1' } });
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-1' } });
   });
 
   it('keeps the bubble when an invitation fails, names who was missed, and retries only that person', async () => {

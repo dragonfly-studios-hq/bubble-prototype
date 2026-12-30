@@ -5,7 +5,7 @@ import { colors } from '@/theme';
 import { tally } from './rules';
 
 /** What everyone said, as bars with their names. */
-export function Answers({ question, userId }: { question: Question; userId: string }) {
+export function Answers({ question, userId, card }: { question: Question; userId: string; /** On a candy card, not the page. */ card?: boolean }) {
   return (
     <View style={styles.rows}>
       {tally(question, userId).map((row) => (
@@ -15,10 +15,10 @@ export function Answers({ question, userId }: { question: Question; userId: stri
           accessibilityLabel={`${row.label}: ${row.names.length === 0 ? 'nobody' : row.names.join(', ')}`}
           style={[styles.row, styles.rowFill]}>
           <View style={[styles.bar, styles.barFill, { width: `${Math.round(row.share * 100)}%` }]} />
-          <Text numberOfLines={1} style={styles.label}>
+          <Text numberOfLines={1} style={[styles.label, card && { color: colors.paperInk }]}>
             {row.label}
           </Text>
-          <Text numberOfLines={1} style={styles.names}>
+          <Text numberOfLines={1} style={[styles.names, card && { color: colors.onPaper }]}>
             {row.names.join(', ')}
           </Text>
         </View>

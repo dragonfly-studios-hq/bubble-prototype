@@ -112,7 +112,6 @@ select tests.act_as(1);
 select throws_ok($$ select public.create_invite_link(tests.m()) $$, 'Only the two bubbles in a merge can come to it.', 'nobody else can be invited');
 select throws_ok($$ select public.refer(tests.m(), 'x@example.test') $$, 'Only the two bubbles in a merge can come to it.', 'or suggested');
 select throws_ok($$ select public.get_merge(tests.m()) $$, 'That merge is not available.', 'there is nothing to look back on yet');
-select is((select count(*)::int from jsonb_array_elements(public.list_questions('UTC')) q where q ->> 'bubbleId' = tests.m()::text), 0, 'a merge has no daily question');
 select lives_ok($$ select public.list_sundays('UTC') $$, 'or Sundays');
 reset role;
 select is((select season_anchor from bubble_private.bubbles where id = tests.m()), null, 'or seasons');

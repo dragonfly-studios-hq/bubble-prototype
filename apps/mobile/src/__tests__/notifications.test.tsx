@@ -9,6 +9,7 @@ import { api, supabase } from '@/lib/supabase';
 import { enablePush, forgetPush } from '@/notifications/push';
 import { describeNotification, pushDestination } from '@/notifications/rules';
 
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 jest.mock('@/lib/supabase', () => ({
   api: {
     listNotifications: jest.fn(),
@@ -60,7 +61,7 @@ describe('what a notification says and where it leads', () => {
     expect(describeNotification(base)).toMatchObject({
       title: 'Cara replied to you',
       detail: 'Book club',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(describeNotification(note({ kind: 'message', postId: null, threadId: 't1' }))).toMatchObject({
       title: 'Cara sent you a message',
@@ -83,11 +84,11 @@ describe('what a notification says and where it leads', () => {
   it('describes reactions, newcomers and new gatherings', () => {
     expect(describeNotification(note({ kind: 'reaction' }))).toMatchObject({
       title: 'Cara reacted to your reply',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(describeNotification(note({ kind: 'mention' }))).toMatchObject({
-      title: 'Cara mentioned you in a post',
-      href: { pathname: '/post/[postId]', params: { postId: 'p1' } },
+      title: 'Cara tagged you in a post',
+      href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(pushDestination({ kind: 'mention' })).toBe('/notifications');
     expect(describeNotification(note({ kind: 'reaction', replyId: null })).title).toBe('Cara reacted to your post');
@@ -99,6 +100,9 @@ describe('what a notification says and where it leads', () => {
     const planned = describeNotification(note({ kind: 'event_created', postId: null, replyId: null, event }));
     expect(planned).toMatchObject({ title: 'Cara planned Picnic', href: { pathname: '/event/[eventId]', params: { eventId: 'e1' } } });
     expect(planned.detail).toContain('Book club');
+    const photos = { kind: 'photos', postId: null, replyId: null, event } as const;
+    expect(describeNotification(note({ ...photos, detail: '3' }))).toMatchObject({ title: 'Cara added 3 photos to Picnic', detail: 'Book club', href: { pathname: '/front/[id]', params: { id: 'b1', s: 'album', x: 'e1' } } });
+    expect(describeNotification(note({ ...photos, detail: '1' })).title).toBe('Cara added a photo to Picnic');
     expect(describeNotification(note({ kind: 'event_updated', detail: 'poll', postId: null, replyId: null, event })).title).toBe('Cara reopened voting on Picnic');
     expect(describeNotification(note({ kind: 'event_updated', detail: 'changed', postId: null, replyId: null, event }))).toMatchObject({
       title: 'Cara updated Picnic',
@@ -111,7 +115,7 @@ describe('what a notification says and where it leads', () => {
     expect(describeNotification(note({ kind: 'chat', postId: null, replyId: null }))).toEqual({
       title: 'New messages in Book club',
       detail: null,
-      href: { pathname: '/feed/[id]', params: { id: 'b1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1' } },
     });
   });
 
@@ -122,13 +126,13 @@ describe('what a notification says and where it leads', () => {
       detail: 'Play before the day ends',
       href: { pathname: '/game/[id]', params: { id: game } },
     });
-    expect(pushDestination({ kind: 'game', bubbleId: 'b1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b1' } });
+    expect(pushDestination({ kind: 'game', bubbleId: 'b1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b1' } });
   });
 
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');
-    expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b1' } });
+    expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b1' } });
     expect(pushDestination({ kind: 'chat' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');
@@ -149,7 +153,7 @@ describe('notifications screen', () => {
     render(<Notifications />);
     fireEvent.press(await screen.findByLabelText('Unread, Cara replied to you, Book club'));
     expect(mockApi.markNotificationsRead).toHaveBeenCalledWith(['n1']);
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/post/[postId]', params: { postId: 'p1' } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } });
     // Compared as a boolean: printing a whole element on the first try can use up the wait on a busy computer.
     await waitFor(() => expect(screen.queryByText('Mark all as read') === null).toBe(true));
   });

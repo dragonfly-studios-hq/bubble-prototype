@@ -5,15 +5,27 @@ import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
 import Invites from '@/app/(signed-in)/invites';
+import CalendarPage from '@/app/(signed-in)/calendar';
 import Plans from '@/app/(signed-in)/plans';
-import { dailyLine } from '@/home/dailyLine';
+import { DAILY_LINES, dailyLine, hey } from '@/home/dailyLine';
 import { actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { listSundays: jest.fn(), listQuestions: jest.fn(), answerQuestion: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
+  media: { signedUrls: jest.fn(() => Promise.resolve({})) },
+  api: { listSundays: jest.fn(), getHome: jest.fn(), notificationCount: jest.fn(), listIntroductions: jest.fn(), respondToIntroduction: jest.fn(), setPin: jest.fn(), reorderPins: jest.fn(), acceptInvite: jest.fn(), declineInvite: jest.fn(), joinWithLink: jest.fn(), listUpcomingPlans: jest.fn(), setRsvp: jest.fn(), listCatchUp: jest.fn(), listBubbleActivity: jest.fn(), getFrontCards: jest.fn(), setReaction: jest.fn(), addReply: jest.fn(), sendDm: jest.fn() },
 }));
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('react-native-reanimated', () => {
+  const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const useSharedValue = (first: number) => useState(() => ({ get: () => first, set: () => undefined }))[0];
+  return {
+    __esModule: true, default: { ScrollView, View }, useSharedValue, useAnimatedReaction: jest.fn(), useAnimatedScrollHandler: jest.fn(),
+    clamp: (n: number, low: number, high: number) => Math.min(Math.max(n, low), high), useAnimatedStyle: (style: () => object) => style(),
+  };
+});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -91,6 +103,7 @@ const joinWith = async (text: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [] });
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
@@ -145,7 +158,10 @@ describe('home rules', () => {
 describe('home screen', () => {
   it('has a new line on the card each day', () => {
     const at = (day: number, hour = 12) => dailyLine(new Date(2030, 0, day, hour).getTime());
-    expect(new Set(Array.from({ length: 14 }, (_, i) => at(i + 1))).size).toBe(14);
+    expect(new Set(Array.from({ length: 35 }, (_, i) => at(i + 1))).size).toBe(35);
+    // Each line suits its day: 4 January 2030 is a Friday.
+    expect(DAILY_LINES[5]).toContain(at(4));
+    expect([hey('Sam Lee'), hey('  Mira '), hey(null)]).toEqual(['Hey Sam,', 'Hey Mira,', 'Hey,']);
     expect(at(3, 0)).toBe(at(3, 23));
   });
 
@@ -170,6 +186,23 @@ describe('home screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
   });
 
+  it('shows the newest thing in any of your bubbles, and opens it there', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.getFrontCards.mockResolvedValue({ memories: [], latest: [{ bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], reacts: {}, replies: [], plan: null } }] });
+    render(<Landing />);
+    fireEvent.press(await screen.findByText('I got the job!!'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'post', x: C1 } });
+  });
+
+  it('brings back an old album when it has been quiet', async () => {
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [{ bubbleId: B1, albumId: E1, title: 'the boat day', at: '2030-08-25T12:00:00Z', photo: 'a/b', people: [{ id: 'u-other', name: 'Theo' }, { id: 'u-me', name: 'Ada' }] }] });
+    render(<Landing />);
+    fireEvent.press(await screen.findByText('Remember the boat day?'));
+    expect(screen.getByText(/You and Theo\./)).toBeTruthy();
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'album', x: E1 } });
+  });
+
   it('starts someone with no bubbles off with a bubble or a link', async () => {
     const { bubbles } = mockAccount;
     mockAccount.bubbles = [];
@@ -177,6 +210,7 @@ describe('home screen', () => {
     render(<Landing />);
     expect(await screen.findByText(dailyLine(Date.now()))).toBeTruthy();
     expect(screen.queryByText('Since you left')).toBeNull();
+    expect(screen.queryByText('I got the job!!')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Create a bubble' }));
     expect(mockPush).toHaveBeenLastCalledWith('/create-bubble');
     mockAccount.bubbles = bubbles;
@@ -190,8 +224,8 @@ describe('home screen', () => {
     expect(screen.queryByText('Brunch')).toBeNull();
     expect(screen.queryByText(/Vote on the options/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Plans' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/plans');
+    fireEvent.press(screen.getByRole('button', { name: 'Calendar' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/calendar');
   });
 
   it('answers the next plan on its card, and the rest in their rows', async () => {
@@ -216,6 +250,19 @@ describe('home screen', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'You’re going. Change your answer to Brunch' }));
     await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'no'));
     expect(await screen.findByText('You’re not going')).toBeTruthy();
+  });
+
+  it('puts every plan on the calendar, and answers it there', async () => {
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 2);
+    mockApi.listUpcomingPlans.mockResolvedValueOnce({ items: [event({ startsAt: soon.toISOString() })], total: 2, nextCursor: { startsAt: new Date().toISOString(), id: E1 } } as never).mockResolvedValueOnce({ items: [event({ id: 'e-2', title: 'Supper', startsAt: null, localDate: null })], total: 2, nextCursor: null });
+    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } } as never);
+    render(<CalendarPage />);
+    expect(await screen.findByText('Still picking a day')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /, 1 plan$/, selected: true })).toBeTruthy();
+    fireEvent.press(screen.getByText('I’m in'));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'yes'));
+    expect(await screen.findByText('You’re in')).toBeTruthy();
   });
 
   describe('the Catch up feed', () => {
@@ -331,7 +378,7 @@ describe('home screen', () => {
     await joinWith('Join us: bubble://invite/' + 'ab'.repeat(32));
     expect(mockApi.joinWithLink).toHaveBeenCalledWith('ab'.repeat(32));
     expect(mockRefreshAccount).toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenLastCalledWith({ pathname: '/feed/[id]', params: { id: B2 } });
+    expect(mockReplace).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2 } });
   });
 
   it('explains a pasted link that is not an invite and one that has been used', async () => {
@@ -358,7 +405,7 @@ describe('home screen', () => {
       },
     ]);
     render(<Landing />);
-    expect(await screen.findByRole('button', { name: 'Open Hiking, 14 new' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Open Hiking, 1 new' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveProp('accessibilityLabel', 'Open Book club');
     expect(screen.getAllByTestId('news', { includeHiddenElements: true })).toHaveLength(1);
   });

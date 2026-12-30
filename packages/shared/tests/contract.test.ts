@@ -1261,7 +1261,7 @@ describe('Group chat and looks against the real migration', () => {
     expect(await code(host.createGame({ ...make, weeks: 3 as never }))).toBe('invalid_input');
     const game = await host.createGame(make);
     expect((await host.createGame(make)).id).toBe(game.id);
-    await host.createGame({ ...make, kind: 'question', theme: 'Movies', requestId: newRequestId() });
+    await host.createGame({ ...make, kind: 'question', requestId: newRequestId() });
     expect(await code(host.createGame({ ...make, requestId: newRequestId() }))).toBe('game_limit');
     const round = await guest.checkIn(game.id, true, 5, today);
     expect(round.game).toMatchObject({ myPoints: 1, playedToday: true });
@@ -1274,22 +1274,6 @@ describe('Group chat and looks against the real migration', () => {
     expect(await code(host.endGame(game.id))).toBe('game_closed');
     const cards = await guest.listBubbleCards(club);
     expect(cards.find((c) => c.kind === 'winner')).toMatchObject({ gameId: game.id, message: { senderName: 'Fizz' } });
-  });
-
-  it('keeps a question game’s answers hidden until the day is over', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const game = await host.createGame({ bubbleId: club, kind: 'question', title: 'Quiz', theme: 'Food', startsOn: today, weeks: 1, today, requestId: newRequestId() });
-    const hostRound = await host.queueQuestion(game.id, 'Best pizza topping?', ['Basil', 'Pineapple'], 0);
-    expect(hostRound.question?.text).toBe('Best pizza topping?');
-    expect(await code(guest.queueQuestion(game.id, 'x', ['a', 'b'], 0))).toBe('forbidden');
-    const round = await guest.getRound(game.id, today);
-    expect(round.queue).toEqual([]);
-    expect(round.question).toBeTruthy();
-    expect(JSON.stringify(round.question)).not.toContain('answer');
-    expect(await code(guest.answerGameQuestion(round.question!.id, 9, today))).toBe('invalid_input');
-    const answered = await guest.answerGameQuestion(round.question!.id, 0, today);
-    expect(answered.question!.myChoice).toBe(0);
-    expect(await code(guest.answerGameQuestion(round.question!.id, 1, today))).toBe('already_answered');
   });
 
   it('keeps outsiders out and sends reports to hosts', async () => {
@@ -1346,21 +1330,24 @@ describe('The List and the daily question against the real migration', () => {
     expect(await code(outsider.getList(club))).toBe('not_found');
   });
 
-  it('asks one question a day and hides the answers until you give yours', async () => {
+  it('asks one question a day in a game, and hides the answers until you give yours', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const make = { bubbleId: club, kind: 'question' as const, title: 'Question of the day', startsOn: day, weeks: 1 as const, today: day, timeZone: 'Europe/London' };
+    const { id } = await host.createGame({ ...make, requestId: newRequestId() });
+    expect(await code(host.createGame({ ...make, requestId: newRequestId() }))).toBe('game_limit');
     expect(await code(host.writeQuestion({ kind: 'either', bubbleId: club, prompt: 'Pineapple?', a: 'Yes', b: ' ', requestId: newRequestId() }))).toBe('invalid_input');
     expect(await host.writeQuestion({ kind: 'either', bubbleId: club, prompt: 'Pineapple?', a: 'Yes', b: 'No', requestId: newRequestId() })).toMatchObject({ ahead: 0 });
-    const [today] = await guest.listQuestions('Europe/London', club);
+    const { question: today } = await guest.getRound(id, day);
     expect(today).toMatchObject({ prompt: 'Pineapple?', open: true, mine: null, answered: 0, answers: null, author: { displayName: 'Alice' } });
-    expect((await host.listQuestions(null)).filter((q) => q.bubbleId === club).map((q) => q.id)).toEqual([today!.id]);
-    expect(await host.answerQuestion(today!.id, 'a')).toMatchObject({ mine: 'a', answers: [{ key: 'a', displayName: 'Alice' }] });
-    expect((await guest.listQuestions(null, club))[0]).toMatchObject({ answered: 1, answers: null });
-    expect(await code(guest.answerQuestion(today!.id, 'z'))).toBe('invalid_input');
-    expect((await guest.answerQuestion(today!.id, 'b')).answers).toHaveLength(2);
-    expect(await code(outsider.answerQuestion(today!.id, 'a'))).toBe('not_found');
-    expect(await host.listPastQuestions(club)).toEqual([]);
+    expect(await host.answerGameQuestion(today!.id, 'a', day)).toMatchObject({ streak: 1, game: { myPoints: 1, playedToday: true }, question: { mine: 'a', answers: [{ key: 'a', displayName: 'Alice' }] } });
+    expect((await guest.getRound(id, day)).question).toMatchObject({ id: today!.id, answered: 1, answers: null });
+    expect(await code(guest.answerGameQuestion(today!.id, 'z', day))).toBe('invalid_input');
+    expect((await guest.answerGameQuestion(today!.id, 'b', day)).question!.answers).toHaveLength(2);
+    expect(await code(outsider.answerGameQuestion(today!.id, 'a', day))).toBe('not_found');
+    expect((await host.getRound(id, day)).past).toEqual([]);
     expect(await code(guest.removeQuestion(today!.id))).toBe('forbidden');
     await host.removeQuestion(today!.id);
-    expect((await host.listQuestions(null, club))[0]!.prompt).not.toBe('Pineapple?');
+    expect((await host.getRound(id, day)).question!.prompt).not.toBe('Pineapple?');
   });
 });
 

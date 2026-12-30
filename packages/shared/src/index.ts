@@ -73,7 +73,7 @@ export type {
   ListCategory,
   ListItem,
   ListPair,
-  LiveScope,
+  Front, FrontCards, FrontPost, LatestCard, MemoryCard, LiveScope,
   LiveSignal,
   Lore,
   LoreCursor,

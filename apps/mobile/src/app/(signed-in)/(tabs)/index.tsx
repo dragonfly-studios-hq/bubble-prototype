@@ -10,7 +10,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { leaveAction, rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { BubbleRow } from '@/home/BubbleRow';
-import { dailyLine } from '@/home/dailyLine';
+import { dailyLine, hey } from '@/home/dailyLine';
 import { holdMenu } from '@/home/holdMenu';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { CoverButton, CoverCard } from '@/home/NextPlan';
@@ -25,6 +25,7 @@ import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { api } from '@/lib/supabase';
 import { chooseMute } from '@/safety/chooseMute';
 import { colors } from '@/theme';
+import { Newest } from '@/front/Newest';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -33,10 +34,6 @@ import { useNow } from '@/ui/useNow';
 import { useLines } from '@/ui/useLines';
 
 const WELCOME = { id: 'welcome', name: '', look: PLAIN_LOOK };
-/** Lavender, a step deeper than the bubbles' own cards so it stands off the page in the light. */
-const WELCOME_PALE = '#cdbbec';
-/** What a bubble is, for someone with none yet. */
-const FIRST_STEPS = ['A bubble is a private place for one group of friends.', 'Invite them with a link, then plan nights, share photos and chat.'];
 
 /** The one main page: a card to create or join a bubble, your bubbles in a row, and anyone waiting for an answer. Plans wait behind the calendar. */
 export default function Home() {
@@ -171,7 +168,7 @@ export default function Home() {
                 <Icon name="bell" size={23} color={colors.ink} />
                 {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Plans" onPress={() => router.push('/plans')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => router.push('/calendar')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
                 <Icon name="calendar" size={23} color={colors.ink} />
               </Pressable>
             </View>
@@ -187,7 +184,7 @@ export default function Home() {
             </View>
           ) : null}
 
-          <CoverCard bubble={WELCOME} pale={WELCOME_PALE} title={dailyLine(now)} lines={bubbles.length === 0 ? FIRST_STEPS : []} compact={bubbles.length > 0}>
+          <CoverCard hello={hey(account.displayName)} bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>
@@ -198,11 +195,13 @@ export default function Home() {
               bubbles={ordered}
               pinnedIds={pinnedIds}
               onHold={hold}
-              onOpen={(id) => router.push({ pathname: '/try', params: { id } })}
+              onOpen={(id) => router.push({ pathname: '/front/[id]', params: { id } })}
             />
           ) : null}
 
           <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
+
+          {bubbles.length > 0 ? <Newest bubbles={ordered} /> : null}
 
           {popped ? (
             <CoverCard bubble={popped.bubble} title={popped.bubble.name} lines={[afterEyebrow(popped.night, now)]}>

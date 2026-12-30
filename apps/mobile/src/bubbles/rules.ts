@@ -52,13 +52,13 @@ export function sectionBubbles(bubbles: Bubble[], pinnedIds: string[], activity:
     .sort((a, b) => when(b) - when(a) || a.name.localeCompare(b.name));
   return {
     pinned,
-    unread: ordered.filter((bubble) => newsCount(activity.get(bubble.id)) > 0),
-    rest: ordered.filter((bubble) => newsCount(activity.get(bubble.id)) === 0),
+    unread: ordered.filter((bubble) => newsCount(activity.get(bubble.id), !!bubble.merge) > 0),
+    rest: ordered.filter((bubble) => newsCount(activity.get(bubble.id), !!bubble.merge) === 0),
   };
 }
 
-/** Everything new in a bubble: chat, posts and plans. */
-export const newsCount = (entry: BubbleActivity | undefined) => (entry ? entry.unread + entry.chat.unread : 0);
+/** Everything new in a bubble. Only merged bubbles still have a group chat, so only theirs counts. */
+export const newsCount = (entry: BubbleActivity | undefined, merged = false) => (entry ? entry.unread + (merged ? entry.chat.unread : 0) : 0);
 
 /** Albums and posts sit inside Lore, so the bubble keeps four places. */
 export type BubbleTab = 'chat' | 'list' | 'plans' | 'lore' | 'albums' | 'posts';

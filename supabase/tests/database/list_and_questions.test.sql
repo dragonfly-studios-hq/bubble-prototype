@@ -19,7 +19,10 @@ create function tests.pick(w text, l text) returns void language sql as $$ selec
 create function tests.order_of(c text) returns text language sql stable as $$
   select string_agg(e ->> 'title', ',' order by (e ->> 'rank')::int) from jsonb_array_elements(public.get_list(tests.b())) e
   where e ->> 'category' = c and e ->> 'rank' is not null $$;
-create function tests.q() returns jsonb language sql as $$ select public.list_questions('UTC', tests.b()) -> 0 $$;
+create function tests.game() returns uuid language sql immutable as $$ select 'c0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.round() returns jsonb language sql as $$ select public.get_round(tests.game(), current_date) $$;
+create function tests.q() returns jsonb language sql as $$ select nullif(tests.round() -> 'question', 'null'::jsonb) $$;
+create function tests.answer(q uuid, k text) returns jsonb language sql as $$ select public.answer_game_question(q, k, current_date) -> 'question' $$;
 grant execute on all functions in schema tests to anon, authenticated;
 
 -- 1 Alice hosts Supper with 2 Bob and 3 Cara. 4 Dan is outside. 5 Eve is alone in another bubble.
@@ -109,40 +112,47 @@ select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body =>
 select is(tests.item('Cats'), null, 'something only shared is not');
 select lives_ok($$ select public.create_post(p_bubble => tests.b(), p_kind => 'activity', p_body => '', p_request => tests.req(22), p_activity_type => 'ate', p_title => 'spicy village', p_rating => 3::smallint) $$, 'recommending it again is fine');
 
--- The daily question ---------------------------------------------------------------------------------------------------
+-- The question of the day, in a game ------------------------------------------------------------------------------------
+reset role;
+insert into bubble_private.games (id, bubble_id, kind, title, starts_on, weeks, ends_on, created_by) values
+  (tests.game(), tests.b(), 'question', 'Question of the day', current_date - 7, 4, current_date + 20, tests.uid(1)),
+  ('c0000000-0000-4000-8000-000000000002', 'b0000000-0000-4000-8000-000000000002', 'question', 'Alone', current_date, 1, current_date + 6, tests.uid(5));
+select is(bubble_private.game_waiting('c0000000-0000-4000-8000-000000000002', tests.uid(5)), false, 'someone alone is not reminded');
 select tests.act_as(5);
-select is(public.list_questions('UTC'), '[]'::jsonb, 'nobody to ask in a bubble of one');
+select is(public.get_round('c0000000-0000-4000-8000-000000000002', current_date) -> 'question', 'null'::jsonb, 'nobody to ask in a bubble of one');
 select tests.act_as(4);
-select throws_ok($$ select public.list_questions('UTC', tests.b()) $$, 'Bubble not found.');
-select is(public.list_questions('UTC'), '[]'::jsonb, 'and none for someone in no bubble');
+select throws_ok($$ select tests.round() $$, 'Game not found.');
 
 -- Put a known question on today.
 reset role;
-update bubble_private.bubbles set question_zone = 'UTC';
-insert into bubble_private.questions (id, bubble_id, day, kind, prompt, bank_id)
-  values (tests.req(50), tests.b(), bubble_private.question_day(tests.b()), 'who', 'Who would you call at 3am?', 1);
+insert into bubble_private.questions (id, bubble_id, game_id, day, kind, prompt, bank_id)
+  values (tests.req(50), tests.b(), tests.game(), current_date, 'who', 'Who would you call at 3am?', 1);
 select tests.act_as(1);
 select is(tests.q() ->> 'prompt', 'Who would you call at 3am?', 'the day’s question is the same for everyone');
 select is(jsonb_array_length(tests.q() -> 'options'), 3, 'members are the choices');
 select is(tests.q() -> 'answers', 'null'::jsonb, 'answers are hidden');
-select throws_ok($$ select public.answer_question(tests.req(50), tests.uid(4)::text) $$, 'Choose someone in this bubble.');
-select throws_ok($$ select public.answer_question(tests.req(50), 'a') $$, 'Choose someone in this bubble.');
-select is(jsonb_array_length(public.answer_question(tests.req(50), tests.uid(2)::text) -> 'answers'), 1, 'answering shows them');
-select is(public.answer_question(tests.req(50), tests.uid(3)::text) ->> 'mine', tests.uid(2)::text, 'the first answer stands');
+select throws_ok($$ select tests.answer(tests.req(50), tests.uid(4)::text) $$, 'Choose someone in this bubble.');
+select throws_ok($$ select tests.answer(tests.req(50), 'a') $$, 'Choose someone in this bubble.');
+select is(jsonb_array_length(tests.answer(tests.req(50), tests.uid(2)::text) -> 'answers'), 1, 'answering shows them');
+select is(tests.answer(tests.req(50), tests.uid(3)::text) ->> 'mine', tests.uid(2)::text, 'the first answer stands');
 select tests.act_as(3);
 select is((tests.q() ->> 'answered')::int, 1, 'others see how many have answered');
 select is(tests.q() -> 'answers', 'null'::jsonb, 'but not what they said');
 select tests.act_as(4);
-select throws_ok($$ select public.answer_question(tests.req(50), tests.uid(1)::text) $$, 'Question not found.');
+select throws_ok($$ select tests.answer(tests.req(50), tests.uid(1)::text) $$, 'Question not found.');
 
 -- The next day
 reset role;
 update bubble_private.questions set day = day - 1 where id = tests.req(50);
 update bubble_private.members set joined_at = now() - interval '30 days' where user_id <> tests.uid(2);
 select tests.act_as(3);
-select throws_ok($$ select public.answer_question(tests.req(50), tests.uid(1)::text) $$, 'Choose today’s question. This one has closed.');
-select is(jsonb_array_length(public.list_past_questions(tests.b()) -> 0 -> 'answers'), 1, 'once it closes everyone sees the answers');
-select is(jsonb_array_length(public.list_past_questions(tests.b(), (public.list_past_questions(tests.b()) -> 0 ->> 'day')::date)), 0, 'paging stops at the end');
+select throws_ok($$ select tests.answer(tests.req(50), tests.uid(1)::text) $$, 'Choose today’s question. This one has closed.');
+select is(jsonb_array_length(tests.round() -> 'past' -> 0 -> 'answers'), 1, 'once it closes everyone sees the answers');
+select tests.act_as(1);
+select is(tests.round() -> 'game' ->> 'myPoints', '1', 'an answer is a point');
+select is(tests.round() ->> 'streak', '1', 'yesterday’s answer keeps the streak going');
+select is(tests.round() -> 'game' ->> 'playedToday', 'false', 'today is still to play');
+select tests.act_as(3);
 
 -- Members' own questions go first
 select is((public.write_question(tests.b(), 'either', ' Pineapple? ', tests.req(30), 'Yes', 'No') ->> 'ahead')::int, 0, 'nothing is ahead of it');
@@ -151,17 +161,20 @@ select throws_ok($$ select public.write_question(tests.b(), 'either', 'Same?', t
 select throws_ok($$ select public.write_question(tests.b(), 'either', 'Empty?', tests.req(31), 'Yes', '') $$, 'Use 1–80 characters for each choice.');
 select throws_ok($$ select public.write_question(tests.b(), 'who', '', tests.req(31)) $$, 'Use 1–120 characters for the question.');
 select throws_ok($$ select public.write_question(tests.b(), 'list', 'x', tests.req(31)) $$, 'Choose how people answer.');
+reset role;
+delete from bubble_private.questions where day = current_date;
+select tests.act_as(3);
 select is(tests.q() ->> 'prompt', 'Pineapple?', 'it becomes the next question');
 select is(tests.q() -> 'author' ->> 'displayName', 'Cara', 'and says who asked');
-select throws_ok(format('select public.answer_question(%L, %L)', tests.q() ->> 'id', 'c'), 'Choose one of the two.');
-select is(public.answer_question((tests.q() ->> 'id')::uuid, 'b') ->> 'mine', 'b', 'two choices are answered a or b');
+select throws_ok(format('select tests.answer(%L, %L)', tests.q() ->> 'id', 'c'), 'Choose one of the two.');
+select is(tests.answer((tests.q() ->> 'id')::uuid, 'b') ->> 'mine', 'b', 'two choices are answered a or b');
 
 -- Blocks
 reset role;
 insert into bubble_private.blocks (blocker_id, blocked_id) values (tests.uid(1), tests.uid(3));
 select tests.act_as(1);
 select is(tests.q(), null, 'a question by someone you blocked is not shown');
-select is(jsonb_array_length(public.list_past_questions(tests.b()) -> 0 -> 'options'), 2, 'nor are they a choice');
+select is(jsonb_array_length((tests.round() -> 'past') -> 0 -> 'options'), 2, 'nor are they a choice');
 reset role;
 delete from bubble_private.blocks;
 
@@ -171,33 +184,28 @@ select throws_ok(format('select public.remove_question(%L)', tests.q() ->> 'id')
 select tests.act_as(1);
 select lives_ok(format('select public.remove_question(%L)', tests.q() ->> 'id'), 'a host can');
 select isnt(tests.q() ->> 'prompt', 'Pineapple?', 'another takes its place');
-select is((select count(*)::int from jsonb_array_elements(public.list_questions('UTC', tests.b())) e), 1, 'looking again keeps the same one');
+select is(tests.q() ->> 'id', tests.q() ->> 'id', 'looking again keeps the same one');
 
 -- One from the List counts as a pick
 reset role;
-delete from bubble_private.questions where day = bubble_private.question_day(tests.b());
-insert into bubble_private.questions (id, bubble_id, day, kind, prompt, option_a, option_b, item_a, item_b)
-  select tests.req(60), tests.b(), bubble_private.question_day(tests.b()), 'list', 'You can only keep one.', a.title, b.title, a.id, b.id
+delete from bubble_private.questions where day = current_date;
+insert into bubble_private.questions (id, bubble_id, game_id, day, kind, prompt, option_a, option_b, item_a, item_b)
+  select tests.req(60), tests.b(), tests.game(), current_date, 'list', 'You can only keep one.', a.title, b.title, a.id, b.id
   from bubble_private.list_items a, bubble_private.list_items b where a.title = 'Joe' and b.title = 'Lucali';
 select tests.act_as(3);
-select public.answer_question(tests.req(60), 'a');
+select tests.answer(tests.req(60), 'a');
 select is((tests.item('Joe') ->> 'wins')::int, 1, 'keeping it is a win on the List');
 select tests.act_as(1);
 select public.remove_list_item(tests.item_id('Lucali'));
 select is(tests.q() -> 'options' -> 1 ->> 'label', 'Lucali', 'the question survives the thing being taken off');
-select lives_ok($$ select public.answer_question(tests.req(60), 'b') $$, 'and can still be answered');
+select lives_ok($$ select tests.answer(tests.req(60), 'b') $$, 'and can still be answered');
 
 -- Making questions: every kind of day
 reset role;
 create function tests.make(d int) returns text language plpgsql as $$
-declare k text; qid uuid;
+declare k text; qid uuid := bubble_private.question_for(tests.game(), date '2020-01-01' + d);
 begin
-  -- Pretend an earlier day by moving every question back, then ask again.
-  update bubble_private.questions set day = day - 1000 where bubble_id = tests.b();
-  qid := bubble_private.ensure_question(tests.b(), 'UTC');
-  select kind into k from bubble_private.questions where id = qid;
-  update bubble_private.questions set day = date '2020-01-01' + d where id = qid;
-  update bubble_private.questions set day = day + 1000 where bubble_id = tests.b() and id <> qid;
+  select q.kind into k from bubble_private.questions q where q.id = qid;
   return k;
 end $$;
 select ok(bool_and(tests.make(d) is not null), 'there is always one to ask, long after the app’s own run out') from generate_series(1, 60) d;
@@ -207,15 +215,11 @@ delete from bubble_private.members where bubble_id = tests.b() and user_id = tes
 delete from bubble_private.questions;
 select isnt(tests.make(1), 'who', 'two people are never asked about a friend');
 
--- The day turns over at five, in the bubble's own zone
-select is(bubble_private.question_day(tests.b()), ((now() at time zone 'UTC') - interval '5 hours')::date, 'the day starts at five');
-select tests.act_as(1);
-select public.list_questions('Asia/Tokyo');
-reset role;
-select is((select question_zone from bubble_private.bubbles where id = tests.b()), 'UTC', 'the first phone sets the zone');
-
+insert into bubble_private.games (id, bubble_id, kind, title, starts_on, weeks, ends_on, created_by)
+  values ('c0000000-0000-4000-8000-000000000003', 'b0000000-0000-4000-8000-000000000002', 'question', 'Made by Alice', current_date, 1, current_date + 6, tests.uid(1));
 -- Deleting an account takes its picks and answers, and ranks are worked out again
 delete from auth.users where id = tests.uid(1);
+select is((select count(*)::int from bubble_private.games where title = 'Made by Alice'), 1, 'a game outlives the account of whoever started it');
 select is((select count(*)::int from bubble_private.list_picks where user_id = tests.uid(1)), 0, 'picks go with the account');
 
 select * from finish();

@@ -14,7 +14,7 @@ jest.mock('@/lib/supabase', () => ({
   api: {
     getChat: jest.fn(), sendChat: jest.fn(), markChatRead: jest.fn(), deleteChatMessage: jest.fn(), setChatReaction: jest.fn(), report: jest.fn(),
     listBubbleActivity: jest.fn(), markBubbleSeen: jest.fn(), listFeed: jest.fn(), listEvents: jest.fn(),
-    setBubbleLook: jest.fn(), beginUpload: jest.fn(), listQuestions: jest.fn(),
+    setBubbleLook: jest.fn(), beginUpload: jest.fn(),
   },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn() },
 }));
@@ -63,7 +63,6 @@ beforeEach(() => {
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.markChatRead.mockResolvedValue(0);
   mockApi.getChat.mockResolvedValue(page([message(1)]));
-  mockApi.listQuestions.mockResolvedValue([]);
 });
 
 const hold = async (name: RegExp) => fireEvent(await screen.findByRole('button', { name }), 'longPress');

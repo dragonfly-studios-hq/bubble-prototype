@@ -31,8 +31,8 @@ describe('asking the agent', () => {
   it('answers to @fizz, and describes the new steps', () => {
     expect([isAsk('@fizz set the place'), isAsk('@Fizz, hi'), isAsk('@fizzy')]).toEqual([true, true, false]);
     expect(describeStep({ kind: 'set_place', place: 'Beit Rima' }, plan)).toBe('Make Beit Rima the location of Brunch?');
-    expect(describeStep({ kind: 'create_game', game: 'checkin', title: 'Run', activity: 'Did you run?', unit: null, theme: null, weeks: 2 })).toBe('Start a daily check-in, “Did you run?”, for 2 weeks?');
-    expect(describeStep({ kind: 'create_game', game: 'question', title: 'Movies', activity: null, unit: null, theme: 'Movies', weeks: 1 })).toBe('Start a question of the day on Movies for 1 week?');
+    expect(describeStep({ kind: 'create_game', game: 'checkin', title: 'Run', activity: 'Did you run?', unit: null, weeks: 2 })).toBe('Start a daily check-in, “Did you run?”, for 2 weeks?');
+    expect(describeStep({ kind: 'create_game', game: 'question', title: 'Movies', activity: null, unit: null, weeks: 1 })).toBe('Start a question of the day for 1 week?');
   });
 
   it('sets the place only on your own in-person plan, and picks or adds it', () => {

@@ -12,12 +12,11 @@ import { PeopleStrip } from '@/bubbles/PeopleStrip';
 import { api, media } from '@/lib/supabase';
 import { historyOf, keptBy, quoted } from '@/lore/rules';
 import { describeNotification, pushDestination } from '@/notifications/rules';
-import { cardFor } from '@/questions/rules';
 import { becauseLine, inWords, metLine, moveLine, movesFor, nextLine, raceLine, sundayHeadline, titlesByPerson, togetherLine } from '@/titles/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listAlbums', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
+    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listAlbums', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -95,7 +94,6 @@ beforeEach(() => {
   mockApi.listFeed.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.listBubbleActivity.mockResolvedValue([]);
-  mockApi.listQuestions.mockResolvedValue([]);
   mockApi.getHome.mockResolvedValue({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [] });
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
@@ -149,19 +147,12 @@ describe('titles rules', () => {
     expect([...titlesByPerson([title(), title({ key: 'late', holder: ANA }), title({ key: 'maybe', active: false, holder: DEV })])]).toEqual([['ana', ['Best Host', 'Never On Time']]]);
   });
 
-  it('gives Home’s one card to Sunday ahead of a question, but behind a plan that needs you', () => {
-    const now = Date.parse('2030-01-01T12:00:00Z');
-    const plan = (myResponse: 'yes' | null) => ({ startsAt: '2030-01-09T12:00:00Z', myResponse }) as never;
-    expect(cardFor(plan(null), {} as never, sunday(), now)).toBe('plan');
-    expect(cardFor(plan('yes'), {} as never, sunday(), now)).toBe('sunday');
-  });
-
   it('leads from an alert to the right place', () => {
     const base = { id: 'n', createdAt: '', readAt: null, detail: null, postId: null, replyId: null, threadId: null, invitationId: null, actor: ANA, bubble: { id: 'b-1', name: 'Supper' }, event: null };
     expect(describeNotification({ ...base, kind: 'sunday' } as Notification)).toMatchObject({ title: 'Sunday’s results are in', detail: 'Supper', href: { pathname: '/sunday/[bubbleId]' } });
-    expect(describeNotification({ ...base, kind: 'lore' } as Notification)).toMatchObject({ title: 'Ana made something you said Lore', href: { params: { tab: 'lore' } } });
+    expect(describeNotification({ ...base, kind: 'lore' } as Notification)).toMatchObject({ title: 'Ana made something you said Lore', href: { params: { s: 'lore' } } });
     expect(pushDestination({ kind: 'sunday', bubbleId: 'b-1' })).toEqual({ pathname: '/sunday/[bubbleId]', params: { bubbleId: 'b-1' } });
-    expect(pushDestination({ kind: 'lore', bubbleId: 'b-1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b-1', tab: 'lore' } });
+    expect(pushDestination({ kind: 'lore', bubbleId: 'b-1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b-1', s: 'lore' } });
     expect(pushDestination({ kind: 'sunday' })).toBe('/notifications');
     expect([asTab('lore'), asTab('posts'), asTab('nope'), asTab(undefined)]).toEqual(['lore', 'posts', 'chat', 'chat']);
   });
@@ -297,18 +288,11 @@ describe('Lore', () => {
     expect(screen.getByRole('button', { name: /^Lore, / })).toBeTruthy();
   });
 
-  it('lets a photo be held like any message, and leaves it openable once kept', async () => {
+  it('leaves a kept photo openable', async () => {
     const attachments = [{ id: 'a-1', kind: 'image', path: 'b-1/a-1.jpg', mime: 'image/jpeg', byteSize: 10, width: 4, height: 3, durationMs: null }] as unknown as ChatMessage['attachments'];
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ messages: [message({ body: '', attachments })], nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0 });
     mockApi.listLore.mockResolvedValue({ items: [lore('l-1', { text: '', attachments })], nextCursor: null });
-    render(<BubbleScreen />);
     const tiles = () => screen.getAllByRole('button', { name: 'Photo 1 of 1. Open' });
-    await waitFor(() => expect(tiles()).not.toHaveLength(0));
-    fireEvent(tiles().at(-1)!, 'longPress');
-    fireEvent.press(screen.getByRole('button', { name: 'Make it Lore' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/keep/[bubbleId]', params: { bubbleId: 'b-1', messageId: 'm-1', quote: '', by: 'Dev' } });
-    screen.unmount();
     await openTab('Lore');
     expect(await button(/^A photo or video. Dev. Arrived 94/)).toBeTruthy();
     fireEvent(tiles().at(-1)!, 'longPress');
@@ -322,14 +306,11 @@ describe('Lore', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/keep/[bubbleId]', params: { bubbleId: 'b-1' } });
   });
 
-  it('is one long press away in the chat, once per message', async () => {
+  it('is not offered in the chat while Lore is only albums', async () => {
     mockParams = { id: 'b-1' };
-    mockApi.getChat.mockResolvedValue({ messages: [message({ id: 'm-2', seq: 2, body: 'Old news', lore: true }), message()], nextBefore: null, newestSeq: 2, readSeq: 2, unread: 0 });
+    mockApi.getChat.mockResolvedValue({ messages: [message()], nextBefore: null, newestSeq: 1, readSeq: 1, unread: 0 });
     render(<BubbleScreen />);
     fireEvent(await button(/Soup is a drink$/), 'longPress');
-    fireEvent.press(screen.getByRole('button', { name: 'Make it Lore' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/keep/[bubbleId]', params: { bubbleId: 'b-1', messageId: 'm-1', quote: 'Soup is a drink', by: 'Dev' } });
-    fireEvent(await button(/Old news, kept as Lore$/), 'longPress');
     expect(screen.queryByRole('button', { name: 'Make it Lore' })).toBeNull();
   });
 

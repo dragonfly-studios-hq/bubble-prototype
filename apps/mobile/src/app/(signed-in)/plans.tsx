@@ -1,6 +1,6 @@
 import type { RsvpResponse } from '@bubble/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -15,20 +15,27 @@ import { Icon } from '@/ui/Icon';
 
 const PAGE = 20;
 
-/** Behind the calendar on Home: make a plan, and every upcoming one across your bubbles, soonest first, each with your answer. With a `bubbleId` it shows that bubble's plans only. */
+/** Upcoming plans as cards, soonest first, each with your answer. With a `bubbleId`, which is how a bubble opens it, only that bubble's. */
 export default function Plans() {
   const router = useRouter();
   const { bubbleId: only } = useLocalSearchParams<{ bubbleId?: string }>();
   const { account } = useAccount();
-  const plans = useUpcomingPlans(PAGE);
+  const plans = useUpcomingPlans(only ? 50 : PAGE);
   const [refreshing, setRefreshing] = useState(false);
   const { refresh } = plans;
   const bubbles = account?.bubbles ?? [];
+  // One bubble's are picked out of everyone's, so all of them have to be here.
+  const { hasMore, loadingMore, problem, loadMore } = plans;
+  useEffect(() => {
+    if (only && hasMore && !loadingMore && !problem) void loadMore();
+  }, [only, hasMore, loadingMore, problem, loadMore]);
   const items = only ? plans.items.filter((event) => event.bubbleId === only) : plans.items;
   const [choosing, setChoosing] = useState(false);
   const planIn = (bubbleId: string) => {
     setChoosing(false);
-    router.push({ pathname: '/new-event', params: { bubbleId } });
+    // A merge has no page of its own to write on.
+    if (bubbles.find((bubble) => bubble.id === bubbleId)?.merge) router.push({ pathname: '/new-event', params: { bubbleId } });
+    else router.push({ pathname: '/front/[id]', params: { id: bubbleId, s: 'write', k: 'plan' } });
   };
 
   useFocusEffect(

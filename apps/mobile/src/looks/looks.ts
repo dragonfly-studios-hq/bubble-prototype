@@ -13,16 +13,17 @@ export const THEMES: Theme[] = [
   { key: 'butter', label: 'Butter', a: '#ffd84d', b: '#f7b7a0', deep: '#6a5129', pale: '#f3e5c0', mine: '#f3d25c', onMine: '#211a05' },
 ];
 
+/** Each bubble's own color, clean and flat, at the top of its pages in the light. */
+export const TOPS: Record<Theme['key'], string> = { pearl: '#f9c6e6', midnight: '#c2ccff', lagoon: '#a9e8e2', cherry: '#ffb8c8', moss: '#c8edab', butter: '#ffe28c' };
+
 export const NAME_STYLES: { key: NameStyle; label: string }[] = [
   { key: 'clean', label: 'Clean' },
   { key: 'poster', label: 'Poster' },
-  { key: 'classic', label: 'Classic' },
 ];
 
-/** Typefaces every iPhone has, so a name looks the same for everyone. */
+/** Typefaces every iPhone has, so a name looks the same for everyone. `classic` is no longer offered; bubbles that had it are plain. */
 export function nameFont(style: NameStyle, size: number): TextStyle {
   if (style === 'poster') return { fontFamily: 'AvenirNextCondensed-Heavy', fontSize: size * 1.16, letterSpacing: -0.3 };
-  if (style === 'classic') return { fontFamily: 'Didot-Bold', fontSize: size, letterSpacing: -0.3 };
   return { fontSize: size, fontWeight: '700', letterSpacing: -0.6 };
 }
 
@@ -46,13 +47,11 @@ export function themeOf(id: string, look: BubbleLook = PLAIN_LOOK): Theme {
   return THEMES.find((theme) => theme.key === look.theme) ?? THEMES[steady(id) % THEMES.length]!;
 }
 
-export const BACKDROPS: { key: BubbleBackdrop; label: string }[] = [
+export const BACKDROPS: { key: BubbleBackdrop | null; label: string }[] = [
+  { key: null, label: 'Plain' },
   { key: 'foam', label: 'Foam' },
   { key: 'film', label: 'Soap film' },
 ];
-
-/** The backdrop a host picked, or a steady one of the bubble's own. */
-export const backdropOf = (id: string, look: BubbleLook = PLAIN_LOOK): BubbleBackdrop => look.backdrop ?? BACKDROPS[steady(id) % BACKDROPS.length]!.key;
 
 export const filmOf = (id: string) => FILMS[steady(id) % FILMS.length]!;
 

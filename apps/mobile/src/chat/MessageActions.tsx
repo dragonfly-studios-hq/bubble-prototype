@@ -72,15 +72,6 @@ export function MessageActions({ bubble, userId, actions, onThread }: Props) {
             ? () => router.push({ pathname: '/add-to-list/[bubbleId]', params: { bubbleId: bubble.id, title: menu.body.trim() } })
             : undefined
         }
-        onKeep={
-          menu && !menu.lore && !menu.plan && !bubble.merge && (mine || !menu.update)
-            ? () =>
-                router.push({
-                  pathname: '/keep/[bubbleId]',
-                  params: { bubbleId: bubble.id, messageId: menu.id, quote: menu.body, by: menu.senderId === userId ? 'You' : menu.senderName },
-                })
-            : undefined
-        }
         onReact={(key, on) => menu && react(menu.id, key, on)}
         onShare={menu?.update && menu.senderId === userId ? () => setSharing(menu.update) : undefined}
         onReport={() => menu && setReporting({ chatMessageId: menu.id })}

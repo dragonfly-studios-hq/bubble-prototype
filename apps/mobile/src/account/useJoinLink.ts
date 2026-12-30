@@ -20,7 +20,7 @@ export function useJoinLink() {
     try {
       const { bubbleId } = await api.joinWithLink(token);
       await refresh();
-      router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
+      router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
     } catch (error) {
       Alert.alert('Couldn’t join', toBubbleError(error).message);
     }

@@ -2,15 +2,15 @@ import type { Game } from '@bubble/shared';
 import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { GameCards } from '@/games/GameCards';
-import { addDays, gameLine, localDay, questionReady, winnersLine } from '@/games/rules';
+import { addDays, gameLine, localDay, winnersLine } from '@/games/rules';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: jest.fn() }));
 
 const game = (over: Partial<Game> = {}): Game => ({
-  id: '00000000-0000-4000-8000-0000000000a1', bubbleId: '00000000-0000-4000-8000-0000000000b1', kind: 'checkin', title: 'Run club', theme: null,
+  id: '00000000-0000-4000-8000-0000000000a1', bubbleId: '00000000-0000-4000-8000-0000000000b1', kind: 'checkin', title: 'Run club',
   activity: 'Did you run today?', unit: 'km', startsOn: '2027-03-01', endsOn: '2027-03-14', weeks: 2, state: 'running', endedEarly: false, players: 4,
-  myPoints: 3, myRank: 2, playedToday: false, winners: [], queued: 0, ...over,
+  myPoints: 3, myRank: 2, playedToday: false, winners: [], ...over,
 });
 
 describe('game dates', () => {
@@ -35,14 +35,6 @@ describe('game text', () => {
     expect(gameLine(game({ kind: 'question' }))).toBe('Today’s question is waiting');
     expect(gameLine(game({ state: 'upcoming' }))).toBe('Starts Mar 1');
     expect(gameLine(game({ state: 'complete', winners: ['Ana'] }))).toBe('Ana won · ended Mar 14');
-  });
-
-  it('wants a question, two answers and a right one', () => {
-    expect(questionReady('Q?', ['a', 'b', '', ''], 0)).toBe(true);
-    expect(questionReady('Q?', ['a', '', '', ''], 0)).toBe(false);
-    expect(questionReady('Q?', ['a', 'b', '', ''], null)).toBe(false);
-    expect(questionReady('Q?', ['a', 'b', '', ''], 3)).toBe(false);
-    expect(questionReady('  ', ['a', 'b', '', ''], 0)).toBe(false);
   });
 });
 

@@ -55,12 +55,12 @@ async function prepare(asset: PickedAsset, still = false): Promise<PreparedFile>
 /**
  * Opens the system photo picker for up to `slots` photos or videos. Photos are shrunk and re-encoded as JPEG,
  * GIFs are kept as they are, and videos are exported as H.264 so they upload as MP4. Anything that can't be sent
- * comes back as a message instead of a file.
+ * comes back as a message instead of a file. With `stills`, only photos can be chosen.
  */
-export async function pickFiles(slots: number): Promise<Picked> {
+export async function pickFiles(slots: number, { stills = false } = {}): Promise<Picked> {
   if (slots <= 0) return { files: [], problems: [] };
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images', 'videos'],
+    mediaTypes: stills ? ['images'] : ['images', 'videos'],
     allowsMultipleSelection: true,
     selectionLimit: slots,
     orderedSelection: true,

@@ -11,16 +11,19 @@ import { nameFont, type Dressed } from '@/looks/looks';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { colors } from '@/theme';
 
-/** True on a card, which turns pale in the light. Elsewhere these buttons sit on a night page. */
+/** True on a card, which is always pale. Elsewhere these buttons sit on a night page. */
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
-export function CoverCard({ bubble, pale, title, lines, children, onPress, label, compact }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string; /** A smaller card, for when the page has more to show than this. */ compact?: boolean }) {
+export function CoverCard({ bubble, title, lines, children, onPress, label, hello }: { /** The card that starts a bubble says hello first, in bigger words, with soap bubbles to pop beside them. */ hello?: string; bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+  const welcome = !!hello;
+  const words = [styles.title, nameFont(bubble.look.nameStyle, welcome ? 36 : 32), welcome && styles.shout];
   return (
     <View style={styles.card}>
-      <Paper bubble={bubble} kind="home" pale={pale} />
-      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, compact && styles.wordsCompact]}>
-        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, compact ? 24 : 32)]}>
+      <Paper kind="home" />
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, welcome && styles.welcome]}>
+        {hello ? <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[words, styles.hello]}>{hello}</Text> : null}
+        <Text numberOfLines={welcome ? 3 : 2} style={[words, welcome && styles.said]}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -30,9 +33,9 @@ export function CoverCard({ bubble, pale, title, lines, children, onPress, label
         ))}
       </Pressable>
       {children ? <OnPaper.Provider value>
-          <View style={[styles.foot, compact && styles.footCompact]}>{children}</View>
+          <View style={styles.foot}>{children}</View>
         </OnPaper.Provider> : null}
-      <Pops seed={bubble.id} spot="home" />
+      {welcome ? <Pops seed={bubble.id} /> : null}
     </View>
   );
 }
@@ -91,19 +94,21 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 const styles = StyleSheet.create({
   card: { borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
   words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
-  wordsCompact: { paddingHorizontal: 16, paddingTop: 14 },
-  title: { color: colors.ink, marginBottom: 2 },
+  welcome: { paddingRight: 118, paddingTop: 26 },
+  shout: { fontWeight: '800', letterSpacing: -1.2, lineHeight: 39 },
+  title: { color: colors.paperInk, marginBottom: 2 },
+  hello: { marginBottom: 0 },
+  said: { fontSize: 27, fontWeight: '700', letterSpacing: -0.8, lineHeight: 31 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
-  footCompact: { padding: 16, paddingTop: 10 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
   quiet: { backgroundColor: 'rgba(255,255,255,0.2)' },
   buttonText: { color: '#141017', fontSize: 15, fontWeight: '700' },
   quietText: { color: '#ffffff', fontWeight: '600' },
-  onPaper: { backgroundColor: colors.brand },
-  onPaperText: { color: colors.onBrand },
+  onPaper: { backgroundColor: colors.paperInk },
+  onPaperText: { color: colors.onPaperInk },
   veil: { backgroundColor: colors.veil },
-  veilText: { color: colors.ink, fontWeight: '600' },
+  veilText: { color: colors.paperInk, fontWeight: '600' },
   dim: { opacity: 0.6 },
   count: { color: colors.onPaper, fontSize: 14, fontWeight: '600', marginLeft: 'auto' },
 });

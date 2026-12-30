@@ -16,11 +16,10 @@ import { api, media } from '@/lib/supabase';
 import { historyOf } from '@/lore/rules';
 import { afterEyebrow, afterLine, canBring, nightWords, popsLine } from '@/merges/rules';
 import { describeNotification, pushDestination } from '@/notifications/rules';
-import { cardFor } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
+    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listSundays', 'getHome', 'getFrontCards', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -30,6 +29,16 @@ let mockParams: Record<string, string> = {};
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockDismissTo = jest.fn();
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('react-native-reanimated', () => {
+  const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const useSharedValue = (first: number) => useState(() => ({ get: () => first, set: () => undefined }))[0];
+  return {
+    __esModule: true, default: { ScrollView, View }, useSharedValue, useAnimatedReaction: jest.fn(), useAnimatedScrollHandler: jest.fn(),
+    clamp: (n: number, low: number, high: number) => Math.min(Math.max(n, low), high), useAnimatedStyle: (style: () => object) => style(),
+  };
+});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   const router = { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: () => mockBack(), canGoBack: () => true, dismissTo: (...args: unknown[]) => mockDismissTo(...args) };
@@ -84,6 +93,7 @@ const choose = async (name: string | RegExp, label: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockApi.getFrontCards.mockResolvedValue({ latest: [], memories: [] });
   sheet.mockImplementation(() => undefined);
   mockParams = { id: 'b-1', bubbleId: 'b-1' };
   mockAccount = { displayName: 'Ada', bubbles: [bubble()], invitations: [] };
@@ -92,7 +102,6 @@ beforeEach(() => {
   chat(message());
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.listBubbleActivity.mockResolvedValue([]);
-  mockApi.listQuestions.mockResolvedValue([]);
   mockApi.listSundays.mockResolvedValue([]);
   mockApi.getHome.mockResolvedValue({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [] });
   mockApi.notificationCount.mockResolvedValue(0);
@@ -163,11 +172,7 @@ describe('rules', () => {
     expect(canBring([bubble(), bubble({ id: 'b-2' }), bubble({ id: 'b-3', role: 'member' }), merged], 'b-1').map((b) => b.id)).toEqual(['b-2']);
   });
 
-  it('gives last night’s merge Home’s card, behind a plan that needs you, and keeps it in the history', () => {
-    const popped = { id: 'm-1', night: '2030-01-01', bubble: card('m-1', 'Supper × Gym') };
-    const plan = { startsAt: at(9, 12), myResponse: null } as never;
-    expect(cardFor(plan, undefined, undefined, now, popped)).toBe('plan');
-    expect(cardFor(undefined, {} as never, {} as never, now, popped)).toBe('popped');
+  it('keeps a merge in the history once its night is over', () => {
     const past = { id: 'm-1', night: '2030-01-01', poppedAt: at(2, 12), with: 'Gym', people: 9 };
     expect(historyOf([], [], true, [past]).map((row) => row.kind)).toEqual(['merge']);
     expect(historyOf([{ id: 'l', createdAt: at(3, 1) } as never], [], false, [past])).toHaveLength(1);
@@ -178,16 +183,16 @@ describe('rules', () => {
     const say = (kind: Notification['kind']) => describeNotification({ ...base, kind } as Notification);
     expect(say('bet_said')).toMatchObject({ title: 'Ana says how your bet ended', href: { pathname: '/bets/[bubbleId]' } });
     expect(say('bet_settled')).toMatchObject({ detail: 'Supper', href: { pathname: '/bets/[bubbleId]' } });
-    expect(say('down')).toMatchObject({ title: 'Ana is down tonight too', href: { pathname: '/feed/[id]' } });
+    expect(say('down')).toMatchObject({ title: 'Ana is down tonight too', href: { pathname: '/front/[id]' } });
     expect(say('merge_ask')).toMatchObject({ detail: 'Gym', href: '/' });
-    expect(say('merge_yes')).toMatchObject({ title: 'Ana said yes to merging', href: { pathname: '/feed/[id]' } });
+    expect(say('merge_yes')).toMatchObject({ title: 'Ana said yes to merging', href: { pathname: '/front/[id]' } });
     expect(say('merge_on')).toMatchObject({ title: 'Supper is merging with Gym', href: '/' });
     expect(say('merge_popped')).toMatchObject({ title: 'Supper popped', href: { pathname: '/merged/[mergeId]', params: { mergeId: 'b-1' } } });
     const night = { ...base, kind: 'album', event: { id: 'e-1', title: 'Karaoke', startsAt: null, timeZone: 'UTC' } } as Notification;
     expect(describeNotification(night)).toMatchObject({ title: 'Got photos from Karaoke?', href: { pathname: '/album/[eventId]', params: { eventId: 'e-1' } } });
     expect(pushDestination({ kind: 'album', eventId: 'e-1' })).toEqual({ pathname: '/album/[eventId]', params: { eventId: 'e-1' } });
     expect(pushDestination({ kind: 'merge_popped', bubbleId: 'b-1' })).toEqual({ pathname: '/merged/[mergeId]', params: { mergeId: 'b-1' } });
-    expect(pushDestination({ kind: 'down', bubbleId: 'b-1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b-1' } });
+    expect(pushDestination({ kind: 'down', bubbleId: 'b-1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b-1' } });
     expect(pushDestination({ kind: 'bet_said' })).toBe('/notifications');
     expect(pushDestination({ kind: 'merge_on' })).toBe('/');
   });
@@ -254,7 +259,7 @@ describe('bets', () => {
     expect(mockApi.settleBet).toHaveBeenCalledWith('c-1', 'no');
   });
 
-  it('calls one and goes back to the chat', async () => {
+  it('calls one and goes back to the bubble', async () => {
     mockApi.callBet.mockResolvedValue(message());
     render(<CallIt />);
     expect((await button('Call it')).props.accessibilityState).toMatchObject({ disabled: true });
@@ -263,7 +268,7 @@ describe('bets', () => {
     fireEvent.press(screen.getByRole('radio', { name: 'A week' }));
     await press('Call it');
     expect(mockApi.callBet).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', claim: 'Dev will be late', stake: 'Dishes', hours: 168 }));
-    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-1' } });
+    expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-1' } });
   });
 });
 

@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 
 import { editPlanInput, initialDates, initialPlaces, newKey, type PlaceRow } from '@/events/editPlan';
-import { formatClock, formatDay, toDateString } from '@/events/rules';
+import { deviceTimeZone, formatClock, formatDay, toDateString } from '@/events/rules';
 import { localDay } from '@/games/rules';
 import { agent, api } from '@/lib/supabase';
 import { useAction } from '@/ui/useAction';
@@ -60,7 +60,7 @@ export function describeStep(step: AgentStep, event?: EventDetail): string {
     const length = `${step.weeks} ${step.weeks === 1 ? 'week' : 'weeks'}`;
     return step.game === 'checkin'
       ? `Start a daily check-in, “${step.activity}”, for ${length}?`
-      : `Start a question of the day on ${step.theme} for ${length}?`;
+      : `Start a question of the day for ${length}?`;
   }
   const when = `${formatDay(step.date)}, ${formatClock(step.time)}`;
   return step.kind === 'move_plan' ? `Move ${event?.title ?? 'the plan'} to ${when}?` : `Remind you on ${when}: ${step.words}`;
@@ -95,10 +95,10 @@ export function useAgent(event?: EventDetail, where: Where = {}) {
           title: step.title,
           activity: step.activity,
           unit: step.unit,
-          theme: step.theme,
           startsOn: today,
           weeks: step.weeks,
           today,
+          timeZone: deviceTimeZone(),
           requestId,
         });
       }

@@ -14,7 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Chips } from '@/feed/Chips';
 import { useLive } from '@/live/LiveProvider';
 import { api } from '@/lib/supabase';
-import { backdropOf, nameFont, themeOf } from '@/looks/looks';
+import { nameFont, themeOf } from '@/looks/looks';
 import { ReportSheet } from '@/safety/ReportSheet';
 import { colors } from '@/theme';
 import { Backdrop } from '@/ui/Backdrop';
@@ -107,7 +107,7 @@ export default function AlbumScreen() {
     ]);
 
   return (
-    <Backdrop theme={theme} moving={backdropOf(bubble.id, bubble.look)}>
+    <Backdrop theme={theme} moving={bubble.look.backdrop}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 110, paddingHorizontal: 16, paddingTop: insets.top + 54 }}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {

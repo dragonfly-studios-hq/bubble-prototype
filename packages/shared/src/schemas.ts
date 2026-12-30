@@ -146,6 +146,23 @@ export const updateDraftReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), card: updateDraft.nullable() }),
 ]);
+/** What the AI sees in a post being written. The app only offers it, and the person decides. */
+export const postReading = z.object({
+  thing: z.object({ said: z.string().min(1), name: z.string().min(1) }).nullable(),
+  /** What they had but did not name, such as "movie". */
+  unnamed: z.string(),
+  list: z.string(),
+  names: z.array(z.string()),
+  ask: z.boolean(),
+  plan: z.boolean(),
+  /** Members it names, so they can be tagged. */
+  people: z.array(z.object({ said: z.string().min(1), name: z.string().min(1) })).default([]),
+});
+export type PostReading = z.infer<typeof postReading>;
+export const postReadingReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), reading: postReading.nullable() }),
+]);
 export const planAutofillReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), autofill: planAutofill }),
@@ -166,13 +183,11 @@ export const agentStep = z.discriminatedUnion('kind', [
     title: z.string().min(1).max(60),
     activity: z.string().max(80).nullable(),
     unit: z.string().max(20).nullable(),
-    theme: z.string().max(40).nullable(),
     weeks: z.union([z.literal(1), z.literal(2), z.literal(4)]),
   }),
   z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
 ]);
 export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });
-export const gameQuestionsReply = z.object({ available: z.boolean(), added: z.number().int().min(0).optional() });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
@@ -1091,7 +1106,7 @@ export const personPage = z.object({
 export const listItems = z.array(listItem);
 export const listPair = z.object({ a: listItem, b: listItem }).nullable();
 
-// The daily question. `answers` is null until you have answered it, or its day is over.
+// A question of the day. `answers` is null until you have answered it, or its day is over.
 export const questionPrompt = z.string().trim().min(1, 'Write a question.').max(120, 'Use up to 120 characters for the question.');
 export const questionOption = z.string().trim().min(1, 'Write both choices.').max(80, 'Use up to 80 characters for each choice.');
 export const question = z.object({
@@ -1140,7 +1155,7 @@ export const home = z.object({
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat',
   'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album',
-  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention', 'game']);
+  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention', 'photos', 'offer', 'game']);
 export const notification = z.object({
   id,
   kind: notificationKind,
@@ -1148,7 +1163,8 @@ export const notification = z.object({
   readAt: timestamp.nullable(),
   /** For a reminder: `24h` (the day before) or `1h`. For `matched`: the name of the second person. For `lore` and bets: which
    *  one. For a merge: the name of the other bubble. For a thread: the
-   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words. */
+   *  message that started it. For a suggested friend: their name. For a reminder you asked for: its words.
+   *  For `photos`: how many. */
   detail: z.string().nullable(),
   postId: id.nullable(),
   replyId: id.nullable(),
@@ -1219,7 +1235,6 @@ export const game = z.object({
   bubbleId: id,
   kind: z.enum(['checkin', 'question']),
   title: z.string(),
-  theme: z.string().nullable(),
   activity: z.string().nullable(),
   unit: z.string().nullable(),
   startsOn: eventDate,
@@ -1232,33 +1247,17 @@ export const game = z.object({
   myRank: z.number().int().nullable(),
   playedToday: z.boolean(),
   winners: z.array(z.string()),
-  queued: z.number().int(),
 });
 export type Game = z.infer<typeof game>;
 export const games = z.array(game);
-export const gameQuestion = z.object({ id, text: z.string(), options: z.array(z.string()), myChoice: z.number().int().nullable() });
-/** A question whose day is over, so its answer is shown. */
-export const gamePastQuestion = z.object({
-  id,
-  day: eventDate,
-  text: z.string(),
-  options: z.array(z.string()),
-  answer: z.number().int(),
-  myChoice: z.number().int().nullable(),
-  right: z.number().int(),
-  answered: z.number().int(),
-});
-/** A question a host lined up. Only hosts and co-hosts get these, with the answer. */
-export const gameQueued = z.object({ id, text: z.string(), options: z.array(z.string()), answer: z.number().int() });
-/** What to show for a game today: your check-in or the question, the past answers and, for hosts, the queue. */
+/** What to show for a game today: your check-in or the question, and the questions before today. */
 export const gameRound = z.object({
   game,
   today: eventDate,
   checkin: z.object({ done: z.boolean(), amount: z.number().nullable() }).nullish(),
   streak: z.number().int().optional(),
-  question: gameQuestion.nullish(),
-  past: z.array(gamePastQuestion).default([]),
-  queue: z.array(gameQueued).default([]),
+  question: question.nullish(),
+  past: questions.default([]),
 });
 export type GameRound = z.infer<typeof gameRound>;
 export const leaderboardRow = z.object({ userId: id, name: z.string(), points: z.number().int(), rank: z.number().int() });
@@ -1267,6 +1266,45 @@ export type Leaderboard = z.infer<typeof leaderboard>;
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
+/** A bubble's own page, in one read. Everyone is an id; `people` has the names, including those who left. */
+export const frontPost = z.object({
+  id,
+  kind: z.enum(['tea', 'rec', 'plan']),
+  by: id,
+  at: timestamp,
+  title: z.string(),
+  body: z.string(),
+  photos: z.array(z.string()),
+  thingId: id.nullable(),
+  /** Whether it asks the bubble for something, and who said they can help. */
+  asks: z.boolean(),
+  helpers: z.array(id),
+  /** Who is tagged, and the words in the post that name them. */
+  tags: z.array(z.object({ id, said: z.string() })).default([]),
+  canRemove: z.boolean(),
+  loves: z.array(id),
+  /** Who gave each other reaction. */
+  reacts: z.partialRecord(chatReactionKey, z.array(id)).default({}),
+  replies: z.array(z.object({ id, by: id, text: z.string() })),
+  plan: z.object({ eventId: id, date: z.string(), time: z.string(), place: z.string(), going: z.array(id), unsure: z.array(id) }).nullable(),
+});
+export const front = z.object({
+  people: z.array(z.object({ id, name: z.string(), here: z.boolean() })),
+  posts: z.array(frontPost),
+  things: z.array(
+    /** `list` is empty when it isn't on one. */
+    z.object({ id, list: z.string(), title: z.string(), by: id.nullable(), photo: z.string().nullable(), scores: z.array(z.object({ by: id, n: z.number(), text: z.string() })), wants: z.array(id) }),
+  ),
+  albums: z.array(z.object({ id, title: z.string(), at: timestamp, canRename: z.boolean(), photos: z.array(attachment.extend({ by: id, at: timestamp })) })),
+  lines: z.array(z.object({ id, text: z.string(), by: id.nullable(), story: z.string(), at: timestamp, canRemove: z.boolean() })),
+});
+/** The card under your bubbles: the newest posts, and old albums. */
+export const latestCard = z.object({ bubbleId: id, name: z.string(), post: frontPost, photo: z.string().nullable(), score: z.number().nullable() });
+export const memoryCard = z.object({ bubbleId: id, albumId: id, title: z.string(), at: timestamp, photo: z.string(), people: z.array(z.object({ id, name: z.string() })) });
+export const frontCards = z.object({ latest: z.array(latestCard), memories: z.array(memoryCard) });
+export const headline = z.string().trim().min(1, 'Write a headline.').max(120, 'Use up to 120 characters for the headline.');
+export const FRONT_PHOTOS = 10;
+
 export const liveScope = z.enum(['feed', 'events', 'members', 'invitations', 'dm', 'notifications', 'introductions', 'chat', 'list', 'question', 'titles', 'lore', 'down', 'merge']);
 /** The private channel a person listens on. Matches the topic the database publishes to. */
 export const userChannel = (userId: string) => `user:${userId}`;
@@ -1328,6 +1366,11 @@ export type Notification = z.infer<typeof notification>;
 export type NotificationKind = z.infer<typeof notificationKind>;
 export type NotificationList = z.infer<typeof notificationList>;
 export type NotificationListCursor = z.infer<typeof notificationListCursor>;
+export type Front = z.infer<typeof front>;
+export type FrontPost = z.infer<typeof frontPost>;
+export type LatestCard = z.infer<typeof latestCard>;
+export type MemoryCard = z.infer<typeof memoryCard>;
+export type FrontCards = z.infer<typeof frontCards>;
 export type LiveScope = z.infer<typeof liveScope>;
 export type LiveSignal = z.infer<typeof liveSignal>;
 export type Home = z.infer<typeof home>;

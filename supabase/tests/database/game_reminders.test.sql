@@ -38,8 +38,8 @@ create temp table g (name text primary key, id uuid);
 grant all on g to authenticated;
 
 select tests.act_as(1);
-insert into g select 'run', (public.create_game((select id from made), 'checkin', 'Run club', null, 'Did you run today?', 'km', current_date, 1, current_date, tests.req(2)) ->> 'id')::uuid;
-insert into g select 'quiz', (public.create_game((select id from made), 'question', 'Quiz', 'Movies', null, null, current_date, 1, current_date, tests.req(3)) ->> 'id')::uuid;
+insert into g select 'run', (public.create_game((select id from made), 'checkin', 'Run club', 'Did you run today?', 'km', current_date, 1, current_date, tests.req(2)) ->> 'id')::uuid;
+insert into g select 'quiz', (public.create_game((select id from made), 'question', 'Quiz', null, null, current_date, 1, current_date, tests.req(3)) ->> 'id')::uuid;
 reset role;
 
 select is(tests.remind(0, 17), 0, 'nothing goes out before 6 in the evening');

@@ -40,7 +40,7 @@ describe('Plans page', () => {
     mockAccount.bubbles = [{ id: B1, name: 'Book club' }];
     render(<Events />);
     fireEvent.press(await screen.findByRole('button', { name: 'Make a plan' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B1 } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'write', k: 'plan' } });
   });
 
   it('asks which bubble when there are several', async () => {
@@ -49,7 +49,7 @@ describe('Plans page', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Make a plan' }));
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Plan in Hiking' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2, s: 'write', k: 'plan' } });
   });
 
   it('opened for one bubble, says so when it is empty and plans in that bubble without asking', async () => {
@@ -58,6 +58,15 @@ describe('Plans page', () => {
     render(<Events />);
     expect(await screen.findByText('Nothing is planned in this bubble yet.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2, s: 'write', k: 'plan' } });
+  });
+
+  it('opened for one bubble, says so when it is empty and plans in that bubble without asking', async () => {
+    mockAccount.bubbles = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
+    mockParams = { bubbleId: B2 };
+    render(<Events />);
+    expect(await screen.findByText('Nothing is planned in this bubble yet.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2, s: 'write', k: 'plan' } });
   });
 });

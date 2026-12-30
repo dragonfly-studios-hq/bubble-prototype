@@ -122,14 +122,14 @@ export default function CreateBubble() {
       const coverProblem = cover ? await addCover(bubbleId, cover, coverRequestId) : null;
       await refresh();
       if (sent.failed.length === 0 && !sent.token && !sent.linkProblem && !coverProblem) {
-        router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
+        router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
       } else {
         setOutcome({ bubbleId, ...sent, coverProblem });
       }
     });
   }
 
-  const open = (bubbleId: string) => router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
+  const open = (bubbleId: string) => router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
 
   if (outcome) {
     const { bubbleId, failed, token, linkProblem, coverProblem } = outcome;

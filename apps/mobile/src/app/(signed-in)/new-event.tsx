@@ -186,8 +186,8 @@ export default function NewPlan() {
     const ok = await action.run(async () => {
       await api.createEvent(input);
     });
-    // Back to the chat, where the plan is now a card.
-    if (ok) router.dismissTo({ pathname: '/feed/[id]', params: { id: bubbleId, tab: 'chat' } });
+    // Back to the bubble, where the plan is now at the top.
+    if (ok) router.dismissTo({ pathname: '/front/[id]', params: { id: bubbleId } });
   }
 
   const problem = fieldProblem ?? action.problem;

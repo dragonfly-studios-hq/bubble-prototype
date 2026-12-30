@@ -1,21 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ActionSheetIOS, Alert } from 'react-native';
-import { BubbleError, type Bubble, type EventSummary, type ListItem, type Question } from '@bubble/shared';
+import { BubbleError, type Bubble, type GameRound, type ListItem, type Question } from '@bubble/shared';
 
 import AddToList from '@/app/(signed-in)/add-to-list/[bubbleId]';
 import Compare from '@/app/(signed-in)/compare/[bubbleId]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
-import QuestionScreen from '@/app/(signed-in)/question/[bubbleId]';
+import GamePage from '@/app/(signed-in)/game/[id]';
 import WriteQuestion from '@/app/(signed-in)/write-question/[bubbleId]';
 import { api, media } from '@/lib/supabase';
 import { filled, fitsList, photoOf, standing, starsLine, takersOf } from '@/list/rules';
-import { answeredLine, askedWhen, cardFor, dayLabel, inOneLine, nextQuestion, tally } from '@/questions/rules';
+import { answeredLine, askedWhen, dayLabel, tally } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: {
     getChat: jest.fn(), markChatRead: jest.fn(), listBubbleActivity: jest.fn(), markBubbleSeen: jest.fn(),
     getList: jest.fn(), addListItem: jest.fn(), removeListItem: jest.fn(), nextListPair: jest.fn(), pickListItem: jest.fn(),
-    listQuestions: jest.fn(), listPastQuestions: jest.fn(), answerQuestion: jest.fn(), writeQuestion: jest.fn(), removeQuestion: jest.fn(),
+    getRound: jest.fn(), getLeaderboard: jest.fn(), answerGameQuestion: jest.fn(), writeQuestion: jest.fn(), removeQuestion: jest.fn(),
   },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn() },
 }));
@@ -31,6 +31,7 @@ jest.mock('expo-router', () => {
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
     Redirect: () => null,
+    Stack: { Screen: () => null },
   };
 });
 jest.mock('react-native-safe-area-context', () => ({
@@ -71,6 +72,11 @@ const told = question({ mine: 'u-dev', answered: 3, answers: [
   { key: 'u-me', userId: 'u-mary', displayName: 'Mary' }, { key: 'u-dev', userId: 'u-me', displayName: 'Ada' }, { key: 'u-dev', userId: 'u-dev', displayName: 'Dev' },
 ] });
 
+const round = (over: Partial<GameRound> = {}): GameRound => ({
+  game: { id: 'g-1', bubbleId: 'b-1', kind: 'question', title: 'Question of the day', activity: null, unit: null, startsOn: '2030-01-01', endsOn: '2030-01-14', weeks: 2, state: 'running', endedEarly: false, players: 3, myPoints: 0, myRank: 1, playedToday: false, winners: [] },
+  today: '2030-01-02', question: question(), past: [], ...over,
+});
+
 const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 const alert = jest.spyOn(Alert, 'alert');
 const pickLabel = (label: string): typeof ActionSheetIOS.showActionSheetWithOptions => (options, callback) => callback(options.options.indexOf(label));
@@ -81,8 +87,8 @@ beforeEach(() => {
   mockBubbles = [bubble('member')];
   mockApi.listBubbleActivity.mockResolvedValue([]);
   mockApi.getChat.mockResolvedValue({ messages: [], nextBefore: null, newestSeq: 0, readSeq: 0, unread: 0 });
-  mockApi.listQuestions.mockResolvedValue([question()]);
-  mockApi.listPastQuestions.mockResolvedValue([]);
+  mockApi.getRound.mockResolvedValue(round());
+  mockApi.getLeaderboard.mockResolvedValue({ game: round().game, rows: [{ userId: 'u-me', name: 'Ada', points: 0, rank: 1 }] });
   mockApi.getList.mockResolvedValue([]);
   jest.mocked(media.signedUrls).mockResolvedValue({});
   alert.mockImplementation(() => undefined);
@@ -126,32 +132,12 @@ describe('question rules', () => {
     expect(answeredLine(told, 3)).toBe('Everyone has answered.');
   });
 
-  it('puts one card on Home: a plan that needs you, then a question, then the next plan', () => {
-    const now = Date.parse('2030-01-01T12:00:00Z');
-    const plan = (startsAt: string | null, myResponse: EventSummary['myResponse']) => ({ startsAt, myResponse }) as EventSummary;
-    expect(cardFor(plan('2030-01-09T12:00:00Z', null), question(), undefined, now)).toBe('plan');
-    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), question(), undefined, now)).toBe('question');
-    expect(cardFor(plan('2030-01-02T09:00:00Z', 'yes'), question(), undefined, now)).toBe('plan');
-    expect(cardFor(plan('2030-01-09T12:00:00Z', 'yes'), undefined, undefined, now)).toBe('plan');
-    expect(cardFor(undefined, question(), undefined, now)).toBe('question');
-    expect(cardFor(undefined, undefined, undefined, now)).toBe('none');
-  });
-
-  it('asks the one with the most answers waiting, and never one you have answered', () => {
-    const [a, b] = [{ ...bubble('member'), id: 'b-1' }, { ...bubble('member'), id: 'b-2' }];
-    const other = question({ id: 'q-2', bubbleId: 'b-2', answered: 2 });
-    expect(nextQuestion([question(), other], [a, b])?.id).toBe('q-2');
-    expect(nextQuestion([question(), { ...other, mine: 'u-dev' }], [a, b])?.id).toBe('q-1');
-    expect(nextQuestion([told], [a, b])).toBeUndefined();
-  });
-
-  it('names days by the bubble’s own day, and keeps a choice readable in one line', () => {
+  it('names days, and says when yours will be asked', () => {
     expect(dayLabel('2030-01-01', '2030-01-02')).toBe('Yesterday');
     expect(dayLabel('2029-12-31', '2030-01-02')).toBe('Mon, Dec 31');
     expect(dayLabel('2030-01-01', undefined)).toBe('Tue, Jan 1');
     expect(askedWhen(0)).toBe('It’s the next one everyone gets.');
     expect(askedWhen(1)).toBe('Everyone gets it after the one already waiting.');
-    expect(inOneLine(question({ kind: 'either', options: [{ key: 'a', label: 'Window' }, { key: 'b', label: 'Aisle' }] }))).toBe('Window or Aisle?');
   });
 });
 
@@ -284,38 +270,37 @@ describe('adding and comparing', () => {
   });
 });
 
-describe('the daily question in a bubble', () => {
+describe('the question of the day in a game', () => {
   it('hides the answers until you give yours', async () => {
-    mockApi.answerQuestion.mockResolvedValue(told);
-    render(<QuestionScreen />);
+    mockApi.answerGameQuestion.mockResolvedValue(round({ question: told, streak: 1 }));
+    render(<GamePage />);
     expect(await screen.findByText('1 has answered. Answer to see.')).toBeTruthy();
+    mockApi.getRound.mockResolvedValue(round({ question: told, streak: 1 }));
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Answer Dev' })));
-    expect(mockApi.answerQuestion).toHaveBeenCalledWith('q-1', 'u-dev');
+    expect(mockApi.answerGameQuestion).toHaveBeenCalledWith('q-1', 'u-dev', expect.any(String));
     expect(screen.getByLabelText('Dev: You, Dev')).toBeTruthy();
     expect(screen.getByText('Everyone has answered.')).toBeTruthy();
+    expect(screen.getByText('1 day in a row')).toBeTruthy();
   });
 
-  it('shows the days before, and fetches further back', async () => {
-    const past = Array.from({ length: 10 }, (_, n) => question({ id: `p-${n}`, day: `2029-12-${String(28 - n).padStart(2, '0')}`, prompt: `Past ${n}`, open: false, answers: told.answers }));
-    mockApi.listPastQuestions.mockResolvedValueOnce(past).mockResolvedValueOnce([question({ id: 'p-last', day: '2029-12-01', prompt: 'The very first', open: false, answers: [] })]);
-    render(<QuestionScreen />);
-    expect(await screen.findByText('Past 9')).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Show more' })));
-    expect(mockApi.listPastQuestions).toHaveBeenLastCalledWith('b-1', { before: '2029-12-19', limit: 10 });
-    expect(screen.getByText('The very first')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  it('shows the days before, with what everyone said', async () => {
+    mockApi.getRound.mockResolvedValue(round({ past: [question({ id: 'p-1', day: '2030-01-01', prompt: 'Who is always late?', open: false, answers: told.answers })] }));
+    render(<GamePage />);
+    expect(await screen.findByText('Who is always late?')).toBeTruthy();
+    expect(screen.getByText('Yesterday')).toBeTruthy();
+    expect(screen.getByLabelText('Dev: You, Dev')).toBeTruthy();
   });
 
   it('lets a host remove what a member asked, but not the app’s own', async () => {
     mockBubbles = [bubble('admin')];
-    const view = render(<QuestionScreen />);
+    const view = render(<GamePage />);
     await screen.findByRole('button', { name: 'Answer Dev' });
     expect(screen.queryByRole('button', { name: 'Remove this question' })).toBeNull();
     view.unmount();
-    mockApi.listQuestions.mockResolvedValue([question({ author: { userId: 'u-mary', displayName: 'Mary' } })]);
+    mockApi.getRound.mockResolvedValue(round({ question: question({ author: { userId: 'u-mary', displayName: 'Mary' } }) }));
     mockApi.removeQuestion.mockResolvedValue(undefined as never);
     alert.mockImplementation((_title, _message, buttons) => buttons?.find((b) => b.text === 'Remove')?.onPress?.());
-    render(<QuestionScreen />);
+    render(<GamePage />);
     expect(await screen.findByText('Supper · Mary asks')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Remove this question' }));
     await waitFor(() => expect(mockApi.removeQuestion).toHaveBeenCalledWith('q-1'));

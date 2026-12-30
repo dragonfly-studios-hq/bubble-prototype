@@ -12,7 +12,7 @@ export function GameCards({ games }: { games: Game[] }) {
   const live = games.filter((g) => g.state !== 'complete');
   if (live.length === 0) return null;
   return (
-    <View style={{ gap: 14, paddingHorizontal: 14, paddingBottom: 14 }}>
+    <View style={{ gap: 14 }}>
       {live.map((game) => {
         const waiting = game.state === 'running' && !game.playedToday;
         return (

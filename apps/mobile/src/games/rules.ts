@@ -42,9 +42,3 @@ export function gameLine(game: Game): string {
 }
 
 export const points = (n: number) => (n === 1 ? '1 point' : `${n} points`);
-
-/** A question is ready to send with 2–4 filled answers and one of them marked right. */
-export function questionReady(question: string, options: string[], answer: number | null): boolean {
-  const filled = options.map((o) => o.trim()).filter(Boolean);
-  return question.trim() !== '' && filled.length >= 2 && answer !== null && (options[answer]?.trim() ?? '') !== '';
-}

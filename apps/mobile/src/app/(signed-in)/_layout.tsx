@@ -71,7 +71,6 @@ function Gate() {
         <Stack.Screen name="edit-bubble/[id]" options={{ headerShown: true, title: 'Edit bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="add-to-list/[bubbleId]" options={{ headerShown: true, title: 'Add to the List', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="compare/[bubbleId]" />
-        <Stack.Screen name="question/[bubbleId]" options={{ headerShown: true, title: 'Daily question', headerBackTitle: 'Back' }} />
         <Stack.Screen name="write-question/[bubbleId]" options={{ headerShown: true, title: 'Ask your own', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="titles/[bubbleId]" options={{ headerShown: true, title: 'Titles', headerBackTitle: 'Back' }} />
         <Stack.Screen name="games/[bubbleId]" options={{ headerShown: true, title: 'Games', headerBackTitle: 'Back' }} />
@@ -89,6 +88,7 @@ function Gate() {
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'Make a plan', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="calendar" options={{ headerShown: true, title: 'Calendar', headerBackTitle: 'Back' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
         <Stack.Screen name="event/[eventId]" options={{ presentation: 'modal' }} />
         <Stack.Screen

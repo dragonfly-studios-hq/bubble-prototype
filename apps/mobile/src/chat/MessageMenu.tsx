@@ -19,14 +19,12 @@ type Props = {
   onShare?(): void;
   /** Puts it on the List; left out when the message couldn't be the name of something. */
   onList?(): void;
-  /** Keeps it as Lore; left out when it already is. */
-  onKeep?(): void;
   onDelete(): void;
   onReport(): void;
 };
 
 /** What you can do with one message, opened by pressing and holding it. */
-export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onPrivate, onShare, onList, onKeep, onDelete, onReport }: Props) {
+export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnswer, onPrivate, onShare, onList, onDelete, onReport }: Props) {
   const pick = (run: () => void) => () => {
     onClose();
     run();
@@ -38,7 +36,6 @@ export function MessageMenu({ message, mine, canDelete, onClose, onReact, onAnsw
       {onPrivate ? <Row label="Reply privately" onPress={pick(onPrivate)} /> : null}
       {onShare ? <Row label="Share to other bubbles" onPress={pick(onShare)} /> : null}
       {onList ? <Row label="Put it on the List" onPress={pick(onList)} /> : null}
-      {onKeep ? <Row label="Make it Lore" onPress={pick(onKeep)} /> : null}
       {canDelete ? <Row label="Delete for everyone" danger onPress={pick(onDelete)} /> : null}
       {mine ? null : <Row label="Report" danger onPress={pick(onReport)} />}
     </ReactionSheet>

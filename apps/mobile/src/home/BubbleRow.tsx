@@ -9,7 +9,6 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { useLines } from '@/ui/useLines';
 import { newTag } from './newTag';
-import { initialOf } from './initialOf';
 
 type Props = { bubbles: Bubble[]; activity: Map<string, BubbleActivity>; pinnedIds: string[]; onOpen(id: string): void; onHold(id: string): void | Promise<void> };
 
@@ -26,7 +25,7 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
       showsHorizontalScrollIndicator={false}
       style={styles.strip}>
       {bubbles.map((bubble, i) => {
-        const count = newsCount(activity.get(bubble.id));
+        const count = newsCount(activity.get(bubble.id), !!bubble.merge);
         const tag = newTag(count);
         const pinned = pinnedIds.includes(bubble.id);
         return (
@@ -41,7 +40,7 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
               onLongPress={() => onHold(bubble.id)}
               onPress={() => onOpen(bubble.id)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-              <AnyBubble bubble={bubble} size={SIZE} initial={initialOf(bubble.name)} />
+              <AnyBubble bubble={bubble} size={SIZE} />
               {tag ? (
                 <View accessible={false} style={[styles.tag, lines.cutout]} testID="news">
                   <Text style={styles.tagText}>{tag}</Text>
@@ -73,7 +72,7 @@ const styles = StyleSheet.create({
   pin: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 12, height: 24, justifyContent: 'center', left: 8, position: 'absolute', top: 0, width: 24 },
   pressed: { opacity: 0.6 },
   tag: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 11, borderWidth: 2.5, height: 22, justifyContent: 'center', minWidth: 22, paddingHorizontal: 4, position: 'absolute', right: 2, top: 0 },
-  tagText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  tagText: { color: colors.onBrand, fontSize: 12, fontWeight: '700' },
   label: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
   name: { color: colors.ink, flexShrink: 1, textAlign: 'center' },
   tight: { letterSpacing: 0, lineHeight: 17 },

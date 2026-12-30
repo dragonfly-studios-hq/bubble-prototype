@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { FizzCard } from '@bubble/shared';
 
-import { FizzCards, useFizzCards } from '@/try/FizzCards';
+import { FizzCards, useFizzCards } from '@/front/FizzCards';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({ api: { listBubbleCards: jest.fn(), setChatReaction: jest.fn() } }));
