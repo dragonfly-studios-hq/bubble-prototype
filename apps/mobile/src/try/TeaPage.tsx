@@ -4,24 +4,30 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
+import { ACTIVITIES, activityOf, titleFor } from './activity';
 import { Page, Pic, Tap, type Room } from './parts';
 import { teaFields } from './read';
-import { t, useGo } from './shared';
+import { Chip, t, useGo } from './shared';
 import { StarSlider } from './Stars';
 import { choosePhotos, publish } from './store';
 
 export function TeaPage({ room }: { room: Room }) {
   const inset = useSafeAreaInsets();
   const { back } = useGo();
-  const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [stars, setStars] = useState<number | null>(null);
-  const fields = teaFields(title, text);
+  const [did, setDid] = useState<string | null>(null);
+  const [subject, setSubject] = useState('');
+  // The title follows the activity until the person types their own, and then it stays theirs.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed || titleFor(did, subject);
+  const fields = teaFields(shown, text);
 
   function send() {
     if (!fields) return;
-    publish(room.id, { kind: 'tea', ...fields, photos, list: '', rating: 0, stars: stars ?? undefined, date: '', time: '', place: '' });
+    const activity = did ?? activityOf(fields.title, fields.body)?.key;
+    publish(room.id, { kind: 'tea', ...fields, photos, list: '', rating: 0, stars: stars ?? undefined, activity, date: '', time: '', place: '' });
     back();
   }
   return (
@@ -33,7 +39,14 @@ export function TeaPage({ room }: { room: Room }) {
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ gap: 22, padding: 20, paddingBottom: 40 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">
-          <TextInput accessibilityLabel="Title" autoFocus maxLength={80} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.quiet} style={s.title} value={title} />
+          <View style={{ gap: 10 }}>
+            <Text style={t.when}>What were you up to?</Text>
+            <ScrollView contentContainerStyle={{ gap: 8 }} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>
+              {ACTIVITIES.map((a) => <Chip icon={a.icon} key={a.key} label={a.label} on={did === a.key} onPress={() => setDid(did === a.key ? null : a.key)} />)}
+            </ScrollView>
+            {did ? <TextInput accessibilityLabel="What was it?" autoFocus maxLength={60} onChangeText={setSubject} placeholder="What was it?" placeholderTextColor={colors.quiet} style={s.field} value={subject} /> : null}
+          </View>
+          <TextInput accessibilityLabel="Title" autoFocus={!did} maxLength={80} onChangeText={setTyped} placeholder="Title" placeholderTextColor={colors.quiet} style={s.title} value={shown} />
           <TextInput accessibilityLabel="What’s the tea?" maxLength={2000} multiline onChangeText={setText} placeholder="What’s the tea?" placeholderTextColor={colors.quiet} scrollEnabled={false} style={t.input} value={text} />
           {fields ? null : <Text style={t.when}>Add a title or some words.</Text>}
           {photos.length > 0 ? (
@@ -69,6 +82,7 @@ export function TeaPage({ room }: { room: Room }) {
 
 const s = StyleSheet.create({
   title: { color: colors.ink, fontSize: 30, fontWeight: '800', letterSpacing: -0.8, minHeight: 44, padding: 0 },
+  field: { color: colors.ink, fontSize: 19, minHeight: 40, padding: 0 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 8, minHeight: 40 },
   off: { alignItems: 'center', backgroundColor: 'rgba(14,11,17,0.65)', borderRadius: 10, height: 20, justifyContent: 'center', position: 'absolute', right: 5, top: 5, width: 20 },
 });

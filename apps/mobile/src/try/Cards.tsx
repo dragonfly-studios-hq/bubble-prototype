@@ -5,6 +5,7 @@ import { Pops, Squish, useCardLook } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
+import { activityByKey, activityOf } from './activity';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { ReactRow } from './ReactRow';
@@ -46,10 +47,11 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
   const candy = useCardLook() === 'candy';
   const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
+  const doing = activityByKey(post.activity) ?? activityOf(post.title, post.body);
   return (
     <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
       {!candy && on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
-      <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
+      <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on, flex: 1 }]}>{ago(post.at)}</Text>{doing ? <Icon name={doing.icon} size={22} color={on} /> : null}</View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
       {post.stars ? <StarRow n={post.stars} on={on} /> : null}
