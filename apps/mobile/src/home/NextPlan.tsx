@@ -15,12 +15,12 @@ import { colors } from '@/theme';
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
-export function CoverCard({ bubble, pale, title, lines, children, onPress, label }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+export function CoverCard({ bubble, pale, title, lines, children, onPress, label, compact }: { bubble: Dressed; /** The card's color in light mode, if not the bubble's own. */ pale?: string; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string; /** A smaller card, for when the page has more to show than this. */ compact?: boolean }) {
   return (
     <View style={styles.card}>
       <Paper bubble={bubble} kind="home" pale={pale} />
-      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={styles.words}>
-        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, 32)]}>
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, compact && styles.wordsCompact]}>
+        <Text numberOfLines={2} style={[styles.title, nameFont(bubble.look.nameStyle, compact ? 24 : 32)]}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -30,7 +30,7 @@ export function CoverCard({ bubble, pale, title, lines, children, onPress, label
         ))}
       </Pressable>
       {children ? <OnPaper.Provider value>
-          <View style={styles.foot}>{children}</View>
+          <View style={[styles.foot, compact && styles.footCompact]}>{children}</View>
         </OnPaper.Provider> : null}
       <Pops seed={bubble.id} spot="home" />
     </View>
@@ -91,9 +91,11 @@ export function NextPlan({ event, bubble, busy, onOpen, onRespond }: Props) {
 const styles = StyleSheet.create({
   card: { borderRadius: 26, justifyContent: 'flex-end', marginHorizontal: 16, overflow: 'hidden' },
   words: { flexGrow: 1, gap: 3, justifyContent: 'flex-end', paddingHorizontal: 18, paddingTop: 20 },
+  wordsCompact: { paddingHorizontal: 16, paddingTop: 14 },
   title: { color: colors.ink, marginBottom: 2 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
+  footCompact: { padding: 16, paddingTop: 10 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
   quiet: { backgroundColor: 'rgba(255,255,255,0.2)' },
   buttonText: { color: '#141017', fontSize: 15, fontWeight: '700' },

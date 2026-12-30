@@ -9,6 +9,7 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { useLines } from '@/ui/useLines';
 import { newTag } from './newTag';
+import { initialOf } from './initialOf';
 
 type Props = { bubbles: Bubble[]; activity: Map<string, BubbleActivity>; pinnedIds: string[]; onOpen(id: string): void; onHold(id: string): void | Promise<void> };
 
@@ -40,7 +41,7 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
               onLongPress={() => onHold(bubble.id)}
               onPress={() => onOpen(bubble.id)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-              <AnyBubble bubble={bubble} size={SIZE} />
+              <AnyBubble bubble={bubble} size={SIZE} initial={initialOf(bubble.name)} />
               {tag ? (
                 <View accessible={false} style={[styles.tag, lines.cutout]} testID="news">
                   <Text style={styles.tagText}>{tag}</Text>
