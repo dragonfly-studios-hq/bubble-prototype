@@ -74,6 +74,9 @@ function Gate() {
         <Stack.Screen name="question/[bubbleId]" options={{ headerShown: true, title: 'Daily question', headerBackTitle: 'Back' }} />
         <Stack.Screen name="write-question/[bubbleId]" options={{ headerShown: true, title: 'Ask your own', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="titles/[bubbleId]" options={{ headerShown: true, title: 'Titles', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="games/[bubbleId]" options={{ headerShown: true, title: 'Games', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="game/[id]" options={{ headerShown: true, title: 'Game', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="new-game/[bubbleId]" options={{ headerShown: true, title: 'New game', headerBackTitle: 'Cancel' }} />
         {/* Dark in both modes, like a cover. */}
         <Stack.Screen name="sunday/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />
         <Stack.Screen name="season/[bubbleId]" options={{ animation: 'fade', statusBarStyle: 'light' }} />

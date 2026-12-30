@@ -55,7 +55,14 @@ function FizzCardView({ bubbleId, card, setReactions }: { bubbleId: string; card
         <Text style={s.cake}>{card.kind === 'birthday' ? '🎂' : '🏆'}</Text>
         <Text style={s.name}>Fizz</Text>
       </View>
-      <Text style={s.body}>{body}</Text>
+      {card.gameId ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${body}. See the leaderboard`} onPress={() => router.push({ pathname: '/game/[id]', params: { id: card.gameId! } })}>
+          <Text style={s.body}>{body}</Text>
+          <Text style={s.more}>See the leaderboard</Text>
+        </Pressable>
+      ) : (
+        <Text style={s.body}>{body}</Text>
+      )}
       <View style={s.row}>
         <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => react('love', !loved)} style={s.act}>
           <Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={colors.ink} />
@@ -92,6 +99,7 @@ const s = StyleSheet.create({
   cake: { fontSize: 20 },
   name: { color: colors.quiet, fontSize: 14, fontWeight: '700' },
   body: { color: colors.ink, fontSize: 19, fontWeight: '600', lineHeight: 25 },
+  more: { color: colors.quiet, fontSize: 14, fontWeight: '600', paddingTop: 4 },
   row: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingTop: 2 },
   act: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   count: { color: colors.ink, fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600' },
