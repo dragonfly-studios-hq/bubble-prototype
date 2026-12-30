@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { AlbumPage } from '@/front/AlbumPage';
 import { Report } from '@/front/Cards';
-import { Front } from '@/front/Front';
+import { asTab, Front } from '@/front/Front';
 import { ItemPage } from '@/front/ItemPage';
 import { Page, type Room } from '@/front/parts';
 import { PostPage } from '@/front/PostPage';
@@ -48,11 +48,11 @@ export default function FrontScreen() {
     );
   }
   const screen = () => {
-    if (s === 'write') return <Write first={k} room={room} />;
+    if (s === 'write') return <Write day={x} first={k} room={room} />;
     if (s === 'post' && x) return <PostPage id={x} room={room} />;
     if (s === 'item' && x) return <ItemPage id={x} room={room} />;
     if (s === 'album' && x) return <AlbumPage id={x} room={room} />;
-    return <Front data={data} key={s} onRefresh={refresh} room={room} tab={s === 'lists' || s === 'lore' ? s : 'lately'} />;
+    return <Front data={data} key={s} onRefresh={refresh} room={room} tab={asTab(s)} />;
   };
   return (
     <Report.Provider value={setReporting}>

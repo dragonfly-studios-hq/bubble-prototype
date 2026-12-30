@@ -56,7 +56,7 @@ export function describeNotification(n: Notification): NotificationLine {
       };
     case 'mention':
       return {
-        title: `${who(n)} mentioned you in a post`,
+        title: `${who(n)} tagged you in a post`,
         detail: bubbleName(n),
         href: toPost(n),
       };

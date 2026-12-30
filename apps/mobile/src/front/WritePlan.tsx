@@ -11,13 +11,13 @@ import { useSend } from './sending';
 import { t, useGo } from './shared';
 import { makePlan } from './store';
 
-export function WritePlan({ room, words = '' }: { room: Room; /** Already written, when a post turned out to be a plan. */ words?: string }) {
+export function WritePlan({ room, words = '', day }: { room: Room; /** Picked on the calendar, so it beats what the words say. */ day?: string; /** Already written, when a post turned out to be a plan. */ words?: string }) {
   const inset = useSafeAreaInsets();
   const { back } = useGo();
   const [text, setText] = useState(words);
   // Null means the app's own reading; anything the person picks or types stays theirs.
   const [titled, setTitled] = useState<string | null>(null);
-  const [date, setDate] = useState<string | null>(null);
+  const [date, setDate] = useState<string | null>(day ?? null);
   const [time, setTime] = useState<string | null>(null);
   const [place, setPlace] = useState<string | null>(null);
   const { busy, send } = useSend(back);

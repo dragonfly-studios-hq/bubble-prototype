@@ -1,23 +1,26 @@
-// The front page of a bubble: Lately, Lists and Lore.
+// The front page of a bubble: Lately, Lists, Plans and Lore.
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fromDateString } from '@/events/rules';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { onlyThing, Rec, Tea, Ticket } from './Cards';
-import { Glass, GLASS, GlassButton } from './Glass';
+import { Glass, GLASS } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
+import { PlusMenu } from './Menu';
 import { Sheet, Tap, type Room } from './parts';
-import { Fade, menu, None, t, useGo } from './shared';
-import { moveThing, putAway, startAlbum, useAdded, type Data } from './store';
+import { comingUp, PlansTab, waiting } from './PlansTab';
+import { Fade, None, t, useGo } from './shared';
+import { moveThing, putAway, useAdded, type Data } from './store';
 
-export type Tab = 'lately' | 'lists' | 'lore';
-const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate something', lore: 'Start an album' };
+const TABS = ['lately', 'lists', 'plans', 'lore'] as const;
+export type Tab = (typeof TABS)[number];
+export const asTab = (key?: string): Tab => TABS.find((tab) => tab === key) ?? 'lately';
+const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate something', plans: 'What’s the plan?', lore: 'Start an album' };
 
 export function Front({ room, data, tab: first, onRefresh }: { room: Room; data: Data; tab: Tab; onRefresh(): Promise<void> }) {
   const inset = useSafeAreaInsets();
@@ -26,16 +29,10 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
   const [list, setList] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const album = () =>
-    Alert.prompt('New album', 'A trip, a party, one good night.', (name) => {
-      if (name.trim()) void startAlbum(room.id, name.trim().slice(0, 120)).then((id) => id && go({ s: 'album', x: id }));
-    });
-  const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
-  const more = () =>
-    menu([
-      { label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
-      { label: 'Start an album', run: album },
-    ]);
+  const album = () => go({ s: 'write', k: 'album' });
+  const plan = () => go({ s: 'write', k: 'plan' });
+  const write = () => (tab === 'lore' ? album() : tab === 'plans' ? plan() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
+  const unanswered = comingUp(data.posts).some(waiting);
   const show = (next: Tab) => {
     setTab(next);
     setList(null);
@@ -57,21 +54,22 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
   return (
     <Sheet head={head} room={room}>
       <View style={s.tabs}>
-        {(['lately', 'lists', 'lore'] as const).map((key) => (
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => show(key)}>
+        {TABS.map((key) => (
+          <Pressable accessibilityLabel={key === 'plans' && unanswered ? 'Plans, one is waiting for your answer' : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => show(key)}>
             <Text style={[s.tab, tab === key && { color: colors.ink, opacity: 1 }]}>{key[0]!.toUpperCase() + key.slice(1)}</Text>
+            {key === 'plans' && unanswered ? <View style={s.dot} /> : null}
           </Pressable>
         ))}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} ref={scroll} refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling} tintColor={colors.brand} />} showsVerticalScrollIndicator={false}>
-        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
+        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : tab === 'plans' ? <PlansTab data={data} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
       </ScrollView>
       {GLASS ? null : <Fade />}
       <Added room={room.id} />
       <View style={s.bar}>
         <Glass press style={{ borderRadius: 28, flex: 1 }}><Pressable accessibilityRole="button" onPress={write} style={{ height: 56, justifyContent: 'center', paddingHorizontal: 22 }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '500' }}>{ASK[tab]}</Text></Pressable></Glass>
-        <GlassButton icon="plus" label="Make a plan or an album" onPress={more} size={56} />
       </View>
+      <PlusMenu bottom={32} choices={[{ icon: 'calendar', label: 'Make a plan', run: plan }, { icon: 'photo.on.rectangle', label: 'Start an album', run: album }]} right={16} />
     </Sheet>
   );
 }
@@ -94,8 +92,7 @@ function Added({ room }: { room: string }) {
 }
 
 function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?(): void }) {
-  const today = new Date().setHours(0, 0, 0, 0);
-  const plans = data.posts.filter((p) => p.kind === 'plan' && fromDateString(p.date!).getTime() >= today).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const plans = comingUp(data.posts);
   const rest = data.posts.filter((p) => p.kind !== 'plan').sort((a, b) => b.at - a.at);
   if (plans.length + rest.length === 0) {
     return onInvite ? <None action="Invite people" onAction={onInvite} text="It’s better with your people in it. Bring them in, then tell them something." title="Just you so far" /> : <None text="Say what’s going on with you, ask for something, or make a plan." title="Nothing yet" />;
@@ -111,10 +108,11 @@ function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?():
 
 const s = StyleSheet.create({
   room: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
-  tabs: { flexDirection: 'row', gap: 22, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
+  tabs: { flexDirection: 'row', gap: 20, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
   tab: { color: colors.quiet, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, opacity: 0.65 },
   toast: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.brand, borderRadius: 24, bottom: 100, flexDirection: 'row', gap: 14, height: 48, maxWidth: '86%', paddingLeft: 19, paddingRight: 7, position: 'absolute' },
   toastText: { color: colors.onBrand, flexShrink: 1, fontSize: 15, fontWeight: '600' },
   undo: { backgroundColor: 'rgba(127,127,140,0.3)', borderRadius: 17, height: 34, justifyContent: 'center', paddingHorizontal: 13 },
-  bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 16 },
+  bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 82 },
+  dot: { backgroundColor: '#ff9ccb', borderRadius: 4.5, height: 9, position: 'absolute', right: -10, top: 3, width: 9 },
 });

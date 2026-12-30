@@ -154,6 +154,28 @@ select is((select count(*)::int from jsonb_array_elements(tests.front('{people}'
 reset role;
 delete from bubble_private.blocks;
 
+-- Tagging: only people here, never yourself, and each is told once.
+create function tests.tag(n int, said text) returns jsonb language sql immutable as $$ select jsonb_build_array(jsonb_build_object('userId', tests.uid(n), 'said', said)) $$;
+select tests.act_as(1);
+select throws_ok($$ select public.post_to_front(tests.b(), 'With Fay', '', tests.req(40), p_tags => tests.tag(6, 'Fay')) $$, 'Check the people you tagged.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Me', '', tests.req(40), p_tags => tests.tag(1, 'Ana')) $$, 'Check the people you tagged.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Bob', '', tests.req(40), p_tags => tests.tag(2, '')) $$, 'Check the people you tagged.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Bob', '', tests.req(40), p_tags => '[{"userId": "x", "said": "Bob"}]') $$, 'Check the people you tagged.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Bob', '', tests.req(40), p_tags => '{}') $$, 'Tag up to 20 people.');
+select throws_ok($$ select * from bubble_private.post_tags $$, '42501');
+select lives_ok($$ select public.post_to_front(tests.b(), 'Dinner with Bob', '', tests.req(41), p_tags => tests.tag(2, 'Bob') || tests.tag(2, 'Bob')) $$);
+select lives_ok($$ select public.post_to_front(tests.b(), 'Dinner with Bob', '', tests.req(41), p_tags => tests.tag(2, 'Bob') || tests.tag(2, 'Bob')) $$, 'a retry is fine');
+select is(tests.front('{posts,0,tags}'), jsonb_build_array(jsonb_build_object('id', tests.uid(2), 'said', 'Bob')));
+select tests.act_as(2);
+select is((select count(*)::int from jsonb_array_elements(public.list_notifications() -> 'items') x where x ->> 'kind' = 'mention'), 1, 'told once');
+reset role;
+select tests.block(3, 2);
+select tests.act_as(3);
+select is(tests.front('{posts,0,tags}'), '[]'::jsonb, 'a blocked person is not shown as tagged');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Bob', '', tests.req(42), p_tags => tests.tag(2, 'Bob')) $$, 'Check the people you tagged.');
+reset role;
+delete from bubble_private.blocks;
+
 -- When nothing is new, a memory.
 select tests.age('30 days');
 select tests.act_as(2);

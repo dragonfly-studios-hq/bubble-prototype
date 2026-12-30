@@ -87,7 +87,7 @@ describe('what a notification says and where it leads', () => {
       href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(describeNotification(note({ kind: 'mention' }))).toMatchObject({
-      title: 'Cara mentioned you in a post',
+      title: 'Cara tagged you in a post',
       href: { pathname: '/front/[id]', params: { id: 'b1', s: 'post', x: 'p1' } },
     });
     expect(pushDestination({ kind: 'mention' })).toBe('/notifications');

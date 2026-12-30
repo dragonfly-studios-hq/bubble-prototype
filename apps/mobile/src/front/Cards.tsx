@@ -8,10 +8,11 @@ import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
-import { Rated, Score } from './Bubbles';
+import { Quick, Rated, Score } from './Bubbles';
 import { bare, needsHand, sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
-import { ago, answer, heart, help, ME, nameOf, names, scoreOf, want, type Data, type Post } from './store';
+import { ago, answer, heart, help, ME, nameOf, names, rate, scoreOf, want, type Data, type Item, type Post } from './store';
+import { pieces, tagMarks, type Tag } from './tags';
 
 /** Opens the report form. The screen the cards are on holds it. */
 export const Report = createContext<(target: ReportTarget) => void>(() => undefined);
@@ -56,20 +57,22 @@ export function Tea({ post, room, data, full }: { post: Post; room: Room; data: 
   const item = data.items.find((i) => i.id === post.itemId);
   const gave = item?.ratings.find((r) => r.by === post.by);
   const loved = post.loves.includes(ME);
+  const others = post.tags.filter((tag) => tag.id !== post.by);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
     <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: teaOf(post.by) }]}>
       <View style={s.by}><Who id={post.by} size={30} /><Text style={[t.name, { color: on }]}>{nameOf(post.by)}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
-      <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
-      {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
+      <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}><Named tags={post.tags} text={post.title} /></Text>
+      {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}><Named tags={post.tags} text={post.body} /></Text> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
       {item ? (
         <Pressable accessibilityHint="Shows what everyone thought" accessibilityRole="button" onPress={() => go({ s: 'item', x: item.id })} style={s.link}>
           <Icon name={sortOf(item.list).icon} size={21} color={on} />
           <View style={{ flex: 1, gap: 1 }}><Text numberOfLines={1} style={[t.name, { color: on }]}>{item.title}</Text>{item.list ? <Text numberOfLines={1} style={{ color: colors.onPaper, fontSize: 14 }}>{item.list}</Text> : null}</View>
-          {gave ? <Rated n={gave.n} size={18} /> : null}
+          {gave && others.length === 0 ? <Rated n={gave.n} size={18} /> : null}
         </Pressable>
       ) : null}
+      {item && gave && others.length > 0 ? <Together item={item} post={post} room={room} /> : null}
       {post.asks ? <Help post={post} room={room} talk={full ? undefined : () => go({ s: 'post', x: post.id })} /> : null}
       <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
         <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => void heart(room.id, post)} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
@@ -77,6 +80,34 @@ export function Tea({ post, room, data, full }: { post: Post; room: Room; data: 
         {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{nameOf(post.replies.at(-1)!.by)}</Text>  {post.replies.at(-1)!.text}</Text> : null}
       </View>
     </Pressable>
+  );
+}
+
+/** Words with the people in them underlined. Each opens that person. */
+function Named({ text, tags }: { text: string; tags: Tag[] }) {
+  const { person } = useGo();
+  return pieces(text, tagMarks(text, tags)).map(({ text: part, what: id }, i) => (id ? <Text accessibilityRole="link" key={i} onPress={id === ME ? undefined : () => person(id)} style={s.named}>{part}</Text> : part));
+}
+
+/** What everyone in a rated post gave it. If you are in it and haven't said, it asks you first. */
+function Together({ item, post, room }: { item: Item; post: Post; room: Room }) {
+  const all = [post.by, ...post.tags.map((tag) => tag.id).filter((id) => id !== post.by)];
+  const gave = (id: string) => item.ratings.find((r) => r.by === id);
+  if (post.by !== ME && all.includes(ME) && !gave(ME)) {
+    return <View style={{ gap: 12, paddingVertical: 4 }}><Text style={[t.name, { color: colors.paperInk, textAlign: 'center' }]}>Your turn. How was it?</Text><Quick onPick={(n) => void rate(room.id, item.id, n, '')} /></View>;
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      {all.map((id) => {
+        const n = gave(id)?.n;
+        return (
+          <View key={id} style={[s.by, { minHeight: 30 }, n === undefined && { opacity: 0.6 }]}>
+            <Who id={id} size={28} /><Text numberOfLines={1} style={[t.name, { color: colors.paperInk, flex: 1 }]}>{nameOf(id)}</Text>
+            {n === undefined ? <Text style={s.sub}>hasn’t said yet</Text> : <Score color={colors.paperInk} n={n} size={20} />}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -156,6 +187,7 @@ const s = StyleSheet.create({
   faint: { fontSize: 14, opacity: 0.75 },
   tea: { borderRadius: 26, gap: 12, overflow: 'hidden', padding: 18 },
   shout: { fontWeight: '800', letterSpacing: -1.1 },
+  named: { textDecorationColor: 'rgba(23,19,27,0.4)', textDecorationLine: 'underline' },
   act: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   count: { fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600' },
   rec: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 26, borderWidth: line, overflow: 'hidden' },

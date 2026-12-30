@@ -10,11 +10,11 @@ const answer = (over = {}) => JSON.stringify({ thing: { said: 'din tai dung', na
 describe('checking what the AI read', () => {
   it('keeps a name that is in the post and a list the group has', () => {
     const reading = checkReading(answer(), post, group);
-    expect(reading).toEqual({ thing: { said: 'din tai dung', name: 'Din Tai Fung' }, unnamed: '', list: 'Food', names: [], ask: false, plan: false });
+    expect(reading).toEqual({ thing: { said: 'din tai dung', name: 'Din Tai Fung' }, unnamed: '', list: 'Food', names: [], ask: false, plan: false, people: [] });
     expect(schemas.postReadingReply.parse({ available: true, reading })).toBeTruthy();
   });
   it('drops a name that is not in the post, and everything that hangs on it', () => {
-    expect(checkReading(answer({ thing: { said: 'Lucali', name: 'Lucali' } }), post, group)).toEqual({ thing: null, unnamed: '', list: '', names: [], ask: false, plan: false });
+    expect(checkReading(answer({ thing: { said: 'Lucali', name: 'Lucali' } }), post, group)).toEqual({ thing: null, unnamed: '', list: '', names: [], ask: false, plan: false, people: [] });
   });
   it('keeps what was left unnamed, with its list, but never beside a name', () => {
     expect(checkReading(answer({ thing: null, unnamed: 'Movie', list: 'movies' }), 'I watched a movie', group)).toMatchObject({ thing: null, unnamed: 'movie', list: 'Movies' });
@@ -22,6 +22,10 @@ describe('checking what the AI read', () => {
   });
   it('never invents a list, and offers names instead', () => {
     expect(checkReading(answer({ list: 'Noodles', names: ['Dumplings', 'Dumplings', ''] }), post, group)).toMatchObject({ list: '', names: ['Dumplings'] });
+  });
+  it('names only members, and only as the post puts them', () => {
+    const people = [{ said: 'mira', name: 'Mira' }, { said: 'Dev', name: 'Dev' }, { said: 'Mimi', name: 'Mira' }, null];
+    expect(checkReading(answer({ people }), 'dinner with mira and Dev', group)?.people).toEqual([{ said: 'mira', name: 'Mira' }]);
   });
   it('makes nothing of a broken answer', () => {
     for (const raw of ['', 'no', 'null', '{"thing":']) expect(checkReading(raw, post, group)).toBeNull();

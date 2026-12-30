@@ -12,6 +12,8 @@ export type Reading = {
   names: string[];
   ask: boolean;
   plan: boolean;
+  /** Members of the group the post talks about, and how it puts each name. */
+  people: { said: string; name: string }[];
 };
 /** `typing` is true while the words are still coming, so the end of the post is missing. */
 export type Context = { lists: string[]; things: string[]; people: string[]; typing?: boolean };
@@ -29,7 +31,8 @@ export const SYSTEM = [
   'list: the group’s own list where someone would look for this kind of thing, copied exactly. The post does not have to mention the list. Use "" only when none of them would naturally hold it.',
   'names: when there is a thing, named or not, and no list fits, two or three short names for a new list it could start, best first, in the language of the post and broad enough to hold more things like it. Otherwise empty.',
   'ask: true when the writer wants an answer or help from the group: any real question to them, a request for a recommendation or an opinion, something to borrow, a hand with something. False for rhetorical questions, for a figure of speech, and for questions that are really an invitation.',
-  'plan: true when the writer is getting the group together for something at some time still to come, whether they ask who is coming or simply announce when and where. False for things already done, for the writer’s own plans that nobody is invited to, for telling people they should try something, and for asking for help with a chore, which is an ask.',
+  'plan: true when the writer is getting the group together for something at some time still to come, whether they ask who is coming or simply announce when and where. False for things already done, for the writer’s own plans that nobody is invited to, for telling people they should try something, and for asking for help with a chore, which is an ask. A caption with no time and no invitation ("tacos with Jo", "at the lake with everyone") is about now, so it is not a plan, and what it names can be rated.',
+  'people: the members of the group, from the people list, that the post itself names. Include one only when that word is clearly this person and not something else that is spelled the same, such as a month, a verb, a brand, a character or somebody famous. A first name or a nickname that clearly shortens one member’s name counts. Leave out anyone written with an @ in front, and anyone in a post about something painful. said: copied from the post character for character, only the name. name: copied exactly from the people list.',
   '',
   'typing: true means the post is cut off where the writer has got to, and more words are coming. Give only what the words so far already settle, whatever comes next. If the last word could be the start of a longer name or of something different, leave it out for now.',
   '',
@@ -47,8 +50,9 @@ export const SCHEMA = {
     names: { type: 'array', items: text },
     ask: { type: 'boolean' },
     plan: { type: 'boolean' },
+    people: { type: 'array', items: { type: 'object', properties: { said: text, name: text }, required: ['said', 'name'], additionalProperties: false } },
   },
-  required: ['kind', 'thing', 'unnamed', 'list', 'names', 'ask', 'plan'],
+  required: ['kind', 'thing', 'unnamed', 'list', 'names', 'ask', 'plan', 'people'],
   additionalProperties: false,
 };
 
@@ -67,7 +71,7 @@ export const question = (post: string, { lists, things, people, typing }: Contex
   JSON.stringify({ lists, things, people, typing: !!typing, post });
 
 /** Checks the answer against the post. A name that is not in the post, or a list the group does not have, is dropped. */
-export function checkReading(raw: string, post: string, { lists }: Context): Reading | null {
+export function checkReading(raw: string, post: string, { lists, people }: Context): Reading | null {
   let row: Record<string, unknown> | null;
   try {
     row = JSON.parse(raw) as Record<string, unknown> | null;
@@ -81,5 +85,10 @@ export function checkReading(raw: string, post: string, { lists }: Context): Rea
   const wanted = clean(row.list, 40).toLowerCase();
   const unnamed = thing ? '' : clean(row.unnamed, 24).toLowerCase();
   const list = ((thing || unnamed) && wanted && lists.find((name) => name.toLowerCase() === wanted)) || '';
-  return { thing, unnamed, list, names: (thing || unnamed) && !list ? strings(row.names, 3, 40) : [], ask: row.ask === true, plan: row.plan === true };
+  const named = (Array.isArray(row.people) ? row.people : []).flatMap((one: Record<string, unknown> | null) => {
+    const said = typeof one?.said === 'string' ? one.said.trim() : '';
+    const name = people.find((person) => person === one?.name);
+    return said && name && post.includes(said) ? [{ said, name }] : [];
+  });
+  return { thing, unnamed, list, names: (thing || unnamed) && !list ? strings(row.names, 3, 40) : [], ask: row.ask === true, plan: row.plan === true, people: named.slice(0, 5) };
 }

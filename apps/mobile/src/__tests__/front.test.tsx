@@ -3,18 +3,22 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import FrontScreen from '@/app/(signed-in)/front/[id]';
+import { toDateString } from '@/events/rules';
+import { daysFrom } from '@/front/PlansTab';
 import { fromServer, ME, names, ranked, scoreOf } from '@/front/store';
+import { naming, pieces, sending, tagged, whereIs } from '@/front/tags';
 import { uploadAll } from '@/front/upload';
 import { api, media, postReader } from '@/lib/supabase';
 import type { PreparedFile } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn() },
+  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), startAlbum: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn() },
   postReader: { read: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
 }));
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-reanimated', () => {
@@ -28,7 +32,7 @@ jest.mock('expo-router', () => {
     Redirect: () => null,
     useLocalSearchParams: () => mockParams,
     useNavigation: () => ({ setOptions: jest.fn() }),
-    useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: jest.fn() }),
+    useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true, replace: mockReplace }),
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
   };
 });
@@ -45,7 +49,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `11111111-1111-4111-8111-${S
 
 const mockApi = jest.mocked(api);
 const mockMedia = jest.mocked(media);
-const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, asks: false, helpers: [], canRemove: false, loves: [], replies: [], plan: null, ...over });
+const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], replies: [], plan: null, ...over });
 const front = (over: Partial<Front> = {}): Front => ({ people: [{ id: ANA, name: 'Ana', here: true }, { id: BOB, name: 'Bob', here: true }], posts: [], things: [], albums: [], lines: [], ...over });
 
 beforeEach(() => {
@@ -120,6 +124,92 @@ describe('the page', () => {
   });
 });
 
+describe('tagging', () => {
+  const type = async (words: string) => fireEvent.changeText(await screen.findByLabelText('What’s new?'), words);
+
+  it('shows faces after an @, and tells whoever was picked', async () => {
+    mockParams = { id: B, s: 'write' };
+    mockApi.postToFront.mockResolvedValue(POST);
+    render(<FrontScreen />);
+    await type('Dinner with @b');
+    fireEvent.press(await screen.findByRole('button', { name: 'Tag Bob' }));
+    expect(screen.queryByRole('button', { name: 'Tag Bob' })).toBeNull();
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ headline: 'Dinner with Bob', tags: [{ userId: BOB, said: 'Bob' }] })));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('offers to tag a name typed without the @, and lets go of it when the name does', async () => {
+    mockParams = { id: B, s: 'write' };
+    mockApi.postToFront.mockResolvedValue(POST);
+    jest.mocked(postReader.read).mockImplementation(({ text }) => Promise.resolve({ available: true as const, reading: { thing: null, unnamed: '', list: '', names: [], ask: false, plan: false, people: text.includes('Bob') ? [{ said: 'Bob', name: 'Bob' }] : [] } }));
+    render(<FrontScreen />);
+    await type('Dinner with Bob');
+    fireEvent.press(await screen.findByText('Tag Bob'));
+    expect(screen.getByText(/Tells/)).toBeTruthy();
+    await type('Dinner with Bobby');
+    expect(screen.queryByText(/Tells/)).toBeNull();
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ tags: [] })));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('asks whoever is tagged what they gave it, in one tap', async () => {
+    const thing = { id: THING, list: 'Food', title: 'Lucali', by: BOB, photo: null, scores: [{ by: BOB, n: 5, text: '' }], wants: [] };
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ kind: 'rec', title: 'Lucali with Ana', thingId: THING, tags: [{ id: ANA, said: 'Ana' }] })], things: [thing] }));
+    mockApi.scoreThing.mockResolvedValue(undefined);
+    render(<FrontScreen />);
+    expect(await screen.findByText('Your turn. How was it?')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: '4 of 5, Really good' }));
+    expect(screen.queryByText('Your turn. How was it?')).toBeNull();
+    await waitFor(() => expect(mockApi.scoreThing).toHaveBeenCalledWith(THING, 4, ''));
+  });
+
+  it('finds whole names only, and the longest one first', () => {
+    const people = [{ id: '1', name: 'Sam' }, { id: '2', name: 'Sam Lee' }, { id: '3', name: 'Kim' }, { id: '4', name: 'Kim' }];
+    expect(whereIs('Devon and Dev', 'Dev')).toBe(10);
+    expect(tagged('with @sam lee and @Kim', [], people)).toEqual([{ id: '2', said: '@sam lee' }]);
+    expect(sending('hi @Sam, @Sam Lee', [{ id: '2', said: '@Sam Lee' }]).text).toBe('hi @Sam, Sam Lee');
+    expect(naming('a@b')).toBeNull();
+    expect(pieces('Sam and Kim', [{ at: 8, said: 'Kim', what: 1 }, { at: 0, said: 'Sam', what: 2 }]).map((part) => part.text)).toEqual(['Sam', ' and ', 'Kim']);
+  });
+});
+
+describe('the + button and plans', () => {
+  it('opens a menu, and naming an album opens it', async () => {
+    mockApi.startAlbum.mockResolvedValue(EVENT);
+    const { unmount } = render(<FrontScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Make something' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Close the menu' }));
+    expect(screen.queryByText('Start an album')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Make something' }));
+    fireEvent.press(screen.getByText('Start an album'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'album' } }));
+    unmount();
+    mockParams = { id: B, s: 'write', k: 'album' };
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s the album for?'), ' Big Sur ');
+    fireEvent.press(screen.getByText('Start'));
+    await waitFor(() => expect(mockApi.startAlbum).toHaveBeenCalledWith(expect.objectContaining({ title: 'Big Sur' })));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: B, s: 'album', x: EVENT } }));
+  });
+
+  it('takes a free day into the plan', async () => {
+    mockParams = { id: B, s: 'plans' };
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('Make a plan'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'plan', x: toDateString(new Date()) } }));
+  });
+
+  it('starts on this week’s Sunday and reaches the last plan', () => {
+    const days = daysFrom('2026-12-30', 5, '2027-02-10');
+    expect(days[0]).toBe('2026-12-27');
+    expect(days.length % 7).toBe(0);
+    expect(days).toContain('2027-02-10');
+    expect(daysFrom('2026-12-30', 5)).toHaveLength(35);
+  });
+});
+
 describe('writing', () => {
   it('keeps the words on the screen when a post fails, and sends the same request the second time', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -143,7 +233,7 @@ describe('writing', () => {
     const thing = { id: THING, list: 'Food', title: 'Din Tai Fung', by: ANA, photo: null, scores: [{ by: ANA, n: 4, text: '' }], wants: [] };
     mockApi.getFront.mockResolvedValueOnce(front()).mockResolvedValue(front({ posts: [tea({ by: ANA, kind: 'rec', title: 'We had dinner at din tai fung', thingId: THING })], things: [thing] }));
     mockApi.postToFront.mockResolvedValue(POST);
-    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'din tai fung', name: 'Din Tai Fung' }, unnamed: '', list: '', names: ['Food', 'Where to eat'], ask: false, plan: false } });
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'din tai fung', name: 'Din Tai Fung' }, unnamed: '', list: '', names: ['Food', 'Where to eat'], ask: false, plan: false, people: [] } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'We had dinner at din tai fung');
     fireEvent.press(await screen.findByText('Rate it'));
@@ -160,7 +250,7 @@ describe('writing', () => {
 
   it('asks for the name when they left it out', async () => {
     mockParams = { id: B, s: 'write' };
-    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false } });
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false, people: [] } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'I watched a movie yesterday');
     fireEvent.press(await screen.findByText('Rate the movie'));
@@ -170,7 +260,7 @@ describe('writing', () => {
 
   it('takes the card away with the words it came from, but not one started by hand', async () => {
     mockParams = { id: B, s: 'write' };
-    const unnamed = { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false };
+    const unnamed = { thing: null, unnamed: 'movie', list: '', names: ['Movies'], ask: false, plan: false, people: [] };
     jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: unnamed });
     render(<FrontScreen />);
     const words = await screen.findByLabelText('What’s new?');
@@ -195,7 +285,7 @@ describe('writing', () => {
 
   it('offers a rating mid-sentence, and lets the careful read at the pause have the last word', async () => {
     mockParams = { id: B, s: 'write' };
-    const reading = { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: false, plan: false };
+    const reading = { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: false, plan: false, people: [] };
     let answer: (reply: { available: true; reading: typeof reading | null }) => void = () => undefined;
     jest.mocked(postReader.read).mockImplementation(({ quick }) => (quick ? Promise.resolve({ available: true as const, reading }) : new Promise((resolve) => { answer = resolve; })));
     render(<FrontScreen />);
@@ -222,7 +312,7 @@ describe('writing', () => {
   it('asks everyone, and leaves the rating out when no bubble was tapped', async () => {
     mockParams = { id: B, s: 'write' };
     mockApi.postToFront.mockResolvedValue(POST);
-    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: true, plan: false } });
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: true, plan: false, people: [] } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'Is Lucali worth it?');
     fireEvent.press(await screen.findByText('Ask everyone'));

@@ -10,13 +10,14 @@ import { api } from '@/lib/supabase';
 import { useLive } from '@/live/LiveProvider';
 import type { PreparedFile } from '@/media/rules';
 import { split } from './read';
+import { sending, type Tag } from './tags';
 import { uploadAll } from './upload';
 
 /** People are ids everywhere here, except you: whoever is signed in is always ME, so screens can just compare. */
 export const ME = 'me';
 export type Reply = { id: string; by: string; text: string };
 export type Post = {
-  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[];
+  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[]; /** Who it names, and the words that do. */ tags: Tag[];
   itemId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
 };
 export type Rating = { by: string; n: number; text: string };
@@ -67,8 +68,8 @@ export function fromServer(front: Front): Data {
   const albums = front.albums.map((a) => ({ ...a, at: Date.parse(a.at), photos: a.photos.map((p) => ({ ...p, by: mine(p.by), at: Date.parse(p.at) })) }));
   return {
     members: front.people.filter((p) => p.here).map((p) => mine(p.id)).sort((a, b) => Number(b === ME) - Number(a === ME)),
-    posts: front.posts.map(({ plan, thingId, by, at, loves, helpers, replies, ...post }): Post => ({
-      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), helpers: all(helpers), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
+    posts: front.posts.map(({ plan, thingId, by, at, loves, helpers, tags, replies, ...post }): Post => ({
+      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), helpers: all(helpers), tags: tags.map((tag) => ({ ...tag, id: mine(tag.id) })), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
       going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
     })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
@@ -198,12 +199,13 @@ export async function makePlan(room: string, { title, body, date, time, place }:
   await load(room);
 }
 
-export type NewPost = { text: string; photos: PreparedFile[]; ask: boolean; rec: { thing: string; list: string; score: number } | null };
+export type NewPost = { text: string; photos: PreparedFile[]; ask: boolean; rec: { thing: string; list: string; score: number } | null; tags: Tag[] };
 /** Sends a post, with its photos first. Throws when it doesn't go through, so the words stay on the screen to try again. */
-export async function publish(room: string, { text, photos, ask, rec }: NewPost) {
+export async function publish(room: string, { text: typed, photos, ask, rec, tags: picked }: NewPost) {
+  const { text, tags } = sending(typed, picked);
   const { title, body } = split(text);
   const mediaIds = await uploadAll(room, photos);
-  const id = await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, ask, requestId: requestFor([room, text, mediaIds, rec, ask]) });
+  const id = await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, ask, tags: tags.map(({ id, said }) => ({ userId: id, said })), requestId: requestFor([room, text, mediaIds, rec, ask, tags]) });
   done();
   await load(room);
   const { posts, items } = slotOf(room).data ?? EMPTY;

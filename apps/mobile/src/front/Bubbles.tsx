@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { FILMS } from '@/looks/looks';
 import { colors } from '@/theme';
 
@@ -59,6 +59,13 @@ export function Five({ value, onChange, ink = colors.ink }: { value: number; onC
     </View>
   );
 }
+
+/** Five empty ones on a card. One tap is the whole rating, and it leaves swiping back alone. */
+export const Quick = ({ onPick }: { onPick(n: number): void }) => (
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+    {[1, 2, 3, 4, 5].map((n) => <Pressable accessibilityLabel={`${n} of 5, ${wordFor(n)}`} accessibilityRole="button" hitSlop={5} key={n} onPress={() => onPick(n)} style={({ pressed }) => pressed && { transform: [{ scale: 0.86 }] }}><Soap film={n} full={false} size={50} /></Pressable>)}
+  </View>
+);
 
 /** Somebody's rating, as five small ones. */
 export const Rated = ({ n, size = 15 }: { n: number; size?: number }) => (

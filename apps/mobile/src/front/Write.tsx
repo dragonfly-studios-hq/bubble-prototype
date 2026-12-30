@@ -8,21 +8,25 @@ import type { PreparedFile } from '@/media/rules';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Five } from './Bubbles';
-import { Page, Pic, Tap, type Room } from './parts';
+import { Page, Pic, Tap, Who, type Room } from './parts';
 import { known, nearly, sortOf, type Offer } from './read';
 import { useReading, type Reading } from './reading';
 import { useSend } from './sending';
 import { t, useGo } from './shared';
-import { ME, nameOf, publish, useData } from './store';
+import { ME, nameOf, names, publish, useData } from './store';
+import { matching, naming, pieces, tagged, tagMarks, whereIs, type Mark, type Tag } from './tags';
+import { WriteAlbum } from './WriteAlbum';
 import { WritePlan } from './WritePlan';
 
 const MOST = 10;
+const MOST_TAGS = 20;
 /** What is being rated. `names` is only there when it would start a list. */
 type Rating = { thing: string; /** What to ask the name of, such as "movie". */ kind?: string; n: number; list: string; names: string[]; open: boolean; /** Filled in from the post, so it changes and goes with the words. */ from?: boolean; /** The person changed something on it. */ touched?: boolean };
 
-export function Write({ room, first }: { room: Room; first?: string }) {
+export function Write({ room, first, day }: { room: Room; first?: string; /** Picked on the calendar. */ day?: string }) {
   const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
-  return plan === null ? <WritePost onPlan={setPlan} rating={first === 'rate'} room={room} /> : <WritePlan room={room} words={plan} />;
+  if (first === 'album') return <WriteAlbum room={room} />;
+  return plan === null ? <WritePost onPlan={setPlan} rating={first === 'rate'} room={room} /> : <WritePlan day={day} room={room} words={plan} />;
 }
 
 function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPlan(words: string): void }) {
@@ -35,8 +39,21 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const [ask, setAsk] = useState(false);
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
   const { busy, send } = useSend(back);
-  const people = members.filter((id) => id !== ME).map(nameOf);
-  const reading = useReading(text, items, lists, people, follow);
+  const [picked, setPicked] = useState<Tag[]>([]);
+  /** Where they are typing. Unknown until they do, and then it is the end. */
+  const [caret, setCaret] = useState<number | null>(null);
+  const people = members.filter((id) => id !== ME).map((id) => ({ id, name: nameOf(id) }));
+  const reading = useReading(text, items, lists, people.map((one) => one.name), follow);
+  const tags = tagged(text, picked, people).slice(0, MOST_TAGS);
+  const untagged = people.filter(({ id }) => !tags.some((tag) => tag.id === id));
+  const before = text.slice(0, caret ?? text.length);
+  const query = naming(before);
+  const faces = query === null || tags.length >= MOST_TAGS ? [] : matching(untagged, query);
+  // Somebody named without the @. Two people with the same name are left for the @ to tell apart.
+  const named = reading.people.flatMap(({ said, name }) => {
+    const same = people.filter((one) => one.name === name);
+    return same.length === 1 && untagged.includes(same[0]!) && whereIs(text, said) >= 0 && !tags.some((tag) => tag.said === said) ? [{ id: same[0]!.id, said }] : [];
+  }).slice(0, 3);
   const { offers, spot, unnamed } = reading;
   const left = offers.filter((offer) => !(offer === 'rate' && rate) && !(offer === 'ask' && ask));
 
@@ -82,10 +99,20 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
       Alert.alert('We couldn’t open your photos', 'Check that bubbled can use them in Settings.');
     }
   }
+  const choose = (tag: Tag) => setPicked([...picked.filter(({ id }) => id !== tag.id), tag]);
+  function pick(id: string) {
+    const said = `@${nameOf(id)}`;
+    const start = before.slice(0, before.length - (query ?? '').length - 1) + said;
+    const rest = text.slice(before.length);
+    choose({ id, said });
+    setText(`${start}${rest.startsWith(' ') ? '' : ' '}${rest}`);
+    setCaret(start.length + 1);
+  }
   const tap = (offer: Offer) => (offer === 'rate' ? startRating() : offer === 'ask' ? setAsk(true) : onPlan(text));
-  const post = () => void send(() => publish(room.id, { text: words || thing, photos, ask: ask && !!words, rec: rate?.n ? { thing, list, score: rate.n } : null }));
+  const post = () => void send(() => publish(room.id, { text: words || thing, photos, ask: ask && !!words, tags, rec: rate?.n ? { thing, list, score: rate.n } : null }));
 
   const lit = spot && !rate?.n && text.slice(spot.at, spot.at + spot.said.length) === spot.said ? spot : null;
+  const marks: Mark<string>[] = [...tagMarks(text, tags), ...(lit ? [{ at: lit.at, said: lit.said, what: '' }] : [])];
   const label = { rate: ['star', unnamed ? `Rate the ${unnamed}` : 'Rate it'], ask: ['hand.raised', 'Ask everyone'], plan: ['calendar', 'Make it a plan'] } as const;
   return (
     <Page room={room}>
@@ -96,14 +123,18 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
-          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={write} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
-            {lit ? <Text>{text.slice(0, lit.at)}<Text style={s.lit}>{lit.said}</Text>{text.slice(lit.at + lit.said.length)}</Text> : <Text>{text}</Text>}
+          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={write} onSelectionChange={({ nativeEvent }) => setCaret(nativeEvent.selection.end)} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
+            <Text>{pieces(text, marks).map(({ text: part, what }, i) => (what === undefined ? part : <Text key={i} style={what ? s.tag : s.lit}>{part}</Text>))}</Text>
           </TextInput>
-          {left.length > 0 ? <View style={s.offers}>{left.map((offer) => <Tap icon={label[offer][0]} key={offer} label={label[offer][1]} onPress={() => tap(offer)} />)}</View> : null}
+          {left.length + named.length > 0 ? <View style={s.offers}>{named.map((tag) => <Tap key={tag.id} label={`Tag ${nameOf(tag.id)}`} onPress={() => choose(tag)} />)}{left.map((offer) => <Tap icon={label[offer][0]} key={offer} label={label[offer][1]} onPress={() => tap(offer)} />)}</View> : null}
           {photos.length > 0 ? <View style={s.offers}>{photos.map((p) => <Pressable accessibilityLabel="Take this photo out" accessibilityRole="button" key={p.uri} onPress={() => setPhotos(photos.filter((x) => x !== p))}><Pic id={p.uri} style={{ borderRadius: 14, height: 84, width: 84 }} /><View style={s.off}><Icon name="xmark" size={10} color="#ffffff" /></View></Pressable>)}</View> : null}
           {rate ? <RateCard lists={lists} onChange={setRate} rate={rate} /> : null}
         </ScrollView>
-        {words || rate ? <Where asks={ask ? room.name : ''} list={rate?.n ? list : ''} missing={rate?.n && !thing ? (rate.kind ? `Which ${rate.kind} was it?` : 'Name what you’re rating') : ''} /> : null}
+        {faces.length > 0 ? (
+          <ScrollView contentContainerStyle={s.faces} horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+            {faces.map(({ id, name }) => <Pressable accessibilityLabel={`Tag ${name}`} accessibilityRole="button" key={id} onPress={() => pick(id)} style={({ pressed }) => [s.face, pressed && { opacity: 0.6 }]}><Who id={id} size={52} /><Text numberOfLines={1} style={s.faceName}>{name}</Text></Pressable>)}
+          </ScrollView>
+        ) : words || rate ? <Where asks={ask ? room.name : ''} list={rate?.n ? list : ''} tells={names(tags.map((tag) => tag.id))} missing={rate?.n && !thing ? (rate.kind ? `Which ${rate.kind} was it?` : 'Name what you’re rating') : ''} /> : null}
         <View style={[s.tools, { paddingBottom: Math.max(12, inset.bottom - 20) }]}>
           <Tool icon="photo" label="Photo" on={photos.length > 0} onPress={() => void addPhotos()} />
           <Tool icon="star" label="Rate" on={!!rate} onPress={() => (rate ? setRate(null) : startRating())} />
@@ -115,11 +146,11 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
 }
 
 /** Says where the post is about to go, so nothing is filed without the person knowing. */
-function Where({ asks, list, missing }: { asks: string; list: string; missing: string }) {
+function Where({ asks, list, tells, missing }: { asks: string; list: string; tells: string; missing: string }) {
   const strong = { color: colors.ink, fontWeight: '600' } as const;
   return (
     <Text style={s.where}>
-      {missing || <>{asks ? 'Asks everyone in ' : 'Goes to '}<Text style={strong}>{asks || 'Lately'}</Text>{list ? <>{asks ? ', and goes in ' : ' and '}<Text style={strong}>{list}</Text></> : null}</>}
+      {missing || <>{asks ? 'Asks everyone in ' : 'Goes to '}<Text style={strong}>{asks || 'Lately'}</Text>{list ? <>{asks ? ', and goes in ' : ' and '}<Text style={strong}>{list}</Text></> : null}{tells ? <>. Tells <Text style={strong}>{tells}</Text></> : null}</>}
     </Text>
   );
 }
@@ -173,6 +204,10 @@ const Choice = ({ label, on, onPress }: { label: string; on: boolean; onPress():
 const s = StyleSheet.create({
   words: { color: colors.ink, fontSize: 28, fontWeight: '600', letterSpacing: -0.7, lineHeight: 35, minHeight: 40, padding: 0 },
   lit: { backgroundColor: colors.mark },
+  tag: { color: colors.tag },
+  faces: { gap: 14, paddingBottom: 14, paddingHorizontal: 18 },
+  face: { alignItems: 'center', gap: 6, width: 62 },
+  faceName: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   offers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   off: { alignItems: 'center', backgroundColor: 'rgba(14,11,17,0.65)', borderRadius: 10, height: 20, justifyContent: 'center', position: 'absolute', right: 5, top: 5, width: 20 },
   where: { color: colors.quiet, fontSize: 14, paddingBottom: 10, paddingHorizontal: 20, textAlign: 'center' },

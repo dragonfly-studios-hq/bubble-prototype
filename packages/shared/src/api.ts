@@ -822,8 +822,8 @@ export function createApi(client: RpcClient) {
     getFront: async (bubbleId: string) => call('get_front', { p_bubble: parseInput(z.guid(), bubbleId) }, s.front),
     /** For the main page: the latest from all your bubbles, and photos from a while ago. */
     getFrontCards: async () => call('get_front_cards', {}, s.frontCards),
-    /** Any post. With `rec` it also gives one to five bubbles to a thing, on a list or on none; `ask` lets people say they can help. Pass the same requestId when retrying. Returns the post's id. */
-    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { thing: string; list: string; score: number } | null; ask?: boolean; requestId: string }) =>
+    /** Any post. With `rec` it also gives one to five bubbles to a thing, on a list or on none; `ask` lets people say they can help, and `tags` tells the people it names. Pass the same requestId when retrying. Returns the post's id. */
+    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { thing: string; list: string; score: number } | null; ask?: boolean; tags?: { userId: string; said: string }[]; requestId: string }) =>
       call(
         'post_to_front',
         {
@@ -834,6 +834,7 @@ export function createApi(client: RpcClient) {
           p_media: parseInput(z.array(z.guid()).max(s.FRONT_PHOTOS), input.mediaIds),
           ...(input.rec ? { p_thing: input.rec.thing, p_list: input.rec.list, p_score: input.rec.score } : {}),
           ...(input.ask ? { p_ask: true } : {}),
+          ...(input.tags?.length ? { p_tags: input.tags } : {}),
         },
         z.guid(),
       ),

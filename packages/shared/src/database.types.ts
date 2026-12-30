@@ -240,7 +240,7 @@ export type Database = {
 { Args: { "p_post": string,"p_on": boolean }; Returns: undefined
           },
 "post_to_front":
-{ Args: { "p_bubble": string,"p_headline": string,"p_body": string,"p_request": string,"p_media"?: (string)[],"p_list"?: string,"p_score"?: number,"p_ask"?: boolean,"p_thing"?: string }; Returns: string
+{ Args: { "p_bubble": string,"p_headline": string,"p_body": string,"p_request": string,"p_media"?: (string)[],"p_list"?: string,"p_score"?: number,"p_ask"?: boolean,"p_tags"?: Json,"p_thing"?: string }; Returns: string
                            },
 "score_thing":
 { Args: { "p_thing": string,"p_score": number,"p_words"?: string }; Returns: undefined

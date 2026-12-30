@@ -24,6 +24,8 @@ export const colors = {
   wash: pair('#ece8f0', DARK.wash),
   /** Behind words the app has noticed. */
   mark: pair('#dccfff', '#3f62a6'),
+  /** Somebody's name, while you type it. */
+  tag: pair('#c02a7c', '#ffb9dc'),
   /** A quiet button on a bubble's card. */
   veil: 'rgba(23, 19, 27, 0.09)',
   /** Words and main buttons on a candy card. Button words are `onPaperInk`. */

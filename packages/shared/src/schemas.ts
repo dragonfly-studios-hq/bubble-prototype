@@ -155,6 +155,8 @@ export const postReading = z.object({
   names: z.array(z.string()),
   ask: z.boolean(),
   plan: z.boolean(),
+  /** Members it names, so they can be tagged. */
+  people: z.array(z.object({ said: z.string().min(1), name: z.string().min(1) })).default([]),
 });
 export type PostReading = z.infer<typeof postReading>;
 export const postReadingReply = z.union([
@@ -1211,6 +1213,8 @@ export const frontPost = z.object({
   /** Whether it asks the bubble for something, and who said they can help. */
   asks: z.boolean(),
   helpers: z.array(id),
+  /** Who is tagged, and the words in the post that name them. */
+  tags: z.array(z.object({ id, said: z.string() })).default([]),
   canRemove: z.boolean(),
   loves: z.array(id),
   replies: z.array(z.object({ id, by: id, text: z.string() })),
