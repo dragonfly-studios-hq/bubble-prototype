@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, ScrollView, Text, View , Pressable } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Rec, Report, Tea, Ticket } from './Cards';
+import { onlyThing, Rec, Report, Tea, Ticket } from './Cards';
 import { Page, Tap, Who, type Room } from './parts';
 import { Back, postMenu, Said, SayBar, t, useGo } from './shared';
 import { ME, nameOf, say, useData } from './store';
@@ -40,7 +40,7 @@ export function PostPage({ room, id }: { room: Room; id: string }) {
               ) : null)}
               {album ? <Tap icon="photo.on.rectangle" label="Shared album" onPress={() => go({ s: 'album', x: album.id })} quiet /> : null}
             </>
-          ) : post.kind === 'rec' ? <Rec data={data} post={post} room={room} /> : <Tea full post={post} room={room} />}
+          ) : onlyThing(post, data) ? <Rec data={data} post={post} room={room} /> : <Tea data={data} full post={post} room={room} />}
           <View style={{ gap: 16, paddingHorizontal: 6, paddingTop: 4 }}>{post.replies.map((r) => <Said key={r.id} reply={r} size={32} />)}</View>
         </ScrollView>
         <View style={{ paddingBottom: Math.max(12, inset.bottom), paddingHorizontal: 14, paddingTop: 8 }}><SayBar hint={`Reply to ${post.by === ME ? 'everyone' : nameOf(post.by)}`} onSend={(text) => { sent.current = true; return say(room.id, post.id, text); }} /></View>

@@ -13,6 +13,7 @@ end $$;
 create function tests.b() returns uuid language sql immutable as $$ select 'b0000000-0000-4000-8000-000000000001'::uuid $$;
 create function tests.req(n int) returns uuid language sql immutable as $$ select ('10000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
 create function tests.thing(t text) returns uuid language sql stable security definer as $$ select id from bubble_private.things where title = t $$;
+create function tests.ask() returns uuid language sql stable security definer as $$ select id from bubble_private.posts where asks $$;
 create function tests.front(path text) returns jsonb language sql as $$ select public.get_front(tests.b()) #> path::text[] $$;
 create function tests.count_of(path text) returns int language sql as $$ select jsonb_array_length(tests.front(path)) $$;
 create function tests.block(a int, b int) returns void language sql security definer as
@@ -43,25 +44,25 @@ select tests.act_as(1);
 select is(tests.count_of('{posts}'), 0, 'a new bubble starts empty');
 select is(public.get_front_cards(), '{"latest": [], "memories": []}'::jsonb, 'and so does the main page');
 select throws_ok($$ select public.post_to_front(tests.b(), ' ', '', tests.req(1)) $$, 'Use 1–120 characters for the headline.');
-select throws_ok($$ select public.post_to_front(tests.b(), 'Past Lives', '', tests.req(1), '{}', 'Movies', 11) $$, 'Choose a score from 0 to 10.');
+select throws_ok($$ select public.post_to_front(tests.b(), 'Past Lives', '', tests.req(1), '{}', 'Movies', 6) $$, 'Choose 1 to 5 bubbles.');
 select lives_ok($$ select public.post_to_front(tests.b(), 'I got the job', 'Drinks on me.', tests.req(2)) $$);
 select is(public.post_to_front(tests.b(), 'I got the job', 'Drinks on me.', tests.req(2))::text, tests.front('{posts,0,id}') #>> '{}', 'a retry is the same post');
 select is(tests.count_of('{posts}'), 1);
 select is(tests.front('{posts,0,kind}') #>> '{}', 'tea');
-select lives_ok($$ select public.post_to_front(tests.b(), 'Past Lives', 'Cried.', tests.req(3), '{}', 'Movies', 9) $$);
+select lives_ok($$ select public.post_to_front(tests.b(), 'Past Lives', 'Cried.', tests.req(3), '{}', 'Movies', 5) $$);
 select is(public.get_front_cards() #>> '{latest,0,post,title}', 'Past Lives', 'the newest thing is first on the main page');
 
 select tests.act_as(3);
 select lives_ok($$ select public.want_thing(tests.thing('Past Lives'), true) $$);
 select is(tests.count_of('{things,0,wants}'), 1);
-select lives_ok($$ select public.post_to_front(tests.b(), 'past lives', '', tests.req(4), '{}', 'movies', 8) $$);
+select lives_ok($$ select public.post_to_front(tests.b(), 'past lives', '', tests.req(4), '{}', 'movies', 3) $$);
 select is(tests.count_of('{things}'), 1, 'the same thing is on the list once, however it is typed');
 select is(tests.count_of('{things,0,scores}'), 2);
 select is(tests.count_of('{things,0,wants}'), 0, 'having done it, you no longer want to');
-select lives_ok($$ select public.score_thing(tests.thing('Past Lives'), 7.5, 'Slow') $$);
+select lives_ok($$ select public.score_thing(tests.thing('Past Lives'), 4, 'Slow') $$);
 select is(tests.count_of('{things,0,scores}'), 2, 'a second score replaces the first');
 select is(public.get_front_cards() #>> '{latest,2,post,title}', 'I got the job', 'with older ones after it');
-select is((public.get_front_cards() #>> '{latest,0,score}')::numeric, 8.3, 'the score is everyone together');
+select is((public.get_front_cards() #>> '{latest,0,score}')::numeric, 4.5, 'the score is everyone together');
 select throws_ok($$ select public.delete_post((select (x ->> 'id')::uuid from jsonb_array_elements(tests.front('{posts}')) x where x ->> 'title' = 'I got the job')) $$,
   'Only the author or a bubble admin can delete a post.');
 
@@ -76,6 +77,39 @@ select lives_ok($$ select public.delete_post((tests.front('{posts,0,id}') #>> '{
 select is(tests.thing('Alone'), null, 'a thing only you scored leaves with your post');
 select lives_ok($$ select public.delete_post((select (x ->> 'id')::uuid from jsonb_array_elements(tests.front('{posts}')) x where x ->> 'title' = 'Past Lives' and x ->> 'by' = tests.uid(1)::text)) $$);
 select isnt(tests.thing('Past Lives'), null, 'one others scored stays');
+
+-- Asking for something.
+select lives_ok($$ select public.post_to_front(tests.b(), 'Anyone have a ladder?', '', tests.req(20), '{}', null, null, true) $$);
+select is(tests.front('{posts,0,asks}'), 'true'::jsonb);
+select throws_ok($$ select public.offer_help(tests.ask(), true) $$, 'This is your own post.');
+select throws_ok($$ select public.offer_help((tests.front('{posts,1,id}') #>> '{}')::uuid, true) $$, 'This post isn’t asking for anything.');
+select tests.act_as(6);
+select throws_ok($$ select public.offer_help(tests.ask(), true) $$, 'Post not found.');
+select tests.act_as(3);
+select lives_ok($$ select public.offer_help(tests.ask(), true) $$);
+select lives_ok($$ select public.offer_help(tests.ask(), true) $$, 'saying it twice is saying it once');
+select is(tests.front('{posts,0,helpers}'), jsonb_build_array(tests.uid(3)));
+select tests.act_as(1);
+select is((select count(*)::int from jsonb_array_elements(public.list_notifications() -> 'items') x where x ->> 'kind' = 'offer'), 1, 'whoever asked hears about it');
+select tests.act_as(3);
+select lives_ok($$ select public.offer_help(tests.ask(), false) $$);
+select is(tests.count_of('{posts,0,helpers}'), 0);
+select tests.act_as(1);
+select is((select count(*)::int from jsonb_array_elements(public.list_notifications() -> 'items') x where x ->> 'kind' = 'offer'), 0, 'until they take it back');
+select lives_ok($$ select public.delete_post(tests.ask()) $$);
+
+-- A sentence stays a sentence, with what it rates beside it.
+select lives_ok($$ select public.post_to_front(tests.b(), 'I went to din tai fung today', '', tests.req(21), '{}', '', 4, false, 'Din Tai Fung') $$, 'no list is fine');
+select is(tests.front('{posts,0,title}') #>> '{}', 'I went to din tai fung today');
+select is((select x ->> 'list' from jsonb_array_elements(tests.front('{things}')) x where x ->> 'title' = 'Din Tai Fung'), '');
+select tests.act_as(3);
+select throws_ok($$ select public.set_thing_list(tests.thing('Din Tai Fung'), 'Food') $$, 'Only whoever added it can move it.');
+select lives_ok($$ select public.post_to_front(tests.b(), 'Same', '', tests.req(22), '{}', 'Food', 5, false, 'din tai fung') $$);
+select is((select x ->> 'list' from jsonb_array_elements(tests.front('{things}')) x where x ->> 'title' = 'Din Tai Fung'), 'Food', 'the next one can start its list');
+select is((select count(*)::int from jsonb_array_elements(tests.front('{things}')) x where lower(x ->> 'title') = 'din tai fung'), 1, 'and it is still one thing');
+select tests.act_as(1);
+select lives_ok($$ select public.set_thing_list(tests.thing('Din Tai Fung'), '') $$);
+select throws_ok($$ select public.post_to_front(tests.b(), 'Hm', '', tests.req(23), '{}', null, 3) $$, 'Say what you’re rating.');
 
 -- Photos have to be yours, and finished.
 select throws_ok($$ select public.post_to_front(tests.b(), 'Look', '', tests.req(6), array[tests.photo(1, 3)]) $$, 'Choose files that finished uploading.');

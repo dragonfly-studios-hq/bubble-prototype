@@ -1116,7 +1116,7 @@ export const home = z.object({
 /** What a notification points at. Text and bodies are never copied here; the app opens the target to read them. */
 export const notificationKind = z.enum(['invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'chat',
   'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album',
-  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention', 'photos']);
+  'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'mention', 'photos', 'offer']);
 export const notification = z.object({
   id,
   kind: notificationKind,
@@ -1193,6 +1193,9 @@ export const frontPost = z.object({
   body: z.string(),
   photos: z.array(z.string()),
   thingId: id.nullable(),
+  /** Whether it asks the bubble for something, and who said they can help. */
+  asks: z.boolean(),
+  helpers: z.array(id),
   canRemove: z.boolean(),
   loves: z.array(id),
   replies: z.array(z.object({ id, by: id, text: z.string() })),
@@ -1202,6 +1205,7 @@ export const front = z.object({
   people: z.array(z.object({ id, name: z.string(), here: z.boolean() })),
   posts: z.array(frontPost),
   things: z.array(
+    /** `list` is empty when it isn't on one. */
     z.object({ id, list: z.string(), title: z.string(), by: id.nullable(), photo: z.string().nullable(), scores: z.array(z.object({ by: id, n: z.number(), text: z.string() })), wants: z.array(id) }),
   ),
   albums: z.array(z.object({ id, title: z.string(), at: timestamp, canRename: z.boolean(), photos: z.array(attachment.extend({ by: id, at: timestamp })) })),

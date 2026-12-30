@@ -18,6 +18,7 @@ import { initialOf } from '@/messages/rules';
 import { colors } from '@/theme';
 import { Avatar } from '@/ui/Avatar';
 import { Icon } from '@/ui/Icon';
+import { Score } from './Bubbles';
 import { candyOf, Pic } from './parts';
 import { ago } from './store';
 
@@ -54,13 +55,13 @@ export function Newest({ bubbles }: { bubbles: Bubble[] }) {
         {plan || (post.body && !photo) ? <Text numberOfLines={2} style={[s.body, { color: ink }]}>{plan || post.body}</Text> : null}
         <View style={[s.line, { paddingTop: 8 }]}>
           <Avatar initial={initialOf(card.name)} seed={post.by} size={32} />
-          <Text numberOfLines={1} style={[s.small, { color: ink, flex: 1 }]}>{post.thingId ? `${who} ${mine ? 'recommend' : 'recommends'} this` : who}</Text>
-          {card.score !== null ? <Text style={[s.score, { color: ink }]}>{card.score.toFixed(1)}</Text> : post.loves.length > 0 ? <><Icon name="heart" size={20} color={ink} /><Text style={[s.small, { color: ink }]}>{post.loves.length}</Text></> : null}
+          <Text numberOfLines={1} style={[s.small, { color: ink, flex: 1 }]}>{who}</Text>
+          {card.score !== null ? <Score color={ink} n={card.score} size={26} /> : post.loves.length > 0 ? <><Icon name="heart" size={20} color={ink} /><Text style={[s.small, { color: ink }]}>{post.loves.length}</Text></> : null}
         </View>
       </View>
     );
     const color = post.kind === 'tea' ? candyOf(post.by) : CANDY[post.kind === 'plan' ? 'plan' : 'list'][dark ? 1 : 0];
-    return [{ key: post.id, bubble, color, photo, hint: `Opens it in ${bubble.name}`, when: ago(Date.parse(post.at)), words, open: () => (post.thingId ? go(bubble.id, 'item', post.thingId) : go(bubble.id, 'post', post.id)) }];
+    return [{ key: post.id, bubble, color, photo, hint: `Opens it in ${bubble.name}`, when: ago(Date.parse(post.at)), words, open: () => go(bubble.id, 'post', post.id) }];
   };
   const memory = (card: MemoryCard): One[] => {
     const bubble = bubbles.find((b) => b.id === card.bubbleId);
@@ -168,7 +169,6 @@ const s = StyleSheet.create({
   small: { fontSize: 16, fontWeight: '600' },
   when: { fontSize: 15, opacity: 0.75 },
   body: { fontSize: 17, lineHeight: 23, opacity: 0.85 },
-  score: { fontSize: 26, fontVariant: ['tabular-nums'], fontWeight: '700', letterSpacing: -0.8 },
   title: { fontWeight: '800', letterSpacing: -1.1 },
   dots: { alignSelf: 'center', flexDirection: 'row', gap: 6 },
   dot: { backgroundColor: colors.ink, borderRadius: 3, height: 6, opacity: 0.25, width: 6 },

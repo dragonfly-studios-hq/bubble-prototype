@@ -8,9 +8,10 @@ import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
-import { sortOf } from './read';
+import { Rated, Score } from './Bubbles';
+import { bare, needsHand, sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
-import { ago, answer, heart, ME, nameOf, names, scoreText, want, type Data, type Post } from './store';
+import { ago, answer, heart, help, ME, nameOf, names, scoreOf, want, type Data, type Post } from './store';
 
 /** Opens the report form. The screen the cards are on holds it. */
 export const Report = createContext<(target: ReportTarget) => void>(() => undefined);
@@ -40,12 +41,20 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   );
 }
 
+/** Nothing was said besides the thing's own name, so the thing is the post. */
+export const onlyThing = (post: Post, data: Data) => {
+  const item = data.items.find((i) => i.id === post.itemId);
+  return !!item && !post.asks && bare(item.title) === bare(post.title);
+};
+
 /** Tea is somebody talking: their words, huge, on their own color. */
-export function Tea({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
+export function Tea({ post, room, data, full }: { post: Post; room: Room; data: Data; full?: boolean }) {
   const moves = useGo();
   const { go } = moves;
   const report = use(Report);
   const on = colors.paperInk;
+  const item = data.items.find((i) => i.id === post.itemId);
+  const gave = item?.ratings.find((r) => r.by === post.by);
   const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
@@ -54,12 +63,35 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
+      {item ? (
+        <Pressable accessibilityHint="Shows what everyone thought" accessibilityRole="button" onPress={() => go({ s: 'item', x: item.id })} style={s.link}>
+          <Icon name={sortOf(item.list).icon} size={21} color={on} />
+          <View style={{ flex: 1, gap: 1 }}><Text numberOfLines={1} style={[t.name, { color: on }]}>{item.title}</Text>{item.list ? <Text numberOfLines={1} style={{ color: colors.onPaper, fontSize: 14 }}>{item.list}</Text> : null}</View>
+          {gave ? <Rated n={gave.n} size={18} /> : null}
+        </Pressable>
+      ) : null}
+      {post.asks ? <Help post={post} room={room} talk={full ? undefined : () => go({ s: 'post', x: post.id })} /> : null}
       <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
         <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => void heart(room.id, post)} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
         <View style={s.act}><Icon name="bubble.left" size={19} color={on} /><Text style={[s.count, { color: on }]}>{post.replies.length || ''}</Text></View>
         {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{nameOf(post.replies.at(-1)!.by)}</Text>  {post.replies.at(-1)!.text}</Text> : null}
       </View>
     </Pressable>
+  );
+}
+
+/** Under a post that asks: one tap to help, or to answer, and who already has. */
+function Help({ post, room, talk }: { post: Post; room: Room; /** Opens the post to write an answer. Missing when it is already open. */ talk?(): void }) {
+  const on = post.helpers.includes(ME);
+  const others = post.helpers.filter((id) => id !== ME);
+  const hand = needsHand(`${post.title} ${post.body}`);
+  const who = others.length > 0 ? `${names(others)} can${on ? ' too' : ' help'}` : '';
+  if (post.by === ME) return <Text style={s.sub}>{who || (hand ? 'Nobody has offered yet' : 'You asked everyone')}</Text>;
+  return (
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 12 }}>
+      {hand || on ? <Tap icon={on ? 'checkmark' : undefined} label={on ? 'You’re helping' : 'I can help'} onPress={() => void help(room.id, post)} veil /> : talk ? <Tap label="Answer" onPress={talk} veil /> : null}
+      {who ? <Text numberOfLines={1} style={[s.sub, { flex: 1 }]}>{who}</Text> : null}
+    </View>
   );
 }
 
@@ -80,14 +112,14 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
       <View style={{ gap: 12, padding: 18 }}>
         <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1, gap: 5 }}>
-            <View style={[s.by, { gap: 6 }]}><Icon name={sortOf(item.list).icon} size={15} /><Text style={t.when}>{item.list}</Text></View>
+            <View style={[s.by, { gap: 6 }]}><Icon name={sortOf(item.list).icon} size={15} /><Text style={t.when}>{item.list || 'On no list'}</Text></View>
             <Text style={s.title}>{item.title}</Text>
           </View>
-          <Text style={s.points}>{scoreText(item)}</Text>
+          <Score n={scoreOf(item)} size={36} />
         </View>
-        <Said reply={{ id: '', by: post.by, text: post.body || (post.by === ME ? 'recommend this' : 'recommends this') }} />
+        <Said reply={{ id: '', by: post.by, text: post.body || 'rated this' }} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Tap icon={mine ? 'checkmark' : undefined} label={mine ? `You gave it ${mine.n.toFixed(1)}` : sortOf(item.list).done} onPress={() => open('rate')} quiet wide />
+          <Tap icon={mine ? 'checkmark' : undefined} label={mine ? `You gave it ${mine.n} of 5` : sortOf(item.list).done} onPress={() => open('rate')} quiet wide />
           {mine ? null : <Tap icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => void want(room.id, item)} quiet wide />}
         </View>
       </View>
@@ -128,7 +160,7 @@ const s = StyleSheet.create({
   count: { fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600' },
   rec: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 26, borderWidth: line, overflow: 'hidden' },
   title: { color: colors.ink, fontSize: 23, fontWeight: '700', letterSpacing: -0.5 },
-  points: { color: colors.ink, fontSize: 40, fontVariant: ['tabular-nums'], fontWeight: '700', letterSpacing: -1.6, lineHeight: 46 },
+  link: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 18, flexDirection: 'row', gap: 11, minHeight: 56, paddingHorizontal: 14, paddingVertical: 9 },
   more: { ...StyleSheet.absoluteFill, alignItems: 'center', backgroundColor: 'rgba(14,11,17,0.5)', justifyContent: 'center' },
   moreText: { color: '#fff', fontSize: 22, fontWeight: '700' },
 });

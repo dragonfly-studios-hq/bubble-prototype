@@ -48,7 +48,7 @@ export default function FrontScreen() {
     );
   }
   const screen = () => {
-    if (s === 'write') return <Write first={k as 'rec' | undefined} room={room} />;
+    if (s === 'write') return <Write first={k} room={room} />;
     if (s === 'post' && x) return <PostPage id={x} room={room} />;
     if (s === 'item' && x) return <ItemPage id={x} room={room} />;
     if (s === 'album' && x) return <AlbumPage id={x} room={room} />;

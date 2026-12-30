@@ -236,12 +236,18 @@ export type Database = {
 "get_front_cards":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"offer_help":
+{ Args: { "p_post": string,"p_on": boolean }; Returns: undefined
+          },
 "post_to_front":
-{ Args: { "p_bubble": string,"p_headline": string,"p_body": string,"p_request": string,"p_media"?: (string)[],"p_list"?: string,"p_score"?: number }; Returns: string
+{ Args: { "p_bubble": string,"p_headline": string,"p_body": string,"p_request": string,"p_media"?: (string)[],"p_list"?: string,"p_score"?: number,"p_ask"?: boolean,"p_thing"?: string }; Returns: string
                            },
 "score_thing":
 { Args: { "p_thing": string,"p_score": number,"p_words"?: string }; Returns: undefined
                            },
+"set_thing_list":
+{ Args: { "p_thing": string,"p_list": string }; Returns: undefined
+          },
 "start_album":
 { Args: { "p_bubble": string,"p_title": string,"p_time_zone": string,"p_request": string }; Returns: string
                            },

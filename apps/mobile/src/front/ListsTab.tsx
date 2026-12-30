@@ -5,20 +5,22 @@ import { Squish } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
+import { points, Score } from './Bubbles';
 import { Pic, TEAS, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { Chip, None, t, useGo } from './shared';
-import { ME, names, ranked, scoreText, type Data, type Item } from './store';
+import { ME, names, ranked, scoreOf, type Data, type Item } from './store';
 
 const SAVED = 'Saved';
 export function ListsTab({ data, room, list, onList }: { data: Data; room: Room; list: string | null; onList(list: string | null): void }) {
   const { go } = useGo();
   const sizes = new Map<string, number>();
-  data.items.forEach((i) => sizes.set(i.list, (sizes.get(i.list) ?? 0) + 1));
+  // Something can be rated and on no list yet.
+  data.items.forEach((i) => i.list && sizes.set(i.list, (sizes.get(i.list) ?? 0) + 1));
   const lists = [...sizes.keys()].sort((a, b) => sizes.get(b)! - sizes.get(a)!);
   const saved = data.items.filter((i) => i.want.includes(ME));
   const open = list && (lists.includes(list) || (list === SAVED && saved.length > 0)) ? list : null;
-  if (lists.length === 0) return <None title="No lists yet" text="Recommend a film, a restaurant, a doctor, anything. The right list starts by itself." />;
+  if (lists.length === 0) return <None title="No lists yet" text="Rate something in a post, and you can start a list for it." />;
   if (!open) return <Shelf data={data} lists={lists} onOpen={onList} saved={saved.length} />;
   const rows = open === SAVED ? saved : ranked(data.items, open);
   const [first, ...rest] = rows as [Item, ...Item[]];
@@ -37,7 +39,7 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
             <Text style={[s.name, first.photo ? s.white : null]}>{first.title}</Text>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Faces item={first} /><Text numberOfLines={1} style={[t.when, { color: first.photo ? 'rgba(255,255,255,0.88)' : colors.onPaper, flex: 1 }]}>{names(first.ratings.map((r) => r.by))}</Text></View>
           </View>
-          <Text style={[t.huge, first.photo ? s.white : s.sticker]}>{scoreText(first)}</Text>
+          {first.photo ? <Score color="#ffffff" n={scoreOf(first)} size={46} /> : <View style={s.sticker}><Score color="#17131b" n={scoreOf(first)} size={44} /></View>}
         </View>
       </Squish>
       <View style={{ paddingHorizontal: 16 }}>
@@ -45,7 +47,7 @@ export function ListsTab({ data, room, list, onList }: { data: Data; room: Room;
           <Pressable accessibilityRole="button" key={item.id} onPress={() => show(item.id)} style={[t.row, i > 0 && t.rule, { paddingVertical: 11 }]}>
             {item.photo ? <Pic id={item.photo} style={s.tile} /> : <View style={[s.tile, s.blank]}><Paper kind="list" /><Icon name={sortOf(item.list).icon} size={22} color={colors.paperInk} /></View>}
             <View style={{ flex: 1, gap: 5 }}><Text numberOfLines={2} style={t.thing}>{item.title}</Text><Faces item={item} /></View>
-            <Text style={s.score}>{scoreText(item)}</Text>
+            <Score n={scoreOf(item)} size={23} />
           </Pressable>
         ))}
       </View>
@@ -96,7 +98,7 @@ function Tile({ data, name, color, share, onPress }: { data: Data; name: string;
       <Squish button onPress={onPress} style={[s.card, { backgroundColor: color, height: wide ? 172 : 184 }]}>
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}><Icon name={sortOf(name).icon} size={19} color={colors.paperInk} /><Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1} style={s.list}>{name}</Text></View>
         {photos.map((id, n) => <Pic id={id} key={id} style={[s.snap, wide ? { bottom: n ? 24 : 44, height: 114, right: n ? 20 : 116, width: 114 } : { bottom: 52, right: 14 }, { transform: [{ rotate: n ? '8deg' : '-6deg' }] }]} />)}
-        <View style={{ gap: 1, marginTop: 'auto' }}><Text style={s.count}>{rows.length}</Text><Text numberOfLines={1} style={s.best}>{scoreText(best)}  {best.title}</Text></View>
+        <View style={{ gap: 1, marginTop: 'auto' }}><Text style={s.count}>{rows.length}</Text><Text numberOfLines={1} style={s.best}>{scoreOf(best) === null ? '' : `${points(scoreOf(best)!)}  `}{best.title}</Text></View>
       </Squish>
     </View>
   );
@@ -115,9 +117,8 @@ const s = StyleSheet.create({
   snap: { borderColor: '#ffffff', borderRadius: 16, borderWidth: 3, height: 72, position: 'absolute', width: 72 },
   top: { borderRadius: 28, justifyContent: 'flex-end', marginHorizontal: 14, overflow: 'hidden', padding: 20 },
   name: { color: colors.paperInk, fontSize: 30, fontWeight: '700', letterSpacing: -0.9, lineHeight: 33 },
-  sticker: { backgroundColor: '#ffffff', borderRadius: 22, color: '#17131b', overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 8, transform: [{ rotate: '6deg' }] },
+  sticker: { backgroundColor: '#ffffff', borderRadius: 22, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 8, transform: [{ rotate: '6deg' }] },
   white: { color: '#ffffff' },
   tile: { borderRadius: 16, height: 62, width: 62 },
   blank: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  score: { color: colors.ink, fontSize: 24, fontVariant: ['tabular-nums'], fontWeight: '700', letterSpacing: -0.6 },
 });

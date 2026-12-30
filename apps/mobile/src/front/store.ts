@@ -9,13 +9,14 @@ import { deviceTimeZone } from '@/events/rules';
 import { api } from '@/lib/supabase';
 import { useLive } from '@/live/LiveProvider';
 import type { PreparedFile } from '@/media/rules';
+import { split } from './read';
 import { uploadAll } from './upload';
 
 /** People are ids everywhere here, except you: whoever is signed in is always ME, so screens can just compare. */
 export const ME = 'me';
 export type Reply = { id: string; by: string; text: string };
 export type Post = {
-  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean;
+  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[];
   itemId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
 };
 export type Rating = { by: string; n: number; text: string };
@@ -66,8 +67,8 @@ export function fromServer(front: Front): Data {
   const albums = front.albums.map((a) => ({ ...a, at: Date.parse(a.at), photos: a.photos.map((p) => ({ ...p, by: mine(p.by), at: Date.parse(p.at) })) }));
   return {
     members: front.people.filter((p) => p.here).map((p) => mine(p.id)).sort((a, b) => Number(b === ME) - Number(a === ME)),
-    posts: front.posts.map(({ plan, thingId, by, at, loves, replies, ...post }): Post => ({
-      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
+    posts: front.posts.map(({ plan, thingId, by, at, loves, helpers, replies, ...post }): Post => ({
+      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), helpers: all(helpers), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
       going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
     })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
@@ -151,6 +152,10 @@ export const answer = (room: string, post: Post, key: 'going' | 'unsure') => {
   return send(room, onPost(post.id, (p) => ({ ...p, going: toggle(p.going, key === 'going' && on), unsure: toggle(p.unsure, key === 'unsure' && on) })), () =>
     api.setRsvp(post.eventId!, on ? (key === 'going' ? 'yes' : 'maybe') : null));
 };
+export const help = (room: string, post: Post) => {
+  const on = !post.helpers.includes(ME);
+  return send(room, onPost(post.id, (p) => ({ ...p, helpers: toggle(p.helpers, on) })), () => api.offerHelp(post.id, on));
+};
 export const say = (room: string, id: string, text: string) => {
   const requestId = randomUUID();
   return send(room, onPost(id, (p) => ({ ...p, replies: [...p.replies, { id: requestId, by: ME, text }] })), () => api.addReply({ postId: id, body: text, requestId }));
@@ -181,27 +186,43 @@ const requestFor = (what: unknown) => {
 };
 const done = () => (last = { key: '', requestId: '' });
 
-export type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: PreparedFile[]; list: string; rating: number; date: string; time: string; place: string };
-/** Sends a post, with its photos first. Throws when it doesn't go through, so the words stay on the screen to try again. */
-export async function publish(room: string, input: NewPost) {
-  const { kind, title, body } = input;
-  if (kind === 'plan') {
-    const { date, time, place } = input;
-    const plan = await api.createEvent({
-      bubbleId: room, title, note: body, locationKind: 'in_person', place: place || 'Place to be decided', timeZone: deviceTimeZone(), time, dates: [date], choices: [],
-      requestId: requestFor([room, kind, title, body, date, time, place]),
-    });
-    done();
-    // The plan is made either way; answering it again is one tap.
-    await api.setRsvp(plan.id, 'yes').catch(() => undefined);
-  } else {
-    const mediaIds = await uploadAll(room, input.photos);
-    const rec = kind === 'rec' ? { list: input.list, score: input.rating } : null;
-    await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, requestId: requestFor([room, kind, title, body, mediaIds, rec]) });
-    done();
-  }
+export type NewPlan = { title: string; body: string; date: string; time: string; place: string };
+export async function makePlan(room: string, { title, body, date, time, place }: NewPlan) {
+  const plan = await api.createEvent({
+    bubbleId: room, title, note: body, locationKind: 'in_person', place: place || 'Place to be decided', timeZone: deviceTimeZone(), time, dates: [date], choices: [],
+    requestId: requestFor([room, 'plan', title, body, date, time, place]),
+  });
+  done();
+  // The plan is made either way; answering it again is one tap.
+  await api.setRsvp(plan.id, 'yes').catch(() => undefined);
   await load(room);
 }
+
+export type NewPost = { text: string; photos: PreparedFile[]; ask: boolean; rec: { thing: string; list: string; score: number } | null };
+/** Sends a post, with its photos first. Throws when it doesn't go through, so the words stay on the screen to try again. */
+export async function publish(room: string, { text, photos, ask, rec }: NewPost) {
+  const { title, body } = split(text);
+  const mediaIds = await uploadAll(room, photos);
+  const id = await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, ask, requestId: requestFor([room, text, mediaIds, rec, ask]) });
+  done();
+  await load(room);
+  const { posts, items } = slotOf(room).data ?? EMPTY;
+  const item = items.find((i) => i.id === posts.find((p) => p.id === id)?.itemId);
+  // New on a list, so there is something to undo.
+  if (item?.list && item.by === ME && item.ratings.length === 1) {
+    added = { room, id: item.id, list: item.list };
+    listeners.forEach((run) => run());
+  }
+}
+
+let added: { room: string; id: string; list: string } | null = null;
+/** What just went on a list here, until it is put away. */
+export const useAdded = (room: string) => useSyncExternalStore(listen, () => (added?.room === room ? added : null));
+export const putAway = () => {
+  added = null;
+  listeners.forEach((run) => run());
+};
+export const moveThing = (room: string, id: string, list: string) => send(room, onItem(id, (i) => ({ ...i, list })), () => api.setThingList(id, list));
 
 export async function startAlbum(room: string, title: string): Promise<string | null> {
   let id: string | null = null;
@@ -213,7 +234,6 @@ export async function startAlbum(room: string, title: string): Promise<string | 
 }
 
 export const scoreOf = (item: Item) => (item.ratings.length === 0 ? null : item.ratings.reduce((sum, r) => sum + r.n, 0) / item.ratings.length);
-export const scoreText = (item: Item) => scoreOf(item)?.toFixed(1) ?? '–';
 export const ranked = (items: Item[], list: string) => items.filter((i) => i.list === list).sort((a, b) => (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1));
 export const names = (ids: string[]) => {
   const all = [...ids].sort((a, b) => Number(b === ME) - Number(a === ME)).map(nameOf);

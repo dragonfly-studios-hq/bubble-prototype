@@ -1,77 +1,69 @@
-// One box for everything. It works out what kind of post it is as you write, and one tap changes it.
-import { toBubbleError } from '@bubble/shared';
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+// The one way to post. You just write. When you pause, it offers what fits, and nothing joins the post until you tap it.
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DateRow, TimeRow, tomorrow } from '@/events/PickerRows';
-import { readPlan, titleIdeas } from '@/events/read';
-import { toDateString } from '@/events/rules';
+import { CANDY } from '@/looks/cardLook';
 import { pickFiles } from '@/media/pick';
 import type { PreparedFile } from '@/media/rules';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Page, Pic, Slide, Tap, type Room } from './parts';
-import { headlines, kindOf, known, listOf, sortOf, thingIn, type Kind } from './read';
-import { Chip, t, useGo } from './shared';
-import { publish, useData } from './store';
+import { Five } from './Bubbles';
+import { Page, Pic, Tap, type Room } from './parts';
+import { known, listFor, nearly, read, sortOf, spotIn, type Offer } from './read';
+import { useSend } from './sending';
+import { t, useGo } from './shared';
+import { ME, nameOf, publish, useData } from './store';
+import { WritePlan } from './WritePlan';
 
 const MOST = 10;
-/** Sends something once, and stays on the page with the words still there if it doesn't go through. */
-function useSend(after: () => void) {
-  const [busy, setBusy] = useState(false);
-  async function send(work: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await work();
-    } catch (error) {
-      Alert.alert('That didn’t go through', toBubbleError(error).message);
-      setBusy(false);
-      return;
-    }
-    after();
-  }
-  return { busy, send };
+const PAUSE = 450;
+/** What is being rated. `names` is only there when it would start a list. */
+type Rating = { thing: string; n: number; list: string; names: string[]; open: boolean };
+
+/** The words as they stood the last time the person stopped typing. */
+function useSettled(text: string) {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), PAUSE);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return settled;
 }
 
-const KINDS: { key: Kind; label: string; icon: string; send: string; ask: string }[] = [
-  { key: 'tea', label: 'Tea', icon: 'cup.and.saucer', send: 'Spill it', ask: 'What’s the tea?' },
-  { key: 'rec', label: 'Rec', icon: 'star', send: 'Post', ask: 'What should everyone try?' },
-  { key: 'plan', label: 'Plan', icon: 'calendar', send: 'Post', ask: 'What’s the plan?' },
-];
+export function Write({ room, first }: { room: Room; first?: string }) {
+  const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
+  return plan === null ? <WritePost onPlan={setPlan} rating={first === 'rate'} room={room} /> : <WritePlan room={room} words={plan} />;
+}
 
-export function Write({ room, first }: { room: Room; first?: Kind }) {
+function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPlan(words: string): void }) {
   const inset = useSafeAreaInsets();
   const { back } = useGo();
-  const { items } = useData(room.id);
-  const have = [...new Set(items.map((i) => i.list))];
+  const { items, members } = useData(room.id);
+  const lists = [...new Set(items.map((i) => i.list))].filter(Boolean);
   const [text, setText] = useState('');
-  // Null means the app's own reading; anything the person picks or types stays theirs.
-  const [picked, setPicked] = useState<Kind | null>(first ?? null);
-  const [titled, setTitled] = useState<string | null>(null);
-  const [named, setNamed] = useState<string | null>(null);
-  const [filed, setFiled] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [rating, setRating] = useState(8);
-  const [date, setDate] = useState<string | null>(null);
-  const [time, setTime] = useState<string | null>(null);
-  const [place, setPlace] = useState<string | null>(null);
+  const [rate, setRate] = useState<Rating | null>(rating ? { thing: '', n: 0, list: '', names: [], open: false } : null);
+  const [ask, setAsk] = useState(false);
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
   const { busy, send } = useSend(back);
+  const people = members.filter((id) => id !== ME).map(nameOf);
+  const { offers, spot } = read(useSettled(text), items, people);
+  const left = offers.filter((offer) => !(offer === 'rate' && rate) && !(offer === 'ask' && ask));
 
-  const kind = picked ?? kindOf(text);
-  const look = KINDS.find((k) => k.key === kind)!;
-  const plan = readPlan(text, toDateString(new Date()));
-  const ideas = kind === 'plan' ? titleIdeas(text) : headlines(text);
-  const title = (titled ?? ideas[0] ?? text.trim()).trim();
-  const before = known(text, items);
-  const thing = named ?? before?.title ?? thingIn(text);
-  const list = filed ?? before?.list ?? listOf(text, have);
-  const when = { date: date ?? plan.dates[0]?.date ?? tomorrow(), time: time ?? plan.dates[0]?.time ?? '19:00', place: place ?? plan.places[0] ?? '' };
-  const ready = kind === 'rec' ? thing.trim().length > 0 && list.trim().length > 0 : title.length > 0;
-  const lists = [...new Set([list, ...have])].filter(Boolean);
+  const words = text.trim();
+  const thing = rate?.thing.trim() ?? '';
+  const list = rate?.list.trim() ?? '';
+  const ready = (words || thing) && (!rate?.n || thing);
 
+  function startRating() {
+    const item = known(text, items);
+    const found = item ? { name: item.title } : (spotIn(text, people) ?? spot);
+    const fits = item?.list ? { list: item.list, names: [] } : listFor(text, lists);
+    setRate({ thing: found?.name ?? '', n: 0, list: fits.list || (fits.names[0] ?? ''), names: fits.names, open: !fits.list && fits.names.length === 0 && lists.length > 0 });
+    // The keyboard would cover the bubbles. With no name yet, the name comes first.
+    if (found) Keyboard.dismiss();
+  }
   async function addPhotos() {
+    if (photos.length >= MOST) return Alert.alert(`${MOST} photos is the most`, 'Tap one to take it out.');
     try {
       const { files, problems } = await pickFiles(MOST - photos.length, { stills: true });
       setPhotos((now) => [...now, ...files].slice(0, MOST));
@@ -80,72 +72,108 @@ export function Write({ room, first }: { room: Room; first?: Kind }) {
       Alert.alert('We couldn’t open your photos', 'Check that bubbled can use them in Settings.');
     }
   }
+  const tap = (offer: Offer) => (offer === 'rate' ? startRating() : offer === 'ask' ? setAsk(true) : onPlan(text));
+  const post = () => void send(() => publish(room.id, { text: words || thing, photos, ask: ask && !!words, rec: rate?.n ? { thing, list, score: rate.n } : null }));
 
-  function post() {
-    const body = text.trim();
-    const head = kind === 'rec' ? thing.trim() : title;
-    void send(() => publish(room.id, { kind, title: head.slice(0, kind === 'rec' ? 80 : 120), body: body === head ? '' : body, photos: kind === 'plan' ? [] : photos, list: list.trim(), rating, ...when, place: when.place.trim() }));
-  }
+  const lit = spot && !rate?.n && text.slice(spot.at, spot.at + spot.said.length) === spot.said ? spot : null;
+  const label = { rate: ['star', 'Rate it'], ask: ['hand.raised', 'Ask everyone'], plan: ['calendar', 'Make it a plan'] } as const;
   return (
     <Page room={room}>
       <View style={[t.head, { justifyContent: 'space-between', paddingTop: inset.top + 4 }]}>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={back}><Text style={t.said}>Cancel</Text></Pressable>
         <Text numberOfLines={1} style={[t.name, { flexShrink: 1 }]}>{room.name}</Text>
-        <Tap label={busy ? 'Sending' : look.send} off={!ready || busy} onPress={post} />
+        <Tap label={busy ? 'Sending' : 'Post'} off={!ready || busy} onPress={post} />
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ gap: 22, padding: 20, paddingBottom: 40 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">
-          <TextInput accessibilityLabel={look.ask} autoFocus maxLength={2000} multiline onChangeText={setText} placeholder={look.ask} placeholderTextColor={colors.quiet} scrollEnabled={false} style={t.input} value={text} />
-          <View style={s.kinds}>
-            {KINDS.map((k) => (
-              <Pressable accessibilityRole="radio" accessibilityState={{ checked: kind === k.key }} key={k.key} onPress={() => setPicked(k.key)} style={[s.pick, kind === k.key && { backgroundColor: colors.card }]}>
-                <Icon name={k.icon} size={16} color={kind === k.key ? colors.ink : colors.quiet} /><Text style={[s.pickText, kind === k.key && { color: colors.ink }]}>{k.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {kind === 'rec' ? (
-            <View style={{ gap: 18 }}>
-              <View style={{ gap: 6 }}><Text style={t.when}>What is it?</Text><TextInput accessibilityLabel="What is it?" maxLength={80} onChangeText={setNamed} placeholder="Its name" placeholderTextColor={colors.quiet} style={s.field} value={thing} /></View>
-              <View style={{ gap: 8 }}>
-                <Text style={t.when}>{list || adding ? 'Goes in' : 'Pick a list'}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {lists.map((name) => <Chip icon={sortOf(name).icon} key={name} label={name} on={!adding && name === list} onPress={() => { setAdding(false); setFiled(name); }} />)}
-                  <Chip icon="plus" label="New list" on={adding} onPress={() => { setAdding(true); setFiled(''); }} />
-                </View>
-                {adding ? <TextInput accessibilityLabel="Name the new list" autoFocus maxLength={40} onChangeText={setFiled} placeholder="Name the list" placeholderTextColor={colors.quiet} style={s.field} value={filed ?? ''} /> : null}
-              </View>
-              <Slide onChange={setRating} theme={room.theme} value={rating} />
-            </View>
-          ) : text.trim().length > 0 ? (
-            <View>
-              <Text style={[t.when, { paddingBottom: 4 }]}>Headline</Text>
-              <TextInput accessibilityLabel="Headline" maxLength={80} onChangeText={setTitled} placeholder="Write your own" placeholderTextColor={colors.quiet} style={s.field} value={titled ?? ideas[0] ?? ''} />
-              {ideas.filter((idea) => idea !== title).map((idea) => <Pressable accessibilityRole="button" key={idea} onPress={() => setTitled(idea)} style={[t.row, t.rule]}><Text style={{ color: colors.quiet, flex: 1, fontSize: 17 }}>{idea}</Text></Pressable>)}
-            </View>
-          ) : null}
-          {kind === 'plan' ? (
-            <View style={{ gap: 4 }}>
-              <DateRow label="Day" onChange={setDate} value={when.date} />
-              <TimeRow label="Time" onChange={setTime} value={when.time} />
-              <View style={[t.row, { minHeight: 44, paddingVertical: 0 }]}><Text style={t.name}>Where</Text><TextInput accessibilityLabel="Where" maxLength={80} onChangeText={setPlace} placeholder="Your place, a bar, a park" placeholderTextColor={colors.quiet} style={{ color: colors.ink, flex: 1, fontSize: 17, height: 44, textAlign: 'right' }} value={when.place} /></View>
-            </View>
-          ) : null}
-          {kind === 'plan' ? null : (
-            <View style={{ gap: 12 }}>
-              {photos.length > 0 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{photos.map((p) => <Pressable accessibilityLabel="Take this photo out" accessibilityRole="button" key={p.uri} onPress={() => setPhotos(photos.filter((x) => x !== p))}><Pic id={p.uri} style={{ borderRadius: 14, height: 84, width: 84 }} /><View style={s.off}><Icon name="xmark" size={10} color="#ffffff" /></View></Pressable>)}</View> : null}
-              <Pressable accessibilityRole="button" disabled={photos.length >= MOST} hitSlop={8} onPress={() => void addPhotos()} style={{ alignItems: 'center', flexDirection: 'row', gap: 8, minHeight: 40 }}><Icon name="photo" size={20} color={colors.ink} /><Text style={t.said}>{photos.length >= MOST ? `${MOST} photos is the most` : 'Add photos'}</Text></Pressable>
-            </View>
-          )}
+        <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
+          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={setText} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
+            {lit ? <Text>{text.slice(0, lit.at)}<Text style={s.lit}>{lit.said}</Text>{text.slice(lit.at + lit.said.length)}</Text> : <Text>{text}</Text>}
+          </TextInput>
+          {left.length > 0 ? <View style={s.offers}>{left.map((offer) => <Tap icon={label[offer][0]} key={offer} label={label[offer][1]} onPress={() => tap(offer)} />)}</View> : null}
+          {photos.length > 0 ? <View style={s.offers}>{photos.map((p) => <Pressable accessibilityLabel="Take this photo out" accessibilityRole="button" key={p.uri} onPress={() => setPhotos(photos.filter((x) => x !== p))}><Pic id={p.uri} style={{ borderRadius: 14, height: 84, width: 84 }} /><View style={s.off}><Icon name="xmark" size={10} color="#ffffff" /></View></Pressable>)}</View> : null}
+          {rate ? <RateCard lists={lists} onChange={setRate} rate={rate} /> : null}
         </ScrollView>
+        {words || rate ? <Where asks={ask ? room.name : ''} list={rate?.n ? list : ''} missing={rate?.n && !thing ? 'Name what you’re rating' : ''} /> : null}
+        <View style={[s.tools, { paddingBottom: Math.max(12, inset.bottom - 20) }]}>
+          <Tool icon="photo" label="Photo" on={photos.length > 0} onPress={() => void addPhotos()} />
+          <Tool icon="star" label="Rate" on={!!rate} onPress={() => (rate ? setRate(null) : startRating())} />
+          <Tool icon="hand.raised" label="Ask" on={ask} onPress={() => setAsk(!ask)} />
+        </View>
       </KeyboardAvoidingView>
     </Page>
   );
 }
 
+/** Says where the post is about to go, so nothing is filed without the person knowing. */
+function Where({ asks, list, missing }: { asks: string; list: string; missing: string }) {
+  const strong = { color: colors.ink, fontWeight: '600' } as const;
+  return (
+    <Text style={s.where}>
+      {missing || <>{asks ? 'Asks everyone in ' : 'Goes to '}<Text style={strong}>{asks || 'Lately'}</Text>{list ? <>{asks ? ', and goes in ' : ' and '}<Text style={strong}>{list}</Text></> : null}</>}
+    </Text>
+  );
+}
+
+const Tool = ({ icon, label, on, onPress }: { icon: string; label: string; on: boolean; onPress(): void }) => (
+  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={({ pressed }) => [s.tool, on && { backgroundColor: colors.brand }, pressed && { opacity: 0.6 }]}>
+    <Icon name={icon} size={18} color={on ? colors.onBrand : colors.ink} /><Text style={[s.toolText, on && { color: colors.onBrand }]}>{label}</Text>
+  </Pressable>
+);
+
+function RateCard({ rate, lists, onChange }: { rate: Rating; lists: string[]; onChange(rate: Rating | null): void }) {
+  const dark = useColorScheme() === 'dark';
+  const name = useRef<ComponentRef<typeof TextInput>>(null);
+  const [unnamed] = useState(!rate.thing);
+  const set = (change: Partial<Rating>) => onChange({ ...rate, ...change });
+  const have = lists.includes(rate.list);
+  // With names to suggest, the lists it doesn't fit stay out of the way.
+  const starting = !rate.open && rate.names.length > 0;
+  const close = have ? undefined : nearly(rate.list, lists);
+  return (
+    <View style={[s.card, { backgroundColor: CANDY.list[dark ? 1 : 0] }]}>
+      <View style={s.line}>
+        <Icon name={rate.list ? sortOf(rate.list).icon : 'star'} size={20} color={colors.paperInk} />
+        <TextInput accessibilityLabel="What are you rating?" autoFocus={unnamed} maxLength={80} onChangeText={(thing) => set({ thing })} placeholder="What are you rating?" placeholderTextColor={colors.onPaper} ref={name} returnKeyType="done" style={s.name} value={rate.thing} />
+        <Pressable accessibilityLabel="Take the rating out" accessibilityRole="button" hitSlop={12} onPress={() => onChange(null)}><Icon name="xmark" size={17} color={colors.paperInk} /></Pressable>
+      </View>
+      <Five ink={colors.paperInk} onChange={(n) => { Keyboard.dismiss(); set({ n }); }} value={rate.n} />
+      {have && !rate.open ? (
+        <Pressable accessibilityHint="Shows your other lists" accessibilityRole="button" hitSlop={8} onPress={() => set({ open: true })} style={s.in}><Text style={s.inText}>In <Text style={{ fontWeight: '700' }}>{rate.list}</Text></Text><Icon name="chevron.down" size={11} color={colors.paperInk} /></Pressable>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Text style={s.inText}>{rate.open ? 'Which list?' : starting || lists.length === 0 ? 'Start a list for it' : 'Start a list for it, or pick one'}</Text>
+          {rate.open ? null : <TextInput accessibilityLabel="Name the list" maxLength={40} onChangeText={(list) => set({ list })} placeholder="Name the list" placeholderTextColor={colors.onPaper} returnKeyType="done" style={s.field} value={rate.list} />}
+          {close ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => set({ list: close })}><Text style={s.inText}>You already have <Text style={{ fontWeight: '700', textDecorationLine: 'underline' }}>{close}</Text></Text></Pressable> : null}
+          <View style={s.offers}>
+            {(starting ? rate.names.slice(0, 2) : lists).filter((x) => x !== close && (rate.open || x !== rate.list)).map((x) => <Choice key={x} label={x} on={rate.list === x} onPress={() => set({ list: x, open: false })} />)}
+            {starting && lists.length > 0 ? <Choice label="Another list" on={false} onPress={() => set({ open: true })} /> : null}
+            {rate.open ? <Choice label="New list" on={false} onPress={() => set({ list: rate.names[0] ?? '', open: false })} /> : null}
+            <Choice label="No list" on={!rate.list} onPress={() => set({ list: '', open: false })} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const Choice = ({ label, on, onPress }: { label: string; on: boolean; onPress(): void }) => (
+  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.choice, on && { backgroundColor: colors.paperInk }]}><Text style={[s.toolText, { color: on ? colors.onPaperInk : colors.paperInk }]}>{label}</Text></Pressable>
+);
+
 const s = StyleSheet.create({
-  kinds: { backgroundColor: colors.wash, borderRadius: 18, flexDirection: 'row', padding: 4 },
-  pick: { alignItems: 'center', borderRadius: 14, flex: 1, flexDirection: 'row', gap: 7, height: 42, justifyContent: 'center' },
-  pickText: { color: colors.quiet, fontSize: 16, fontWeight: '600' },
-  field: { color: colors.ink, fontSize: 21, fontWeight: '700', letterSpacing: -0.3, minHeight: 44, paddingVertical: 6 },
+  words: { color: colors.ink, fontSize: 28, fontWeight: '600', letterSpacing: -0.7, lineHeight: 35, minHeight: 40, padding: 0 },
+  lit: { backgroundColor: colors.mark },
+  offers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   off: { alignItems: 'center', backgroundColor: 'rgba(14,11,17,0.65)', borderRadius: 10, height: 20, justifyContent: 'center', position: 'absolute', right: 5, top: 5, width: 20 },
+  where: { color: colors.quiet, fontSize: 14, paddingBottom: 10, paddingHorizontal: 20, textAlign: 'center' },
+  tools: { flexDirection: 'row', gap: 8, paddingHorizontal: 14 },
+  tool: { alignItems: 'center', backgroundColor: colors.card, borderRadius: 23, flex: 1, flexDirection: 'row', gap: 8, height: 46, justifyContent: 'center' },
+  toolText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  card: { borderRadius: 28, gap: 16, padding: 18 },
+  line: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  name: { color: colors.paperInk, flex: 1, fontSize: 23, fontWeight: '700', letterSpacing: -0.5, minHeight: 36, padding: 0 },
+  in: { alignItems: 'center', alignSelf: 'center', flexDirection: 'row', gap: 6 },
+  inText: { color: colors.paperInk, fontSize: 15 },
+  field: { backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 16, color: colors.paperInk, fontSize: 19, fontWeight: '700', height: 50, letterSpacing: -0.3, paddingHorizontal: 15 },
+  choice: { backgroundColor: colors.veil, borderRadius: 20, height: 40, justifyContent: 'center', paddingHorizontal: 15 },
 });

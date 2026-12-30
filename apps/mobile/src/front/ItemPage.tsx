@@ -1,4 +1,4 @@
-// One thing on a list. Everyone who has tried it slides once, and the score is all of them together.
+// One thing on a list. Everyone who has tried it rates it once, and the score is all of them together.
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -7,10 +7,11 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme';
 import { Glass, GlassButton } from './Glass';
-import { Page, Pic, Slide, Tap, Who, wordFor, type Room } from './parts';
+import { Five, Rated, Score, wordFor } from './Bubbles';
+import { Page, Pic, Tap, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { Back, None, t, useGo, type Params } from './shared';
-import { ME, nameOf, names, ranked, rate, scoreText, useData, want } from './store';
+import { ME, nameOf, names, ranked, rate, scoreOf, useData, want } from './store';
 
 export function ItemPage({ room, id }: { room: Room; id: string }) {
   const inset = useSafeAreaInsets();
@@ -20,7 +21,7 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
   const mine = item?.ratings.find((r) => r.by === ME);
   const asked = useLocalSearchParams<Params>().k === 'rate';
   const [rating, setRating] = useState(asked);
-  const [value, setValue] = useState(mine?.n ?? 8);
+  const [value, setValue] = useState(mine?.n ?? 0);
   const [text, setText] = useState(mine?.text ?? '');
   if (!item) return <Page room={room}><View style={{ paddingHorizontal: 18, paddingTop: inset.top + 4 }}><Back onPress={back} /></View><None title="It’s gone" text="Somebody took this off the list." /></Page>;
   const others = item.ratings.filter((r) => r.by !== item.by).map((r) => r.by);
@@ -39,18 +40,18 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
           {item.photo ? <Pic id={item.photo} style={{ height: 330, width: '100%' }} /> : <View style={{ height: 44 }} />}
           <View style={{ paddingHorizontal: 20 }}>
             <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 16, paddingTop: 20 }}>
-              <View style={{ flex: 1, gap: 4 }}><Text style={t.when}>No. {place} in {item.list}</Text><Text style={t.big}>{item.title}</Text></View>
-              <Text style={t.huge}>{scoreText(item)}</Text>
+              <View style={{ flex: 1, gap: 4 }}>{item.list ? <Text style={t.when}>No. {place} in {item.list}</Text> : null}<Text style={t.big}>{item.title}</Text></View>
+              <Score n={scoreOf(item)} size={50} />
             </View>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10, paddingBottom: 12, paddingTop: 20 }}>
               {item.by ? <Who id={item.by} size={30} /> : null}
-              <Text style={t.said}><Text style={{ fontWeight: '700' }}>{item.by === ME ? 'Your find.' : item.by ? `${nameOf(item.by)}’s find.` : 'On the list.'}</Text> {others.length > 0 ? `${names(others)} rated it too.` : 'Nobody else has rated it yet.'}</Text>
+              <Text style={t.said}><Text style={{ fontWeight: '700' }}>{item.by === ME ? 'Your find.' : item.by ? `${nameOf(item.by)}’s find.` : 'In this bubble.'}</Text> {others.length > 0 ? `${names(others)} rated it too.` : 'Nobody else has rated it yet.'}</Text>
             </View>
             {item.ratings.map((r, i) => (
               <View key={r.by} style={[t.row, i > 0 && t.rule, { paddingVertical: 14 }]}>
                 <Who id={r.by} size={36} />
                 <View style={{ flex: 1, gap: 2 }}><Text style={t.name}>{nameOf(r.by)}</Text><Text style={t.said}>{r.text || wordFor(r.n)}</Text></View>
-                <Text style={t.score}>{r.n.toFixed(1)}</Text>
+                <Rated n={r.n} />
               </View>
             ))}
             {item.want.length > 0 ? <Text style={[t.when, { paddingTop: 12 }]}>{names(item.want)} {item.want.length === 1 && !wanted ? 'wants' : 'want'} to</Text> : null}
@@ -70,12 +71,12 @@ export function ItemPage({ room, id }: { room: Room; id: string }) {
         <View style={{ marginBottom: Math.max(12, inset.bottom - 8), marginHorizontal: 12 }}>
           {rating ? (
             <Glass style={{ borderRadius: 32, gap: 12, padding: 18 }}>
-              <Slide onChange={setValue} theme={room.theme} value={value} />
+              <Five onChange={setValue} value={value} />
               <TextInput accessibilityLabel="Say why" maxLength={200} onChangeText={setText} placeholder="Say why, if you like" placeholderTextColor={colors.ink} style={{ color: colors.ink, fontSize: 17, minHeight: 40 }} value={text} />
-              <Tap label={mine ? 'Update my rating' : 'Add my rating'} onPress={save} />
+              <Tap label={mine ? 'Update my rating' : 'Add my rating'} off={value === 0} onPress={save} />
             </Glass>
           ) : mine ? (
-            <GlassButton icon="checkmark" label={`You gave it ${mine.n.toFixed(1)}`} onPress={() => setRating(true)} size={52} text={`You gave it ${mine.n.toFixed(1)}`} />
+            <GlassButton icon="checkmark" label={`You gave it ${mine.n} of 5`} onPress={() => setRating(true)} size={52} text={`You gave it ${mine.n} of 5`} />
           ) : (
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Pressable accessibilityRole="button" onPress={() => setRating(true)} style={({ pressed }) => [{ alignItems: 'center', backgroundColor: colors.brand, borderRadius: 26, flex: 1, height: 52, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}><Text style={{ color: colors.onBrand, fontSize: 17, fontWeight: '600' }}>{sortOf(item.list).done}</Text></Pressable>

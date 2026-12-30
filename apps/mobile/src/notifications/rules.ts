@@ -140,6 +140,8 @@ export function describeNotification(n: Notification): NotificationLine {
         detail: 'Drop them in the album',
         href: n.event ? { pathname: '/album/[eventId]', params: { eventId: n.event.id } } : '/',
       };
+    case 'offer':
+      return { title: `${who(n)} can help`, detail: bubbleName(n), href: toPost(n) };
     case 'photos': {
       const count = Number(n.detail) || 1;
       return {

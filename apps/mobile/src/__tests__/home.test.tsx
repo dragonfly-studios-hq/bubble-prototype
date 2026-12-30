@@ -183,7 +183,7 @@ describe('home screen', () => {
 
   it('shows the newest thing in any of your bubbles, and opens it there', async () => {
     mockApi.getHome.mockResolvedValue(home());
-    mockApi.getFrontCards.mockResolvedValue({ memories: [], latest: [{ bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null } }] });
+    mockApi.getFrontCards.mockResolvedValue({ memories: [], latest: [{ bubbleId: B1, name: 'Grace', photo: null, score: null, post: { id: C1, kind: 'tea', by: E1, at: new Date().toISOString(), title: 'I got the job!!', body: '', photos: [], thingId: null, asks: false, helpers: [], canRemove: false, loves: [], replies: [], plan: null } }] });
     render(<Landing />);
     fireEvent.press(await screen.findByText('I got the job!!'));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B1, s: 'post', x: C1 } });

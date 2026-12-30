@@ -822,8 +822,8 @@ export function createApi(client: RpcClient) {
     getFront: async (bubbleId: string) => call('get_front', { p_bubble: parseInput(z.guid(), bubbleId) }, s.front),
     /** For the main page: the latest from all your bubbles, and photos from a while ago. */
     getFrontCards: async () => call('get_front_cards', {}, s.frontCards),
-    /** Tea, or a rec when it has a list and a score. Pass the same requestId when retrying. Returns the post's id. */
-    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { list: string; score: number } | null; requestId: string }) =>
+    /** Any post. With `rec` it also gives one to five bubbles to a thing, on a list or on none; `ask` lets people say they can help. Pass the same requestId when retrying. Returns the post's id. */
+    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { thing: string; list: string; score: number } | null; ask?: boolean; requestId: string }) =>
       call(
         'post_to_front',
         {
@@ -832,12 +832,17 @@ export function createApi(client: RpcClient) {
           p_body: input.body,
           p_request: parseInput(s.requestId, input.requestId),
           p_media: parseInput(z.array(z.guid()).max(s.FRONT_PHOTOS), input.mediaIds),
-          ...(input.rec ? { p_list: input.rec.list, p_score: input.rec.score } : {}),
+          ...(input.rec ? { p_thing: input.rec.thing, p_list: input.rec.list, p_score: input.rec.score } : {}),
+          ...(input.ask ? { p_ask: true } : {}),
         },
         z.guid(),
       ),
     scoreThing: async (thingId: string, score: number, words: string) =>
       call('score_thing', { p_thing: parseInput(z.guid(), thingId), p_score: score, p_words: words }, done),
+    /** Says you can help with what a post asks for, or takes it back. */
+    offerHelp: async (postId: string, on: boolean) => call('offer_help', { p_post: parseInput(z.guid(), postId), p_on: on }, done),
+    /** Moves something you added to another list, or off all of them with an empty name. */
+    setThingList: async (thingId: string, list: string) => call('set_thing_list', { p_thing: parseInput(z.guid(), thingId), p_list: list }, done),
     wantThing: async (thingId: string, on: boolean) => call('want_thing', { p_thing: parseInput(z.guid(), thingId), p_on: on }, done),
     /** An album for something that was never a plan here. Returns its id, which works like any gathering's. */
     startAlbum: async (input: { bubbleId: string; title: string; timeZone: string; requestId: string }) =>

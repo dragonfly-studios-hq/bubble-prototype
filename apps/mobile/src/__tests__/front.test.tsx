@@ -9,7 +9,7 @@ import { api, media } from '@/lib/supabase';
 import type { PreparedFile } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), writeLore: jest.fn() },
+  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
 }));
 const mockPush = jest.fn();
@@ -44,7 +44,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `11111111-1111-4111-8111-${S
 
 const mockApi = jest.mocked(api);
 const mockMedia = jest.mocked(media);
-const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, canRemove: false, loves: [], replies: [], plan: null, ...over });
+const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, asks: false, helpers: [], canRemove: false, loves: [], replies: [], plan: null, ...over });
 const front = (over: Partial<Front> = {}): Front => ({ people: [{ id: ANA, name: 'Ana', here: true }, { id: BOB, name: 'Bob', here: true }], posts: [], things: [], albums: [], lines: [], ...over });
 
 beforeEach(() => {
@@ -61,11 +61,11 @@ describe('what the server sends', () => {
     await screen.findByText('Nothing yet');
     const photo = (n: number, by: string, at: string) => ({ id: `${POST}${n}`, path: `p${n}`, contentType: 'image/jpeg' as const, byteSize: 1, durationMs: null, width: 1, height: 1, by, at });
     const data = fromServer(front({
-      things: [{ id: THING, list: 'Movies', title: 'Past Lives', by: BOB, photo: null, scores: [{ by: ANA, n: 9, text: '' }, { by: BOB, n: 8, text: '' }], wants: [] }],
+      things: [{ id: THING, list: 'Movies', title: 'Past Lives', by: BOB, photo: null, scores: [{ by: ANA, n: 5, text: '' }, { by: BOB, n: 4, text: '' }], wants: [] }],
       albums: [{ id: EVENT, title: 'Big Sur', at: '2030-01-01T12:00:00Z', canRename: true, photos: [photo(1, ANA, '2030-01-02T12:00:00Z'), photo(2, ANA, '2030-01-02T12:05:00Z'), photo(3, BOB, '2030-01-02T12:00:00Z')] }],
     }));
     expect(data.members).toEqual([ME, BOB]);
-    expect(scoreOf(data.items[0]!)).toBe(8.5);
+    expect(scoreOf(data.items[0]!)).toBe(4.5);
     expect(ranked(data.items, 'Movies')).toHaveLength(1);
     expect(data.posts).toEqual([]);
     expect(data.albums[0]!.photos.map((p) => p.by)).toEqual([ME, ME, BOB]);
@@ -94,6 +94,17 @@ describe('the page', () => {
     alert.mockRestore();
   });
 
+  it('lets others say they can help', async () => {
+    const ask = (helpers: string[]) => tea({ title: 'Does anyone have a ladder?', asks: true, helpers });
+    mockApi.getFront.mockResolvedValueOnce(front({ posts: [ask([])] })).mockResolvedValue(front({ posts: [ask([ANA])] }));
+    mockApi.offerHelp.mockResolvedValue(undefined as never);
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('I can help'));
+    expect(await screen.findByText('You’re helping')).toBeTruthy();
+    await waitFor(() => expect(mockApi.offerHelp).toHaveBeenCalledWith(POST, true));
+    await act(async () => undefined);
+  });
+
   it('answers a plan, and a second tap takes the answer back', async () => {
     const plan = (going: string[]) => tea({ id: PLAN, kind: 'plan', title: 'Dumplings', plan: { eventId: EVENT, date: '2099-01-02', time: '20:00', place: 'Bob’s', going, unsure: [] } });
     mockApi.getFront.mockResolvedValueOnce(front({ posts: [plan([])] })).mockResolvedValue(front({ posts: [plan([ANA])] }));
@@ -110,19 +121,50 @@ describe('the page', () => {
 describe('writing', () => {
   it('keeps the words on the screen when a post fails, and sends the same request the second time', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    mockParams = { id: B, s: 'write', k: 'tea' };
+    mockParams = { id: B, s: 'write' };
     mockApi.postToFront.mockRejectedValueOnce(new Error('Network request failed')).mockResolvedValueOnce(POST);
     render(<FrontScreen />);
-    fireEvent.changeText(await screen.findByLabelText('What’s the tea?'), 'I got the job');
-    fireEvent.press(screen.getByText('Spill it'));
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'I got the job');
+    fireEvent.press(screen.getByText('Post'));
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(mockBack).not.toHaveBeenCalled();
-    fireEvent.press(await screen.findByText('Spill it'));
+    fireEvent.press(await screen.findByText('Post'));
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
     const [first, second] = mockApi.postToFront.mock.calls;
     expect(second![0]).toEqual(first![0]);
     expect(first![0]).toMatchObject({ bubbleId: B, headline: 'I got the job', body: '', rec: null });
     alert.mockRestore();
+  });
+
+  it('offers to rate what it spots, and files nothing until somebody does', async () => {
+    mockParams = { id: B, s: 'write' };
+    const thing = { id: THING, list: 'Food', title: 'Din Tai Fung', by: ANA, photo: null, scores: [{ by: ANA, n: 4, text: '' }], wants: [] };
+    mockApi.getFront.mockResolvedValueOnce(front()).mockResolvedValue(front({ posts: [tea({ by: ANA, kind: 'rec', title: 'We had dinner at din tai fung', thingId: THING })], things: [thing] }));
+    mockApi.postToFront.mockResolvedValue(POST);
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'We had dinner at din tai fung');
+    fireEvent.press(await screen.findByText('Rate it'));
+    expect(screen.getByLabelText('What are you rating?').props.value).toBe('Din Tai Fung');
+    expect(screen.getByLabelText('Name the list').props.value).toBe('Food');
+    expect(screen.queryByText(/and Food/)).toBeNull();
+    const bubbles = screen.getByLabelText('Your rating');
+    for (let n = 0; n < 4; n += 1) fireEvent(bubbles, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(screen.getByText('Really good')).toBeTruthy();
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ headline: 'We had dinner at din tai fung', ask: false, rec: { thing: 'Din Tai Fung', list: 'Food', score: 4 } }));
+  });
+
+  it('asks everyone, and leaves the rating out when no bubble was tapped', async () => {
+    mockParams = { id: B, s: 'write' };
+    mockApi.postToFront.mockResolvedValue(POST);
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'Is Lucali worth it?');
+    fireEvent.press(await screen.findByText('Ask everyone'));
+    fireEvent.press(screen.getByText('Rate it'));
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ ask: true, rec: null })));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });
 
   it('makes a real plan and puts you down as going, even with no place yet', async () => {

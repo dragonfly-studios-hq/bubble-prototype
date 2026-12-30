@@ -22,6 +22,8 @@ export const colors = {
   card: pair('#ffffff', DARK.card),
   /** A step away from the card: chosen rows, quiet buttons, empty pictures. */
   wash: pair('#ece8f0', DARK.wash),
+  /** Behind words the app has noticed. */
+  mark: pair('#dccfff', '#3f62a6'),
   /** A quiet button on a bubble's card. */
   veil: 'rgba(23, 19, 27, 0.09)',
   /** Words and main buttons on a candy card. Button words are `onPaperInk`. */
