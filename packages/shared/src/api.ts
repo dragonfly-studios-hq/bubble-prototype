@@ -386,8 +386,8 @@ export function createApi(client: RpcClient) {
     deleteChatMessage: async (messageId: string) => {
       await call('delete_chat_message', { p_message: parseInput(z.guid(), messageId) }, done);
     },
-    setChatReaction: async (messageId: string, reaction: s.ReactionKey, on: boolean) =>
-      call('set_chat_reaction', { p_message: parseInput(z.guid(), messageId), p_reaction: parseInput(s.reactionKey, reaction), p_on: on }, s.reactions),
+    setChatReaction: async (messageId: string, reaction: s.ChatReactionKey, on: boolean) =>
+      call('set_chat_reaction', { p_message: parseInput(z.guid(), messageId), p_reaction: parseInput(s.chatReactionKey, reaction), p_on: on }, s.reactions),
     /** Everything on a bubble's List, best first in each part. */
     getList: async (bubbleId: string) => call('get_list', { p_bubble: parseInput(z.guid(), bubbleId) }, s.listItems),
     /** Retrying with the same requestId adds it once. */

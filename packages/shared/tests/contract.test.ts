@@ -1188,6 +1188,12 @@ describe('Group chat and looks against the real migration', () => {
     const answer = await guest.sendChat({ bubbleId: club, body: 'ramen', replyToId: first.id, requestId: newRequestId() });
     expect(answer.replyTo).toEqual({ id: first.id, senderName: 'Alice', excerpt: 'ok where are we eating' });
     expect(await host.setChatReaction(answer.id, 'love', true)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
+    expect(await host.setChatReaction(answer.id, 'lets_go', true)).toEqual([{ reaction: 'lets_go', count: 1, mine: true }, { reaction: 'love', count: 1, mine: true }]);
+    expect(await code(host.setChatReaction(answer.id, 'lets go' as never, true))).toBe('invalid_input');
+    expect(await host.setChatReaction(answer.id, 'lets_go', false)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
+    expect(await host.setChatReaction(answer.id, '🔥', true)).toContainEqual({ reaction: '🔥', count: 1, mine: true });
+    expect(await code(host.setChatReaction(answer.id, 'ok 🔥', true))).toBe('invalid_input');
+    expect(await host.setChatReaction(answer.id, '🔥', false)).toEqual([{ reaction: 'love', count: 1, mine: true }]);
     const page = await host.getChat(club, { limit: 1 });
     expect(page).toMatchObject({ newestSeq: answer.seq, nextBefore: null, messages: [{ id: first.id, thread: { count: 1, people: [{ displayName: answer.senderName }] } }] });
     expect(await host.getThread(answer.id)).toMatchObject({ rootId: first.id, bubbleId: club, messages: [{ id: first.id }, { id: answer.id, threadId: first.id }] });
