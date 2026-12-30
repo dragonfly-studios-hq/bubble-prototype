@@ -700,6 +700,10 @@ export function createApi(client: RpcClient) {
     /** Returns every bubble you have muted. */
     setMute: async (bubbleId: string, muted: boolean) =>
       call('set_mute', { p_bubble: parseInput(z.guid(), bubbleId), p_muted: muted }, s.mutedBubbles),
+    /** Mutes for 1–720 hours, or until you turn it back on when `hours` is null. */
+    muteBubble: async (bubbleId: string, hours: number | null) =>
+      call('mute_bubble', { p_bubble: parseInput(z.guid(), bubbleId), p_hours: parseInput(z.number().int().min(1).max(720).nullable(), hours) }, s.muteState),
+    getMute: async (bubbleId: string) => call('get_mute', { p_bubble: parseInput(z.guid(), bubbleId) }, s.muteState),
     /** Your pending request to delete your account, or null. */
     getAccountDeletion: async () => call('get_account_deletion', {}, s.accountDeletion),
     /** Starts a seven day grace period; asking again keeps the original date. */

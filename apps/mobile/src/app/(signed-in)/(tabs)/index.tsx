@@ -23,6 +23,7 @@ import { useMerges } from '@/merges/useMerges';
 import { unreadNotificationsLabel } from '@/notifications/rules';
 import { useUnreadNotifications } from '@/notifications/useNotifications';
 import { api } from '@/lib/supabase';
+import { chooseMute } from '@/safety/chooseMute';
 import { colors } from '@/theme';
 import { Backdrop } from '@/ui/Backdrop';
 import { Button } from '@/ui/Button';
@@ -105,16 +106,21 @@ export default function Home() {
     ActionSheetIOS.showActionSheetWithOptions({ title: bubble.name, ...sheet }, (index) => {
       const action = actions[index];
       if (action === 'pin') void togglePin(id, !pinned);
-      if (action === 'mute') void toggleMute(id, !muted);
+      if (action === 'mute') {
+        if (muted) void toggleMute(id, false);
+        else chooseMute((hours) => void toggleMute(id, hours));
+      }
       if (action === 'leave') leave(id);
     });
   }
 
-  async function toggleMute(id: string, mute: boolean) {
+  /** `hours` is how long to mute for (null for until turned back on), or false to turn alerts back on. */
+  async function toggleMute(id: string, hours: number | null | false) {
     try {
-      await api.setMute(id, mute);
+      if (hours === false) await api.setMute(id, false);
+      else await api.muteBubble(id, hours);
     } catch (error) {
-      Alert.alert(mute ? 'Couldn’t mute it' : 'Couldn’t unmute it', toBubbleError(error).message);
+      Alert.alert(hours === false ? 'Couldn’t unmute it' : 'Couldn’t mute it', toBubbleError(error).message);
     }
   }
 

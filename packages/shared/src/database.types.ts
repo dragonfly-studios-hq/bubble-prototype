@@ -434,6 +434,12 @@ export type Database = {
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
                            },
+"mute_bubble":
+{ Args: { "p_bubble": string,"p_hours": number | null }; Returns: Json
+                           },
+"get_mute":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "set_mute":
 { Args: { "p_bubble": string,"p_muted": boolean }; Returns: Json
                            },

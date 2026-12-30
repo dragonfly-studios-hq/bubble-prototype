@@ -78,6 +78,7 @@ export type {
   Lore,
   LoreCursor,
   AccountDeletion,
+  MuteState,
   Notification,
   NotificationKind,
   NotificationList,

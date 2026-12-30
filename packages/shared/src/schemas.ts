@@ -1187,6 +1187,9 @@ export const reportList = z.array(report);
 export const reportAction = z.enum(['remove', 'dismiss']);
 /** Bubbles you have muted. A muted bubble sends no push alerts; its notifications still appear in your inbox. */
 export const mutedBubbles = z.array(id);
+/** Whether one bubble is muted right now. `until` is null when the mute lasts until you turn it back on. */
+export const muteState = z.object({ muted: z.boolean(), until: timestamp.nullable() });
+export type MuteState = z.infer<typeof muteState>;
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
