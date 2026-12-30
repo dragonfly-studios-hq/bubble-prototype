@@ -21,7 +21,13 @@ const blocked = { userId: '44444444-4444-4444-8444-444444444444', displayName: '
 beforeEach(() => {
   jest.clearAllMocks();
   mockApi.listContacts.mockResolvedValue([mary, cara, blocked]);
+  mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token: 'tok', expiresAt: '2030-01-01T00:00:00Z' });
 });
+
+// Every new bubble gets an invite link, so the hand-over screen always comes before the bubble opens.
+const finish = async () => {
+  fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+};
 
 const pressCreate = () => fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
@@ -64,7 +70,8 @@ describe('CreateBubble', () => {
     pressCreate();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-9' } }));
+    await finish();
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-9' } });
     const ids = mockApi.createBubble.mock.calls.map(([input]) => input.requestId);
     expect(ids).toEqual(['11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111']);
     expect(mockRefresh).toHaveBeenCalled();
@@ -83,7 +90,8 @@ describe('CreateBubble', () => {
     type('Description', 'Hiking friends who love a Saturday trail');
     fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    await finish();
+    expect(mockReplace).toHaveBeenCalled();
     expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail', vibe: 'chill' }));
   });
 
@@ -94,7 +102,8 @@ describe('CreateBubble', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
     fireEvent.press(screen.getByRole('button', { name: 'Society' }));
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    await finish();
+    expect(mockReplace).toHaveBeenCalled();
     expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ vibe: 'society' }));
   });
 
@@ -148,10 +157,11 @@ describe('CreateBubble', () => {
     expect(screen.queryByLabelText('Invite Cara')).toBeNull();
     await nameYourBubble('Brunch');
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-1' } }));
+    await finish();
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: 'b-1' } });
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(1);
     expect(mockApi.inviteConnection).toHaveBeenCalledWith('b-1', cara.userId);
-    expect(mockApi.createInviteLink).not.toHaveBeenCalled();
+    expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
   });
 
   it('removes a pinned person with a tap', async () => {
@@ -161,11 +171,10 @@ describe('CreateBubble', () => {
     expect(screen.queryByLabelText('Remove Mary')).toBeNull();
   });
 
-  it('makes an invite link when asked and hands it over before opening the bubble', async () => {
+  it('makes an invite link without being asked and hands it over before opening the bubble', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
-    mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token: 'tok', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
-    fireEvent(screen.getByLabelText('Invite link'), 'valueChange', true);
+    expect(screen.queryByLabelText('Invite link')).toBeNull();
     await nameYourBubble('Brunch');
     pressCreate();
     expect(await screen.findByText('Your bubble is ready')).toBeTruthy();

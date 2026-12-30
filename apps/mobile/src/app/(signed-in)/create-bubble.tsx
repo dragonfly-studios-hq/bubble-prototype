@@ -2,7 +2,7 @@ import { schemas, toBubbleError, type BubbleVibe, type Contact } from '@bubble/s
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -29,7 +29,7 @@ type Outcome = { bubbleId: string; invited: number; failed: Failed[]; token: str
 // Someone who already has the invitation, or is already in, needs no second attempt.
 const alreadyDone = (code: string) => code === 'already_invited' || code === 'already_member';
 
-/** Invites each person and, when asked, makes one link. Each part reports on its own, so a failure never undoes the rest. */
+/** Invites each person and, unless the link is already made, makes one. Each part reports on its own, so a failure never undoes the rest. */
 async function invite(bubbleId: string, people: Contact[], wantLink: boolean): Promise<Omit<Outcome, 'bubbleId'>> {
   const failed: Failed[] = [];
   let invited = 0;
@@ -65,7 +65,6 @@ export default function CreateBubble() {
   const [name, setName] = useState('');
   const [writing, setWriting] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, Contact>>(new Map());
-  const [wantLink, setWantLink] = useState(false);
   const [vibe, setVibe] = useState<BubbleVibe>('chill');
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -94,7 +93,7 @@ export default function CreateBubble() {
     setFieldProblem(null);
     await action.run(async () => {
       const { bubbleId } = await api.createBubble(parsed.data);
-      const sent = await invite(bubbleId, [...chosen.values()], wantLink);
+      const sent = await invite(bubbleId, [...chosen.values()], true);
       await refresh();
       if (sent.failed.length === 0 && !sent.token && !sent.linkProblem) {
         router.replace({ pathname: '/feed/[id]', params: { id: bubbleId } });
@@ -253,11 +252,6 @@ export default function CreateBubble() {
             </View>
           </View>
 
-          <View style={styles.linkRow}>
-            <Text style={styles.linkTitle}>Invite link</Text>
-            <Switch accessibilityLabel="Invite link" onValueChange={setWantLink} trackColor={{ true: colors.brand }} value={wantLink} />
-          </View>
-
           {problem ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {problem}
@@ -267,7 +261,7 @@ export default function CreateBubble() {
       </KeyboardAvoidingView>
       {/* Outside the keyboard's view, so the names have the room while you type. */}
       <View style={styles.footer}>
-        <Text style={styles.note}>You’ll be its first host. Invitations go out when you create it.</Text>
+        <Text style={styles.note}>You’ll be its first host. An invite link is made for you.</Text>
         <Button label="Create bubble" busy={action.busy} onPress={submit} />
       </View>
     </SafeAreaView>
@@ -314,7 +308,6 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.canvas },
   dim: { opacity: 0.7 },
   ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
-  linkRow: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
   vibes: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, gap: 12, padding: 16 },
   vibeRow: { flexDirection: 'row', gap: 10 },
