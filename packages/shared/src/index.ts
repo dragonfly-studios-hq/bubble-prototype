@@ -79,6 +79,7 @@ export type {
   LoreCursor,
   AccountDeletion,
   MuteState,
+  FizzCard,
   Notification,
   NotificationKind,
   NotificationList,

@@ -1227,6 +1227,20 @@ describe('Group chat and looks against the real migration', () => {
     expect(await guest.removeNudge(nudge!.id)).toEqual([]);
   });
 
+  it('shows Fizz’s birthday card to everyone in the bubble, and not when the birthday is hidden', async () => {
+    expect(await host.listBubbleCards(club)).toEqual([]);
+    await guest.setBirthday({ month: 7, day: 14 });
+    await db.query("select bubble_private.post_birthday_cards('2027-07-14 10:00+00')");
+    const [card] = await host.listBubbleCards(club);
+    expect(card).toMatchObject({ kind: 'birthday', subjectId: uid(2), message: { senderName: 'Fizz' } });
+    expect(card!.message.body).toMatch(/birthday/);
+    expect((await guest.listBubbleCards(club))).toHaveLength(1);
+    expect(await code(outsider.listBubbleCards(club))).toBe('not_found');
+    await guest.setBirthday(null);
+    await db.query("select bubble_private.post_birthday_cards('2028-07-14 10:00+00')");
+    expect(await host.listBubbleCards(club)).toHaveLength(1);
+  });
+
   it('keeps outsiders out and sends reports to hosts', async () => {
     expect(await code(outsider.getChat(club))).toBe('not_found');
     expect(await code(outsider.sendChat({ bubbleId: club, body: 'hi', requestId: newRequestId() }))).toBe('not_found');

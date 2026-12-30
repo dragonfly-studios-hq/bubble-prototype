@@ -275,6 +275,9 @@ export type Database = {
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"list_bubble_cards":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
                            },
