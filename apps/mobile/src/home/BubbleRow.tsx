@@ -8,11 +8,11 @@ import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 
-type Props = { bubbles: Bubble[]; activity: Map<string, BubbleActivity>; pinnedIds: string[]; onOpen(id: string): void; onHold(id: string): void };
+type Props = { bubbles: Bubble[]; activity: Map<string, BubbleActivity>; pinnedIds: string[]; onOpen(id: string): void; onHold(id: string): void | Promise<void> };
 
 const SIZE = 92;
 
-/** Your bubbles in one row, scrolling sideways when there are more than fit. A dot says something is new, and holding one pins it to the front. */
+/** Your bubbles in one row, scrolling sideways when there are more than fit. A dot says something is new, and holding one offers to pin, mute or leave it. */
 export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Props) {
   return (
     <ScrollView
@@ -29,9 +29,9 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={count > 0 ? `Open ${bubble.name}, ${count} new` : `Open ${bubble.name}`}
-              accessibilityHint="Hold to pin or unpin"
+              accessibilityHint="Hold for more options"
               accessibilityState={{ selected: pinned }}
-              accessibilityActions={[{ name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the front' }]}
+              accessibilityActions={[{ name: 'longpress', label: 'Pin, mute or leave' }]}
               onAccessibilityAction={() => onHold(bubble.id)}
               onLongPress={() => onHold(bubble.id)}
               onPress={() => onOpen(bubble.id)}
