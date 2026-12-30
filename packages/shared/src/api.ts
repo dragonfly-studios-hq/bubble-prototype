@@ -1110,3 +1110,29 @@ export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type AgentApi = ReturnType<typeof createAgentApi>;
+
+/** AI-written questions for a question game, through the game-questions function. Only hosts and co-hosts get any. */
+export function createGameQuestionsApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke(body: Record<string, unknown>) {
+    let response;
+    try {
+      response = await client.functions.invoke('game-questions', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = s.gameQuestionsReply.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from game-questions.');
+    return parsed.data;
+  }
+  return {
+    /** False until the service has a key and is switched on. */
+    isOn: async () => (await invoke({ action: 'status' })).available,
+    /** Queues a few new questions on the game's theme. Resolves to how many were added, or null when the service is off. */
+    write: async (gameId: string): Promise<number | null> => {
+      const reply = await invoke({ gameId: parseInput(z.guid(), gameId) });
+      return reply.available ? (reply.added ?? 0) : null;
+    },
+  };
+}
+export type GameQuestionsApi = ReturnType<typeof createGameQuestionsApi>;

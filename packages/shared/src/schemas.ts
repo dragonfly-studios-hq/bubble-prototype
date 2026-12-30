@@ -162,6 +162,7 @@ export const agentStep = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
 ]);
 export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });
+export const gameQuestionsReply = z.object({ available: z.boolean(), added: z.number().int().min(0).optional() });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
