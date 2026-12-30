@@ -8,6 +8,7 @@ import { themeOf } from '@/looks/looks';
 import { AlbumPage } from '@/try/AlbumPage';
 import { Front } from '@/try/Front';
 import { ItemPage } from '@/try/ItemPage';
+import { PollPage } from '@/try/PollPage';
 import { PostPage } from '@/try/PostPage';
 import { ROOMS, type Room } from '@/try/parts';
 import type { Params } from '@/try/shared';
@@ -26,6 +27,7 @@ export default function Try() {
   const own = account?.bubbles.find((bubble) => bubble.id === p.id);
   const room: Room = own ? { id: own.id, name: own.name, look: own.look, theme: themeOf(own.id, own.look) } : ROOMS.friends!;
   if (p.s === 'tea') return <TeaPage room={room} />;
+  if (p.s === 'poll') return <PollPage room={room} />;
   if (p.s === 'write') return <Write room={room} first={p.k as 'rec'} />;
   if (p.s === 'line') return <LinePage room={room} text={p.x} by={p.k} />;
   if (p.s === 'post') return <PostPage room={room} id={p.x!} />;
