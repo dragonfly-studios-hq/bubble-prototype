@@ -6,10 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
-import { rowOrder } from '@/bubbles/rules';
+import { useAuth } from '@/auth/AuthProvider';
+import { leaveAction, rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { BubbleRow } from '@/home/BubbleRow';
 import { dailyLine } from '@/home/dailyLine';
+import { holdMenu } from '@/home/holdMenu';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { CoverButton, CoverCard } from '@/home/NextPlan';
 import { useHome } from '@/home/useHome';
@@ -38,6 +40,7 @@ export default function Home() {
   const lines = useLines();
   const router = useRouter();
   const { account, linkToken, problem, dismissLink, refresh: refreshAccount } = useAccount();
+  const userId = useAuth().session?.user.id;
   const { status, home, problem: homeProblem, refresh, setPins } = useHome();
   const [refreshing, setRefreshing] = useState(false);
   const alerts = useUnreadNotifications();
@@ -85,14 +88,55 @@ export default function Home() {
 
   const pinnedIds = home?.pins.map((pin) => pin.id) ?? [];
 
-  /** Holding a bubble in the row keeps it at the front, or lets it go. */
-  function hold(id: string) {
+  /** Holding a bubble in the row offers to pin it to the front, mute it, or leave it. */
+  async function hold(id: string) {
     const bubble = bubbles.find((b) => b.id === id);
     if (!bubble || !home) return;
     const pinned = pinnedIds.includes(id);
-    ActionSheetIOS.showActionSheetWithOptions({ title: bubble.name, options: [pinned ? 'Unpin' : 'Pin to the front', 'Cancel'], cancelButtonIndex: 1 }, (index) => {
-      if (index === 0) void togglePin(id, !pinned);
+    let muted = false;
+    try {
+      muted = (await api.listMutes()).includes(id);
+    } catch {
+      // The menu still works without knowing; muting again just flips it.
+    }
+    const { actions, ...sheet } = holdMenu(pinned, muted);
+    ActionSheetIOS.showActionSheetWithOptions({ title: bubble.name, ...sheet }, (index) => {
+      const action = actions[index];
+      if (action === 'pin') void togglePin(id, !pinned);
+      if (action === 'mute') void toggleMute(id, !muted);
+      if (action === 'leave') leave(id);
     });
+  }
+
+  async function toggleMute(id: string, mute: boolean) {
+    try {
+      await api.setMute(id, mute);
+    } catch (error) {
+      Alert.alert(mute ? 'Couldn’t mute it' : 'Couldn’t unmute it', toBubbleError(error).message);
+    }
+  }
+
+  /** A member can leave from here. A host has to hand over or close first, and that is on the bubble’s page. */
+  function leave(id: string) {
+    const bubble = bubbles.find((b) => b.id === id);
+    if (!bubble || !userId) return;
+    if (leaveAction(bubble, userId) !== 'leave') {
+      router.push({ pathname: '/bubble/[id]', params: { id } });
+      return;
+    }
+    Alert.alert(`Leave ${bubble.name}?`, 'You will lose access to its history. You can only rejoin if someone invites you again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: () => {
+          api
+            .leaveBubble(id)
+            .then(refreshAccount)
+            .catch((error) => Alert.alert('Couldn’t leave', toBubbleError(error).message));
+        },
+      },
+    ]);
   }
 
   const ordered = rowOrder(bubbles, pinnedIds, activity, now);
