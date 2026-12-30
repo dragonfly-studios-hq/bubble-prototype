@@ -4,13 +4,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import { addDays, toDateString } from '@/events/rules';
+import { castVote, type PollOption } from './poll';
 import { bare } from './read';
 import { withReaction, type Reacts } from './react';
 
 export const PEOPLE = ['Mira', 'Dev', 'Zoe', 'Theo', 'Kabir'] as const;
 export const ME = 'You';
 export type Reply = { id: string; by: string; text: string };
-export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** One to five, only on tea that recommends something. */ stars?: number; /** An activity key, so the card can wear its icon. */ activity?: string; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
+export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album' | 'poll'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** The answers on a poll. Its question is the title. */ options?: PollOption[]; /** One to five, only on tea that recommends something. */ stars?: number; /** An activity key, so the card can wear its icon. */ activity?: string; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string; ratings: Rating[]; want: string[] };
 export type Photo = { id: string; src: string; by: string };
@@ -119,6 +120,11 @@ export const removePost = (room: string, id: string) =>
     return { ...d, posts: d.posts.filter((p) => p.id !== id), items: alone ? d.items.filter((i) => i.id !== item.id) : d.items };
   });
 export const keepLine = (room: string, line: Omit<Line, 'id' | 'at'>) => change(room, (d) => ({ ...d, lines: [{ ...line, id: newId(), at: Date.now() }, ...d.lines] }));
+
+/** Asks the bubble a question. The answers are already cleaned (see `cleanOptions`). */
+export const publishPoll = (room: string, question: string, answers: string[]) =>
+  change(room, (d) => ({ ...d, posts: [post({ id: newId(), kind: 'poll', by: ME, at: Date.now(), title: question.trim(), options: answers.map((text) => ({ id: newId(), text, votes: [] })) }), ...d.posts] }));
+export const vote = (room: string, id: string, optionId: string) => editPost(room, id, (p) => ({ ...p, options: castVote(p.options ?? [], ME, optionId) }));
 
 type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: string[]; list: string; rating: number; stars?: number; activity?: string; date: string; time: string; place: string };
 /** Posts it, and files a rec under its list. Something already on that list gets your rating instead of a second entry. */

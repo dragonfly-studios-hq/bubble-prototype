@@ -7,11 +7,12 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { activityByKey, activityOf } from './activity';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
+import { share } from './poll';
 import { sortOf } from './read';
 import { ReactRow } from './ReactRow';
 import { line, postMenu, Said, t, useGo } from './shared';
 import { StarRow } from './Stars';
-import { ago, editItem, editPost, ME, names, scoreOf, toggle, type Data, type Post } from './store';
+import { ago, editItem, editPost, ME, names, scoreOf, toggle, vote, type Data, type Post } from './store';
 
 /** A plan is a ticket: a date you can answer. */
 export function Ticket({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
@@ -56,6 +57,37 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
       {post.stars ? <StarRow n={post.stars} on={on} /> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
+      <ReactRow post={post} room={room.id} on={on} />
+    </Pressable>
+  );
+}
+
+/** A poll is a question the bubble answers by tapping. Bars show how it is going. */
+export function Poll({ post, room, full }: { post: Post; room: Room; full?: boolean }) {
+  const { go } = useGo();
+  const dark = useColorScheme() === 'dark';
+  const candy = useCardLook() === 'candy';
+  const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
+  const options = post.options ?? [];
+  const size = post.title.length > 60 ? 22 : 28;
+  return (
+    <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
+      {!candy && on === '#ffffff' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(14,11,17,0.26)' }]} /> : null}
+      <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on, flex: 1 }]}>{ago(post.at)}</Text><Icon name="chart.bar" size={22} color={on} /></View>
+      <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.15 }]}>{post.title}</Text>
+      <View style={{ gap: 8 }}>
+        {options.map((o) => {
+          const mine = o.votes.includes(ME);
+          return (
+            <Pressable accessibilityLabel={`${o.text}, ${o.votes.length} ${o.votes.length === 1 ? 'vote' : 'votes'}`} accessibilityRole="button" accessibilityState={{ selected: mine }} key={o.id} onPress={() => vote(room.id, post.id, o.id)} style={[s.choice, { borderColor: on }]}>
+              <View pointerEvents="none" style={StyleSheet.absoluteFill}><View style={{ backgroundColor: on, height: '100%', opacity: 0.22, width: `${Math.round(share(options, o.id) * 100)}%` }} /></View>
+              <Text style={[t.body, { color: on, flex: 1, fontWeight: mine ? '700' : '500' }]}>{o.text}</Text>
+              {mine ? <Icon name="checkmark" size={16} color={on} /> : null}
+              <Text style={[t.body, { color: on, minWidth: 18, textAlign: 'right' }]}>{o.votes.length || ''}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <ReactRow post={post} room={room.id} on={on} />
     </Pressable>
   );
@@ -135,6 +167,7 @@ const s = StyleSheet.create({
   by: { alignItems: 'center', flexDirection: 'row', gap: 9 },
   faint: { fontSize: 14, opacity: 0.75 },
   tea: { borderRadius: 26, gap: 12, overflow: 'hidden', padding: 18 },
+  choice: { alignItems: 'center', borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 8, minHeight: 44, overflow: 'hidden', paddingHorizontal: 14, paddingVertical: 10 },
   shout: { fontWeight: '800', letterSpacing: -1.1 },
   act: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   count: { fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600' },

@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, ScrollView, Text, View , Pressable } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Tea, Ticket } from './Cards';
+import { Poll, Tea, Ticket } from './Cards';
 import { Page, Tap, Who, type Room } from './parts';
 import { Back, None, postMenu, Said, SayBar, t, useGo } from './shared';
 import { fromDateString } from '@/events/rules';
@@ -35,7 +35,7 @@ export function PostPage({ room, id }: { room: Room; id: string }) {
               ) : null)}
               <Tap icon="photo.on.rectangle" label="Shared album" onPress={() => go({ s: 'album', x: openAlbum(room.id, post.title, post.id, fromDateString(post.date!).getTime()) })} quiet />
             </>
-          ) : <Tea full post={post} room={room} />}
+          ) : post.kind === 'poll' ? <Poll full post={post} room={room} /> : <Tea full post={post} room={room} />}
           <View style={{ gap: 16, paddingHorizontal: 6, paddingTop: 4 }}>{post.replies.map((r) => <Pressable key={r.id} onLongPress={() => go({ s: 'line', x: r.text, k: r.by })}><Said reply={r} size={32} /></Pressable>)}</View>
         </ScrollView>
         <View style={{ paddingBottom: Math.max(12, inset.bottom), paddingHorizontal: 14, paddingTop: 8 }}><SayBar hint={`Reply to ${post.by === 'You' ? 'everyone' : post.by}`} onSend={(text) => { sent.current = true; say(room.id, post.id, text); }} /></View>

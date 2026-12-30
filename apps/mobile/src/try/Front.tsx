@@ -7,13 +7,13 @@ import { CARD_LOOKS, setCardLook, type CardLook } from '@/looks/cardLook';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { News, Rec, Tea, Ticket } from './Cards';
+import { News, Poll, Rec, Tea, Ticket } from './Cards';
 import { Glass, GLASS, GlassButton } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
 import { Ball, Page, type Room } from './parts';
 import { Fade, menu, None, t, useGo } from './shared';
-import { bringBack, openAlbum, startEmpty, useData, type Data } from './store';
+import { addPhotos, bringBack, choosePhotos, openAlbum, startEmpty, useData, type Data } from './store';
 
 type Tab = 'lately' | 'lists' | 'lore';
 const TABS: readonly Tab[] = ['lately', 'lists', 'lore'];
@@ -34,14 +34,26 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
     pager.current?.scrollTo({ x: i * width, animated: true });
   };
   const album = () => Alert.prompt('New album', 'A trip, a party, one good night.', (name) => name.trim() && go({ s: 'album', x: openAlbum(room.id, name.trim()) }));
+  // Pick the photos first, then where they go: an album you have, or a new one.
+  const addPics = async () => {
+    const picked = await choosePhotos(20);
+    if (picked.length === 0) return;
+    const put = (id: string) => {
+      addPhotos(room.id, id, picked);
+      go({ s: 'album', x: id });
+    };
+    menu([
+      ...data.albums.slice(0, 8).map((a) => ({ label: a.title, run: () => put(a.id) })),
+      { label: 'A new album', run: () => Alert.prompt('New album', 'A trip, a party, one good night.', (name) => name.trim() && put(openAlbum(room.id, name.trim()))) },
+    ], 'Add to which album?');
+  };
   const write = () => go(tab === 'lore' ? { s: 'line' } : tab === 'lists' ? { s: 'write', k: 'rec' } : { s: 'tea' });
   const more = () =>
     menu([
       { label: 'Spill some tea', run: () => go({ s: 'tea' }) },
-      { label: 'Recommend something', run: () => go({ s: 'write', k: 'rec' }) },
       { label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
-      { label: 'Start an album', run: album },
-      { label: 'Write down a line', run: () => go({ s: 'line' }) },
+      { label: 'Create a poll', run: () => go({ s: 'poll' }) },
+      { label: 'Add photos', run: () => void addPics() },
     ]);
   const settings = () =>
     menu(
@@ -109,7 +121,7 @@ function Lately({ data, room }: { data: Data; room: Room }) {
   return (
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
       {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
-      {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : p.kind === 'rec' ? <Rec data={data} key={p.id} post={p} room={room} /> : <News data={data} key={p.id} post={p} />))}
+      {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : p.kind === 'poll' ? <Poll key={p.id} post={p} room={room} /> : p.kind === 'rec' ? <Rec data={data} key={p.id} post={p} room={room} /> : <News data={data} key={p.id} post={p} />))}
     </View>
   );
 }
