@@ -95,6 +95,7 @@ export default function BubbleInfo() {
             <InfoRow icon="calendar" label="Plans" onPress={() => router.push({ pathname: '/plans', params: { bubbleId: id } })} />
             <InfoRow icon="rosette" label="Titles" onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: id } })} />
             <InfoRow icon="questionmark.bubble" label="Daily question" onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} />
+            <InfoRow icon="trophy" label="Games" onPress={() => router.push({ pathname: '/games/[bubbleId]', params: { bubbleId: id } })} />
           </View>
         ) : (
           <InfoRow icon="calendar" label="Plans" onPress={() => go('plans')} />

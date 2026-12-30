@@ -15,6 +15,8 @@ import { LoreTab } from './LoreTab';
 import { Ball, Page, type Room } from './parts';
 import { PinButton } from './PinButton';
 import { Fade, menu, None, t, useGo } from './shared';
+import { GameCards } from '@/games/GameCards';
+import { useGames } from '@/games/useGames';
 import { addPhotos, bringBack, choosePhotos, openAlbum, startEmpty, useData, type Data } from './store';
 
 type Tab = 'lately' | 'lists' | 'lore';
@@ -27,6 +29,13 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
   const { go, back } = useGo();
   const data = useData(room.id);
   const fizz = useFizzCards(room.id, own);
+  const games = useGames(room.id, own);
+  const cards = own && (fizz.cards.length > 0 || games.some((g) => g.state !== 'complete')) ? (
+    <>
+      <GameCards games={games} />
+      <FizzCards bubbleId={room.id} cards={fizz.cards} setReactions={fizz.setReactions} />
+    </>
+  ) : null;
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
   const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
@@ -103,7 +112,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
             ref={(node) => { scrolls.current[key] = node; }}
             showsVerticalScrollIndicator={false}
             style={{ width }}>
-            {key === 'lately' ? <Lately cards={own ? <FizzCards bubbleId={room.id} cards={fizz.cards} setReactions={fizz.setReactions} /> : null} data={data} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
+            {key === 'lately' ? <Lately cards={cards} data={data} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
           </ScrollView>
         ))}
       </Animated.ScrollView>
