@@ -5,6 +5,8 @@ import { ActionSheetIOS } from 'react-native';
 import { MessageActions } from '@/chat/MessageActions';
 import { PlanCard } from '@/chat/PlanCard';
 import { chatSummary } from '@/chat/rules';
+import { isSwipeLeft, OPEN_AT, swipeOpens } from '@/chat/SwipeToThread';
+import { reactionChips } from '@/chat/words';
 import { readPlan, titleIdeas } from '@/events/read';
 import { api } from '@/lib/supabase';
 import { themeOf } from '@/looks/looks';
@@ -57,6 +59,17 @@ describe('a plan in the chat', () => {
     expect(screen.getByText('3 going')).toBeOnTheScreen();
   });
 
+  it('shows how many replies it has and opens the thread from inside the card', () => {
+    const onThread = jest.fn();
+    const { rerender } = render(<PlanCard message={{ ...message(), plan: plan() }} name="Dev" onChange={onChange} onHold={jest.fn()} onStale={jest.fn()} onThread={onThread} replies={3} theme={themeOf('b-1', look)} />);
+    fireEvent.press(screen.getByRole('button', { name: '3 replies. Open the thread' }));
+    expect(onThread).toHaveBeenCalledTimes(1);
+    rerender(<PlanCard message={{ ...message(), plan: plan() }} name="Dev" onChange={onChange} onHold={jest.fn()} onStale={jest.fn()} onThread={onThread} theme={themeOf('b-1', look)} />);
+    expect(screen.getByRole('button', { name: 'Reply in a thread' })).toBeOnTheScreen();
+    rerender(card());
+    expect(screen.queryByRole('button', { name: /thread/i })).toBeNull();
+  });
+
   it('asks for a vote, or says it is off', () => {
     const { rerender } = render(card({ status: 'proposed', startsAt: null, localDate: null }));
     fireEvent.press(screen.getByRole('button', { name: 'Vote on a date for Dinner at Lucali' }));
@@ -65,6 +78,28 @@ describe('a plan in the chat', () => {
     expect(screen.getByText('Called off')).toBeOnTheScreen();
     expect(screen.queryByText('I’m in')).toBeNull();
     expect(chatSummary(message())).toBe('Plan: Dinner at Lucali');
+  });
+});
+
+describe('swiping a card', () => {
+  it('only counts a clear pull to the left, far enough, so scrolling is left alone', () => {
+    expect(isSwipeLeft(-30, 4)).toBe(true);
+    expect(isSwipeLeft(-30, 20)).toBe(false);
+    expect(isSwipeLeft(30, 0)).toBe(false);
+    expect(isSwipeLeft(-6, 0)).toBe(false);
+    expect(swipeOpens(-OPEN_AT)).toBe(true);
+    expect(swipeOpens(-OPEN_AT + 1)).toBe(false);
+  });
+
+  it('puts emoji before words and leaves out what nobody used', () => {
+    const chips = reactionChips([
+      { reaction: 'iconic', count: 1, mine: false },
+      { reaction: 'wtf', count: 3, mine: true },
+      { reaction: 'laugh', count: 2, mine: false },
+      { reaction: 'ty', count: 0, mine: false },
+    ]);
+    expect(chips.map((c) => c.key)).toEqual(['laugh', 'wtf', 'iconic']);
+    expect(chips.map((c) => c.word !== null)).toEqual([false, true, true]);
   });
 });
 
