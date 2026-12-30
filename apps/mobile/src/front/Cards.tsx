@@ -9,7 +9,8 @@ import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { Quick, Rated, Score } from './Bubbles';
 import { bare, needsHand, sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
-import { ago, answer, heart, help, ME, nameOf, names, rate, scoreOf, want, type Data, type Item, type Post } from './store';
+import { ago, answer, help, ME, nameOf, names, rate, scoreOf, want, type Data, type Item, type Post } from './store';
+import { Reacts } from './Reacts';
 import { pieces, tagMarks, type Tag } from './tags';
 import { Answers, TicketFace } from './TicketFace';
 
@@ -24,7 +25,7 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   const going = post.going.includes(ME);
   const line = [formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ');
   return (
-    <TicketFace date={post.date!} lines={[line]} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} still={full} title={post.title}>
+    <TicketFace date={post.date!} foot={<Reacts on={colors.onPaper} onReplies={full ? undefined : () => go({ s: 'post', x: post.id })} post={post} room={room.id} />} lines={[line]} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} still={full} title={post.title}>
       <Answers going={going} onGoing={() => void answer(room.id, post, 'going')} onUnsure={() => void answer(room.id, post, 'unsure')} unsure={post.unsure.includes(ME)} />
     </TicketFace>
   );
@@ -44,7 +45,6 @@ export function Tea({ post, room, data, full }: { post: Post; room: Room; data: 
   const on = colors.paperInk;
   const item = data.items.find((i) => i.id === post.itemId);
   const gave = item?.ratings.find((r) => r.by === post.by);
-  const loved = post.loves.includes(ME);
   const others = post.tags.filter((tag) => tag.id !== post.by);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
@@ -62,11 +62,9 @@ export function Tea({ post, room, data, full }: { post: Post; room: Room; data: 
       ) : null}
       {item && gave && others.length > 0 ? <Together item={item} post={post} room={room} /> : null}
       {post.asks ? <Help post={post} room={room} talk={full ? undefined : () => go({ s: 'post', x: post.id })} /> : null}
-      <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
-        <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => void heart(room.id, post)} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
-        <View style={s.act}><Icon name="bubble.left" size={19} color={on} /><Text style={[s.count, { color: on }]}>{post.replies.length || ''}</Text></View>
-        {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flex: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{nameOf(post.replies.at(-1)!.by)}</Text>  {post.replies.at(-1)!.text}</Text> : null}
-      </View>
+      <Reacts on={on} onReplies={full ? undefined : () => go({ s: 'post', x: post.id })} post={post} room={room.id}>
+        {!full && post.replies.length > 0 ? <Text numberOfLines={1} style={[t.said, { color: on, flexShrink: 1, opacity: 0.9 }]}><Text style={{ fontWeight: '700' }}>{nameOf(post.replies.at(-1)!.by)}</Text>  {post.replies.at(-1)!.text}</Text> : null}
+      </Reacts>
     </Pressable>
   );
 }
@@ -115,7 +113,7 @@ function Help({ post, room, talk }: { post: Post; room: Room; /** Opens the post
 }
 
 /** A rec is a thing, not a person talking: its picture, its name, its score, and what you can do about it. */
-export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }) {
+export function Rec({ post, room, data, full }: { post: Post; room: Room; data: Data; full?: boolean }) {
   const moves = useGo();
   const { go } = moves;
   const report = use(Report);
@@ -141,6 +139,7 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
           <Tap icon={mine ? 'checkmark' : undefined} label={mine ? `You gave it ${mine.n} of 5` : sortOf(item.list).done} onPress={() => open('rate')} quiet wide />
           {mine ? null : <Tap icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => void want(room.id, item)} quiet wide />}
         </View>
+        <Reacts on={colors.quiet} onReplies={full ? undefined : () => go({ s: 'post', x: post.id })} post={post} room={room.id} />
       </View>
     </Pressable>
   );
@@ -169,8 +168,6 @@ const s = StyleSheet.create({
   tea: { borderRadius: 26, gap: 12, overflow: 'hidden', padding: 18 },
   shout: { fontWeight: '800', letterSpacing: -1.1 },
   named: { textDecorationColor: 'rgba(23,19,27,0.4)', textDecorationLine: 'underline' },
-  act: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  count: { fontSize: 15, fontVariant: ['tabular-nums'], fontWeight: '600' },
   rec: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 26, borderWidth: line, overflow: 'hidden' },
   title: { color: colors.ink, fontSize: 23, fontWeight: '700', letterSpacing: -0.5 },
   link: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 18, flexDirection: 'row', gap: 11, minHeight: 56, paddingHorizontal: 14, paddingVertical: 9 },

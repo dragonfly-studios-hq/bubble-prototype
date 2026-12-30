@@ -8,20 +8,20 @@ import { Avatar } from '@/ui/Avatar';
 import { Answers } from './Answers';
 import { answeredLine } from './rules';
 
-type Props = { question: Question; bubble: Bubble; userId: string; busy: boolean; onAnswer(key: string): void; onOpen?(): void };
+type Props = { question: Question; bubble: Bubble; userId: string; busy: boolean; onAnswer(key: string): void };
 
 /** Today's question on the bubble's card. One tap answers it, and then you see what everyone said. */
-export function QuestionCard({ question, bubble, userId, busy, onAnswer, onOpen }: Props) {
+export function QuestionCard({ question, bubble, userId, busy, onAnswer }: Props) {
   const from = question.author ? `${bubble.name} · ${question.author.userId === userId ? 'You ask' : `${question.author.displayName} asks`}` : `${bubble.name} · Today’s question`;
   return (
     <View style={styles.card}>
       <Paper />
-      <Pressable accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? `${question.prompt} ${from}. Open` : undefined} disabled={!onOpen} onPress={onOpen} style={styles.words}>
+      <View style={styles.words}>
         <Text numberOfLines={1} style={styles.from}>
           {from}
         </Text>
         <Text style={[styles.prompt, nameFont(bubble.look.nameStyle, 27)]}>{question.prompt}</Text>
-      </Pressable>
+      </View>
       {question.answers && question.mine !== null ? (
         <View style={styles.pad}>
           <Answers card question={question} userId={userId} />

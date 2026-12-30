@@ -14,7 +14,7 @@ import { transferFile } from '@/media/transfer';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getAlbum', 'listAlbums', 'pickPhoto', 'addEventMedia', 'removeEventMedia', 'listSeasons', 'listPastMerges', 'listLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'getDown'].map((name) => [name, jest.fn()]),
+    ['getAlbum', 'listAlbums', 'pickPhoto', 'addEventMedia', 'removeEventMedia', 'listSeasons', 'listPastMerges', 'listLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'getDown'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -68,7 +68,6 @@ beforeEach(() => {
   mockApi.listPastMerges.mockResolvedValue([]);
   mockApi.getChat.mockResolvedValue({ messages: [], nextBefore: null, newestSeq: 0, readSeq: 0, unread: 0 });
   mockApi.listBubbleActivity.mockResolvedValue([]);
-  mockApi.listQuestions.mockResolvedValue([]);
   mockApi.addEventMedia.mockResolvedValue({} as never);
   let sent = 0;
   jest.mocked(transferFile).mockImplementation(async (_to, _file, _request, before, reserved) => {

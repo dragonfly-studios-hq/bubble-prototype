@@ -1,6 +1,6 @@
 // The front page of a bubble: Lately, Lists and Lore.
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fromDateString } from '@/events/rules';
@@ -27,20 +27,33 @@ const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate somethi
 
 export function Front({ room, data, tab: first, onRefresh }: { room: Room; data: Data; tab: Tab; onRefresh(): Promise<void> }) {
   const inset = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { go, back, about, plans } = useGo();
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pages = useRef<Partial<Record<Tab, ComponentRef<typeof ScrollView> | null>>>({});
+  // Where a tapped tab is sliding to, so the names it passes on the way don't light up.
+  const aim = useRef<Tab | null>(null);
   const album = () => go({ s: 'write', k: 'album' });
   const plan = () => go({ s: 'write', k: 'plan' });
   const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
   const coming = comingUp(data.posts);
   const unanswered = coming.some((p) => !p.going.includes(ME) && !p.unsure.includes(ME));
   const show = (next: Tab) => {
+    if (next === tab) {
+      setList(null);
+      pages.current[next]?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    aim.current = next;
     setTab(next);
-    setList(null);
-    scroll.current?.scrollTo({ y: 0, animated: false });
+    pager.current?.scrollTo({ x: TABS.indexOf(next) * width, animated: true });
+  };
+  const slid = (x: number) => {
+    const at = TABS[Math.round(x / width)];
+    if (at && !aim.current && at !== tab) setTab(at);
   };
   const pull = () => {
     setPulling(true);
@@ -68,8 +81,26 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
           </Pressable>
         ))}
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }} ref={scroll} refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling} tintColor={colors.brand} />} showsVerticalScrollIndicator={false}>
-        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
+      <ScrollView
+        contentOffset={{ x: TABS.indexOf(first) * width, y: 0 }}
+        directionalLockEnabled
+        horizontal
+        onMomentumScrollEnd={() => { aim.current = null; }}
+        onScroll={(e) => slid(e.nativeEvent.contentOffset.x)}
+        onScrollBeginDrag={() => { aim.current = null; }}
+        pagingEnabled
+        ref={pager}
+        scrollEventThrottle={16}
+        showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}
+        testID="tabs">
+        {TABS.map((key) => (
+          <View accessibilityElementsHidden={tab !== key} importantForAccessibility={tab === key ? 'auto' : 'no-hide-descendants'} key={key} style={{ width }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 130 }} ref={(node) => { pages.current[key] = node; }} refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling && tab === key} tintColor={colors.brand} />} showsVerticalScrollIndicator={false}>
+              {key === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
+            </ScrollView>
+          </View>
+        ))}
       </ScrollView>
       {GLASS ? null : <Fade />}
       <Added room={room.id} />

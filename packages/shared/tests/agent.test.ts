@@ -23,16 +23,15 @@ describe('the agent', () => {
     expect(agentMessages('x', TODAY, '10:00', null, { place: true, game: true })[0]!.content).toMatch(/set_place[\s\S]*create_game/);
     expect(as(place, { place: true })).toEqual({ kind: 'set_place', place: 'Beit Rima' });
     expect(as(place, {}).kind).toBe('say');
-    expect(as(game, { game: true })).toEqual({ kind: 'create_game', game: 'checkin', title: 'Run club', activity: 'Did you run today?', unit: 'km', theme: null, weeks: 4 });
+    expect(as(game, { game: true })).toEqual({ kind: 'create_game', game: 'checkin', title: 'Run club', activity: 'Did you run today?', unit: 'km', weeks: 4 });
     expect(as(game, { place: true }).kind).toBe('say');
   });
 
   it('drops a game that is missing what it needs, and defaults the length', () => {
     const as = (value: unknown) => parseStep(JSON.stringify(value), TODAY, null, { game: true });
     expect(as({ kind: 'create_game', game: 'checkin', title: 'Run' }).kind).toBe('say');
-    expect(as({ kind: 'create_game', game: 'question', title: 'Movies' }).kind).toBe('say');
-    expect(as({ kind: 'create_game', game: 'chess', title: 'x', theme: 'y' }).kind).toBe('say');
-    expect(as({ kind: 'create_game', game: 'question', theme: 'Movies', weeks: 9 })).toEqual({ kind: 'create_game', game: 'question', title: 'Movies', activity: null, unit: null, theme: 'Movies', weeks: 2 });
+    expect(as({ kind: 'create_game', game: 'chess', title: 'x' }).kind).toBe('say');
+    expect(as({ kind: 'create_game', game: 'question', weeks: 9 })).toEqual({ kind: 'create_game', game: 'question', title: 'Question of the day', activity: null, unit: null, weeks: 2 });
   });
 
   it('reads a reminder', () => {

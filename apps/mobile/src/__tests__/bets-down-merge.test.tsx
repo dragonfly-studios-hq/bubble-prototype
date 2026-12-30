@@ -16,11 +16,10 @@ import { api, media } from '@/lib/supabase';
 import { historyOf } from '@/lore/rules';
 import { afterEyebrow, afterLine, canBring, nightWords, popsLine } from '@/merges/rules';
 import { describeNotification, pushDestination } from '@/notifications/rules';
-import { cardFor } from '@/questions/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listQuestions', 'listSundays', 'getHome', 'getFrontCards', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
+    ['callBet', 'pickSide', 'settleBet', 'listBets', 'getDown', 'setDown', 'listMerges', 'askMerge', 'withdrawMerge', 'answerMerge', 'joinMerge', 'getMerge', 'pickFromMerge', 'listContacts', 'getChat', 'markChatRead', 'markBubbleSeen', 'listBubbleActivity', 'listSundays', 'getHome', 'getFrontCards', 'notificationCount', 'listIntroductions', 'listUpcomingPlans'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -103,7 +102,6 @@ beforeEach(() => {
   chat(message());
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.listBubbleActivity.mockResolvedValue([]);
-  mockApi.listQuestions.mockResolvedValue([]);
   mockApi.listSundays.mockResolvedValue([]);
   mockApi.getHome.mockResolvedValue({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [] });
   mockApi.notificationCount.mockResolvedValue(0);
@@ -174,11 +172,7 @@ describe('rules', () => {
     expect(canBring([bubble(), bubble({ id: 'b-2' }), bubble({ id: 'b-3', role: 'member' }), merged], 'b-1').map((b) => b.id)).toEqual(['b-2']);
   });
 
-  it('gives last night’s merge Home’s card, behind a plan that needs you, and keeps it in the history', () => {
-    const popped = { id: 'm-1', night: '2030-01-01', bubble: card('m-1', 'Supper × Gym') };
-    const plan = { startsAt: at(9, 12), myResponse: null } as never;
-    expect(cardFor(plan, undefined, undefined, now, popped)).toBe('plan');
-    expect(cardFor(undefined, {} as never, {} as never, now, popped)).toBe('popped');
+  it('keeps a merge in the history once its night is over', () => {
     const past = { id: 'm-1', night: '2030-01-01', poppedAt: at(2, 12), with: 'Gym', people: 9 };
     expect(historyOf([], [], true, [past]).map((row) => row.kind)).toEqual(['merge']);
     expect(historyOf([{ id: 'l', createdAt: at(3, 1) } as never], [], false, [past])).toHaveLength(1);

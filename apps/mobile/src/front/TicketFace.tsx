@@ -7,8 +7,8 @@ import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Tap } from './parts';
 
-type Props = { date: string; title: string; lines: string[]; still?: boolean; onPress(): void; onLongPress?(): void; children: ReactNode };
-export function TicketFace({ date, title, lines, still, onPress, onLongPress, children }: Props) {
+type Props = { date: string; title: string; lines: string[]; still?: boolean; onPress(): void; onLongPress?(): void; children: ReactNode; /** Goes on its own line, under the buttons. */ foot?: ReactNode };
+export function TicketFace({ date, title, lines, still, onPress, onLongPress, children, foot }: Props) {
   const day = fromDateString(date);
   const word = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString('en-US', options).toUpperCase();
   return (
@@ -19,6 +19,7 @@ export function TicketFace({ date, title, lines, still, onPress, onLongPress, ch
         <Text style={s.title}>{title}</Text>
         {lines.map((line) => <Text key={line} style={s.sub}>{line}</Text>)}
         <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>{children}</View>
+        {foot ? <View style={{ paddingTop: 8 }}>{foot}</View> : null}
       </View>
     </Squish>
   );

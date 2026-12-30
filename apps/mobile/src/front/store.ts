@@ -1,4 +1,4 @@
-import { toBubbleError, type Attachment, type Front } from '@bubble/shared';
+import { toBubbleError, type Attachment, type ChatReactionKey, type Front } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useSyncExternalStore } from 'react';
@@ -9,6 +9,7 @@ import { deviceTimeZone, toDateString } from '@/events/rules';
 import { api } from '@/lib/supabase';
 import { useLive } from '@/live/LiveProvider';
 import type { PreparedFile } from '@/media/rules';
+import { withReaction, type Given } from './react';
 import { split } from './read';
 import { sending, type Tag } from './tags';
 import { uploadAll } from './upload';
@@ -17,7 +18,7 @@ import { uploadAll } from './upload';
 export const ME = 'me';
 export type Reply = { id: string; by: string; text: string };
 export type Post = {
-  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[]; /** Who it names, and the words that do. */ tags: Tag[];
+  id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; /** Who gave each other reaction. */ reacts: Given; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[]; /** Who it names, and the words that do. */ tags: Tag[];
   itemId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
 };
 export type Rating = { by: string; n: number; text: string };
@@ -68,8 +69,8 @@ export function fromServer(front: Front): Data {
   const albums = front.albums.map((a) => ({ ...a, at: Date.parse(a.at), photos: a.photos.map((p) => ({ ...p, by: mine(p.by), at: Date.parse(p.at) })) }));
   return {
     members: front.people.filter((p) => p.here).map((p) => mine(p.id)).sort((a, b) => Number(b === ME) - Number(a === ME)),
-    posts: front.posts.map(({ plan, thingId, by, at, loves, helpers, tags, replies, ...post }): Post => ({
-      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), helpers: all(helpers), tags: tags.map((tag) => ({ ...tag, id: mine(tag.id) })), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
+    posts: front.posts.map(({ plan, thingId, by, at, loves, reacts, helpers, tags, replies, ...post }): Post => ({
+      ...post, by: mine(by), at: Date.parse(at), loves: all(loves), reacts: Object.fromEntries(Object.entries(reacts).map(([key, who]) => [key, all(who ?? [])])), helpers: all(helpers), tags: tags.map((tag) => ({ ...tag, id: mine(tag.id) })), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
       going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
     })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
@@ -146,6 +147,11 @@ const onItem = (id: string, edit: (i: Item) => Item) => (d: Data): Data => ({ ..
 export const heart = (room: string, post: Post) => {
   const on = !post.loves.includes(ME);
   return send(room, onPost(post.id, (p) => ({ ...p, loves: toggle(p.loves, on) })), () => api.setReaction({ postId: post.id }, 'love', on));
+};
+/** Any reaction. The heart in the list of them is the same heart as on the card. */
+export const react = (room: string, post: Post, key: string, on: boolean) => {
+  if (key === 'love') return post.loves.includes(ME) === on ? undefined : heart(room, post);
+  return send(room, onPost(post.id, (p) => ({ ...p, reacts: withReaction(p.reacts, key as ChatReactionKey, ME, on) })), () => api.setReaction({ postId: post.id }, key as ChatReactionKey, on));
 };
 /** Tapping the answer you already gave takes it back. */
 export const answer = (room: string, post: Post, key: 'going' | 'unsure') => {

@@ -49,6 +49,18 @@ select lives_ok($$ select public.post_to_front(tests.b(), 'I got the job', 'Drin
 select is(public.post_to_front(tests.b(), 'I got the job', 'Drinks on me.', tests.req(2))::text, tests.front('{posts,0,id}') #>> '{}', 'a retry is the same post');
 select is(tests.count_of('{posts}'), 1);
 select is(tests.front('{posts,0,kind}') #>> '{}', 'tea');
+-- Reactions
+select is(tests.front('{posts,0,reacts}'), '{}'::jsonb, 'nobody has reacted yet');
+select throws_ok($$ select public.set_reaction((tests.front('{posts,0,id}') #>> '{}')::uuid, null, 'rude words', true) $$, 'Choose a reaction.');
+select tests.act_as(3);
+select lives_ok($$ select public.set_reaction((tests.front('{posts,0,id}') #>> '{}')::uuid, null, r, true) from unnest(array['fr', '🚀', 'love']) r $$, 'a word, any emoji, or the heart');
+select tests.act_as(1);
+select is(tests.front('{posts,0,reacts}'), jsonb_build_object('fr', jsonb_build_array(tests.uid(3)), '🚀', jsonb_build_array(tests.uid(3))), 'everyone sees who gave what, with the heart kept apart');
+select is(tests.count_of('{posts,0,loves}'), 1);
+select tests.act_as(3);
+select lives_ok($$ select public.set_reaction((tests.front('{posts,0,id}') #>> '{}')::uuid, null, r, false) from unnest(array['🚀', 'love']) r $$, 'and takes them back');
+select is(tests.front('{posts,0,reacts}'), jsonb_build_object('fr', jsonb_build_array(tests.uid(3))));
+select tests.act_as(1);
 select lives_ok($$ select public.post_to_front(tests.b(), 'Past Lives', 'Cried.', tests.req(3), '{}', 'Movies', 5) $$);
 select is(public.get_front_cards() #>> '{latest,0,post,title}', 'Past Lives', 'the newest thing is first on the main page');
 

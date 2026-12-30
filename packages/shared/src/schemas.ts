@@ -183,13 +183,11 @@ export const agentStep = z.discriminatedUnion('kind', [
     title: z.string().min(1).max(60),
     activity: z.string().max(80).nullable(),
     unit: z.string().max(20).nullable(),
-    theme: z.string().max(40).nullable(),
     weeks: z.union([z.literal(1), z.literal(2), z.literal(4)]),
   }),
   z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
 ]);
 export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });
-export const gameQuestionsReply = z.object({ available: z.boolean(), added: z.number().int().min(0).optional() });
 const choiceLabel = text(1, 80, 'Use up to 80 characters for each option.');
 const placeLabel = text(1, 200, 'Use up to 200 characters for the place.');
 /** Where a place is on the map. */
@@ -1108,7 +1106,7 @@ export const personPage = z.object({
 export const listItems = z.array(listItem);
 export const listPair = z.object({ a: listItem, b: listItem }).nullable();
 
-// The daily question. `answers` is null until you have answered it, or its day is over.
+// A question of the day. `answers` is null until you have answered it, or its day is over.
 export const questionPrompt = z.string().trim().min(1, 'Write a question.').max(120, 'Use up to 120 characters for the question.');
 export const questionOption = z.string().trim().min(1, 'Write both choices.').max(80, 'Use up to 80 characters for each choice.');
 export const question = z.object({
@@ -1237,7 +1235,6 @@ export const game = z.object({
   bubbleId: id,
   kind: z.enum(['checkin', 'question']),
   title: z.string(),
-  theme: z.string().nullable(),
   activity: z.string().nullable(),
   unit: z.string().nullable(),
   startsOn: eventDate,
@@ -1250,33 +1247,17 @@ export const game = z.object({
   myRank: z.number().int().nullable(),
   playedToday: z.boolean(),
   winners: z.array(z.string()),
-  queued: z.number().int(),
 });
 export type Game = z.infer<typeof game>;
 export const games = z.array(game);
-export const gameQuestion = z.object({ id, text: z.string(), options: z.array(z.string()), myChoice: z.number().int().nullable() });
-/** A question whose day is over, so its answer is shown. */
-export const gamePastQuestion = z.object({
-  id,
-  day: eventDate,
-  text: z.string(),
-  options: z.array(z.string()),
-  answer: z.number().int(),
-  myChoice: z.number().int().nullable(),
-  right: z.number().int(),
-  answered: z.number().int(),
-});
-/** A question a host lined up. Only hosts and co-hosts get these, with the answer. */
-export const gameQueued = z.object({ id, text: z.string(), options: z.array(z.string()), answer: z.number().int() });
-/** What to show for a game today: your check-in or the question, the past answers and, for hosts, the queue. */
+/** What to show for a game today: your check-in or the question, and the questions before today. */
 export const gameRound = z.object({
   game,
   today: eventDate,
   checkin: z.object({ done: z.boolean(), amount: z.number().nullable() }).nullish(),
   streak: z.number().int().optional(),
-  question: gameQuestion.nullish(),
-  past: z.array(gamePastQuestion).default([]),
-  queue: z.array(gameQueued).default([]),
+  question: question.nullish(),
+  past: questions.default([]),
 });
 export type GameRound = z.infer<typeof gameRound>;
 export const leaderboardRow = z.object({ userId: id, name: z.string(), points: z.number().int(), rank: z.number().int() });
@@ -1302,6 +1283,8 @@ export const frontPost = z.object({
   tags: z.array(z.object({ id, said: z.string() })).default([]),
   canRemove: z.boolean(),
   loves: z.array(id),
+  /** Who gave each other reaction. */
+  reacts: z.partialRecord(chatReactionKey, z.array(id)).default({}),
   replies: z.array(z.object({ id, by: id, text: z.string() })),
   plan: z.object({ eventId: id, date: z.string(), time: z.string(), place: z.string(), going: z.array(id), unsure: z.array(id) }).nullable(),
 });

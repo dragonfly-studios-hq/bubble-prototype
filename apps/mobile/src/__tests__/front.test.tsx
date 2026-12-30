@@ -49,7 +49,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `11111111-1111-4111-8111-${S
 
 const mockApi = jest.mocked(api);
 const mockMedia = jest.mocked(media);
-const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], replies: [], plan: null, ...over });
+const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], reacts: {}, replies: [], plan: null, ...over });
 const front = (over: Partial<Front> = {}): Front => ({ people: [{ id: ANA, name: 'Ana', here: true }, { id: BOB, name: 'Bob', here: true }], posts: [], things: [], albums: [], lines: [], ...over });
 
 beforeEach(() => {
@@ -356,5 +356,33 @@ describe('writing', () => {
     expect(screen.queryByText(/There in five/)).toBeNull();
     expect(screen.queryByText('Most Quoted')).toBeNull();
     expect(screen.getByText('Start an album')).toBeTruthy();
+  });
+});
+
+describe('sliding and reacting', () => {
+  it('slides to the next tab, and a tap goes there too', async () => {
+    mockParams = { id: B };
+    render(<FrontScreen />);
+    await screen.findByText('Nothing yet');
+    const width = 750;
+    fireEvent.scroll(screen.getByTestId('tabs'), { nativeEvent: { contentOffset: { x: width, y: 0 } } });
+    expect(screen.getByRole('tab', { name: 'Lists' }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText('Rate something')).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: 'Lately' }));
+    // On its way back it passes the others without lighting them up.
+    fireEvent.scroll(screen.getByTestId('tabs'), { nativeEvent: { contentOffset: { x: width, y: 0 } } });
+    expect(screen.getByRole('tab', { name: 'Lately' }).props.accessibilityState.selected).toBe(true);
+  });
+
+  it('adds to a reaction somebody gave, and takes yours back', async () => {
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ reacts: { fr: [BOB] } })] }));
+    mockApi.setReaction.mockResolvedValue([]);
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByRole('button', { name: /, 1$/ }));
+    await waitFor(() => expect(mockApi.setReaction).toHaveBeenCalledWith({ postId: POST }, 'fr', true));
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ reacts: { fr: [BOB, ANA] } })] }));
+    render(<FrontScreen />);
+    fireEvent.press((await screen.findAllByRole('button', { name: /, 2, you reacted$/ }))[0]!);
+    await waitFor(() => expect(mockApi.setReaction).toHaveBeenCalledWith({ postId: POST }, 'fr', false));
   });
 });

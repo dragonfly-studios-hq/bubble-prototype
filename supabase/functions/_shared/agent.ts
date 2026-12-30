@@ -7,7 +7,7 @@ export type AgentStep =
   | { kind: 'move_plan'; date: string; time: string }
   | { kind: 'remind'; words: string; date: string; time: string }
   | { kind: 'set_place'; place: string }
-  | { kind: 'create_game'; game: 'checkin' | 'question'; title: string; activity: string | null; unit: string | null; theme: string | null; weeks: 1 | 2 | 4 }
+  | { kind: 'create_game'; game: 'checkin' | 'question'; title: string; activity: string | null; unit: string | null; weeks: 1 | 2 | 4 }
   | { kind: 'say'; words: string };
 export type AgentPlan = { title: string; date: string; time: string };
 /** What this person could do here. The model is only offered steps they could carry out. */
@@ -42,7 +42,7 @@ export function agentMessages(ask: string, today: string, now: string, plan: Age
     ...(can.game
       ? [
           '{"kind": "create_game", "game": "checkin", "title": "short name", "activity": "yes or no question, e.g. Did you run today?", "unit": "optional, e.g. km", "weeks": 1 | 2 | 4} for a daily check-in game, or',
-          '{"kind": "create_game", "game": "question", "title": "short name", "theme": "topic of the daily trivia question", "weeks": 1 | 2 | 4} for a question of the day game. Use weeks 2 when none is given;',
+          '{"kind": "create_game", "game": "question", "title": "short name", "weeks": 1 | 2 | 4} for a question of the day game: a light question about the group each day, such as who would lose their passport first. Use weeks 2 when none is given;',
         ]
       : []),
     '{"kind": "remind", "words": "at most 140 characters", "date": "YYYY-MM-DD", "time": "HH:MM"} to remind this person later. Use 09:00 when no time is given;',
@@ -56,18 +56,17 @@ export function agentMessages(ask: string, today: string, now: string, plan: Age
   ];
 }
 
-/** A game the model asks for: a check-in needs its question, a question game needs its theme. Anything short of that is dropped. */
+/** A game the model asks for: a check-in needs its question, and is dropped without one. */
 function readGame(row: Record<string, unknown>): Extract<AgentStep, { kind: 'create_game' }> | null {
   const game = row.game === 'checkin' || row.game === 'question' ? row.game : null;
   if (!game) return null;
   const activity = clean(row.activity, 80);
-  const theme = clean(row.theme, 40);
-  if (game === 'checkin' ? !activity : !theme) return null;
-  const title = clean(row.title, 60) ?? (game === 'checkin' ? activity! : theme!).slice(0, 60);
+  if (game === 'checkin' && !activity) return null;
+  const title = clean(row.title, 60) ?? (game === 'checkin' ? activity!.slice(0, 60) : 'Question of the day');
   const weeks = row.weeks === 1 || row.weeks === 4 ? row.weeks : 2;
   return game === 'checkin'
-    ? { kind: 'create_game', game, title, activity, unit: clean(row.unit, 20), theme: null, weeks }
-    : { kind: 'create_game', game, title, activity: null, unit: null, theme, weeks };
+    ? { kind: 'create_game', game, title, activity, unit: clean(row.unit, 20), weeks }
+    : { kind: 'create_game', game, title, activity: null, unit: null, weeks };
 }
 
 /** Reads the model's reply. Anything unusable, in the past, or about something this person can't do becomes a plain answer. */

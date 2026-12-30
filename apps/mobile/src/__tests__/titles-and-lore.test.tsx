@@ -12,12 +12,11 @@ import { PeopleStrip } from '@/bubbles/PeopleStrip';
 import { api, media } from '@/lib/supabase';
 import { historyOf, keptBy, quoted } from '@/lore/rules';
 import { describeNotification, pushDestination } from '@/notifications/rules';
-import { cardFor } from '@/questions/rules';
 import { becauseLine, inWords, metLine, moveLine, movesFor, nextLine, raceLine, sundayHeadline, titlesByPerson, togetherLine } from '@/titles/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: Object.fromEntries(
-    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listAlbums', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'listQuestions', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
+    ['getTitles', 'setTitle', 'passTitle', 'listSundays', 'getSunday', 'listSeasons', 'listPastMerges', 'listAlbums', 'listLore', 'keepAsLore', 'writeLore', 'removeLore', 'getChat', 'markChatRead', 'markBubbleSeen', 'listFeed', 'listBubbleActivity', 'getHome', 'notificationCount', 'listIntroductions', 'listUpcomingPlans', 'setChatReaction'].map((name) => [name, jest.fn()]),
   ),
   media: { signedUrls: jest.fn() },
 }));
@@ -95,7 +94,6 @@ beforeEach(() => {
   mockApi.listFeed.mockResolvedValue({ items: [], nextCursor: null });
   mockApi.markBubbleSeen.mockResolvedValue(undefined as never);
   mockApi.listBubbleActivity.mockResolvedValue([]);
-  mockApi.listQuestions.mockResolvedValue([]);
   mockApi.getHome.mockResolvedValue({ actions: [], actionCount: 0, unreadMessages: 0, pins: [], recent: [], events: [] });
   mockApi.notificationCount.mockResolvedValue(0);
   mockApi.listIntroductions.mockResolvedValue([]);
@@ -147,13 +145,6 @@ describe('titles rules', () => {
     expect(nextLine(at, new Date(2030, 1, 27).getTime())).toBe('Titles change hands Sunday at 7 PM.');
     expect(nextLine(at, new Date(2030, 2, 3, 9).getTime())).toBe('Titles change hands today at 7 PM.');
     expect([...titlesByPerson([title(), title({ key: 'late', holder: ANA }), title({ key: 'maybe', active: false, holder: DEV })])]).toEqual([['ana', ['Best Host', 'Never On Time']]]);
-  });
-
-  it('gives Home’s one card to Sunday ahead of a question, but behind a plan that needs you', () => {
-    const now = Date.parse('2030-01-01T12:00:00Z');
-    const plan = (myResponse: 'yes' | null) => ({ startsAt: '2030-01-09T12:00:00Z', myResponse }) as never;
-    expect(cardFor(plan(null), {} as never, sunday(), now)).toBe('plan');
-    expect(cardFor(plan('yes'), {} as never, sunday(), now)).toBe('sunday');
   });
 
   it('leads from an alert to the right place', () => {
