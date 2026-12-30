@@ -5,11 +5,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import FrontScreen from '@/app/(signed-in)/front/[id]';
 import { fromServer, ME, names, ranked, scoreOf } from '@/front/store';
 import { uploadAll } from '@/front/upload';
-import { api, media } from '@/lib/supabase';
+import { api, media, postReader } from '@/lib/supabase';
 import type { PreparedFile } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn() },
+  postReader: { read: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
 }));
 const mockPush = jest.fn();
@@ -53,6 +54,7 @@ beforeEach(() => {
   mockApi.getFront.mockResolvedValue(front());
   mockApi.markBubbleSeen.mockResolvedValue(undefined);
   mockMedia.signedUrls.mockResolvedValue({});
+  jest.mocked(postReader.read).mockResolvedValue({ available: false });
 });
 
 describe('what the server sends', () => {
@@ -141,6 +143,7 @@ describe('writing', () => {
     const thing = { id: THING, list: 'Food', title: 'Din Tai Fung', by: ANA, photo: null, scores: [{ by: ANA, n: 4, text: '' }], wants: [] };
     mockApi.getFront.mockResolvedValueOnce(front()).mockResolvedValue(front({ posts: [tea({ by: ANA, kind: 'rec', title: 'We had dinner at din tai fung', thingId: THING })], things: [thing] }));
     mockApi.postToFront.mockResolvedValue(POST);
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'din tai fung', name: 'Din Tai Fung' }, list: '', names: ['Food', 'Where to eat'], ask: false, plan: false } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'We had dinner at din tai fung');
     fireEvent.press(await screen.findByText('Rate it'));
@@ -153,6 +156,17 @@ describe('writing', () => {
     fireEvent.press(screen.getByText('Post'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ headline: 'We had dinner at din tai fung', ask: false, rec: { thing: 'Din Tai Fung', list: 'Food', score: 4 } }));
+  });
+
+  it('offers nothing when the AI can’t be reached, and the buttons still work', async () => {
+    mockParams = { id: B, s: 'write' };
+    jest.mocked(postReader.read).mockRejectedValue(new Error('Network request failed'));
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'We had dinner at din tai fung');
+    await waitFor(() => expect(postReader.read).toHaveBeenCalled());
+    expect(screen.queryByText('Rate it')).toBeNull();
+    fireEvent.press(screen.getByText('Rate'));
+    expect(screen.getByLabelText('What are you rating?').props.value).toBe('');
   });
 
   it('asks everyone, and leaves the rating out when no bubble was tapped', async () => {

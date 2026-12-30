@@ -1,6 +1,6 @@
 import './crypto-polyfill-install';
 import { createClient } from '@supabase/supabase-js';
-import { createAgentApi, createApi, createBookApi, createMediaApi, createPlaceApi, createPlanAssistApi, type Database } from '@bubble/shared';
+import { createAgentApi, createApi, createBookApi, createMediaApi, createPlaceApi, createPlanAssistApi, createPostReaderApi, type Database } from '@bubble/shared';
 
 import { readConfig } from './config';
 import { secureStorage } from './secure-storage';
@@ -23,3 +23,4 @@ export const places = createPlaceApi(supabase);
 export const books = createBookApi(supabase);
 export const agent = createAgentApi(supabase);
 export const planAssist = createPlanAssistApi(supabase);
+export const postReader = createPostReaderApi(supabase);

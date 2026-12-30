@@ -1,5 +1,5 @@
 // The one way to post. You just write. When you pause, it offers what fits, and nothing joins the post until you tap it.
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CANDY } from '@/looks/cardLook';
@@ -9,26 +9,16 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Five } from './Bubbles';
 import { Page, Pic, Tap, type Room } from './parts';
-import { known, listFor, nearly, read, sortOf, spotIn, type Offer } from './read';
+import { known, nearly, sortOf, type Offer } from './read';
+import { useReading } from './reading';
 import { useSend } from './sending';
 import { t, useGo } from './shared';
 import { ME, nameOf, publish, useData } from './store';
 import { WritePlan } from './WritePlan';
 
 const MOST = 10;
-const PAUSE = 450;
 /** What is being rated. `names` is only there when it would start a list. */
 type Rating = { thing: string; n: number; list: string; names: string[]; open: boolean };
-
-/** The words as they stood the last time the person stopped typing. */
-function useSettled(text: string) {
-  const [settled, setSettled] = useState(text);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(text), PAUSE);
-    return () => clearTimeout(timer);
-  }, [text]);
-  return settled;
-}
 
 export function Write({ room, first }: { room: Room; first?: string }) {
   const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
@@ -46,7 +36,7 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
   const { busy, send } = useSend(back);
   const people = members.filter((id) => id !== ME).map(nameOf);
-  const { offers, spot } = read(useSettled(text), items, people);
+  const { offers, spot, list: fits, names } = useReading(text, items, lists, people);
   const left = offers.filter((offer) => !(offer === 'rate' && rate) && !(offer === 'ask' && ask));
 
   const words = text.trim();
@@ -56,9 +46,9 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
 
   function startRating() {
     const item = known(text, items);
-    const found = item ? { name: item.title } : (spotIn(text, people) ?? spot);
-    const fits = item?.list ? { list: item.list, names: [] } : listFor(text, lists);
-    setRate({ thing: found?.name ?? '', n: 0, list: fits.list || (fits.names[0] ?? ''), names: fits.names, open: !fits.list && fits.names.length === 0 && lists.length > 0 });
+    const found = item?.title ?? spot?.name;
+    const on = item?.list || fits;
+    setRate({ thing: found ?? '', n: 0, list: on || (names[0] ?? ''), names: on ? [] : names, open: !on && names.length === 0 && lists.length > 0 });
     // The keyboard would cover the bubbles. With no name yet, the name comes first.
     if (found) Keyboard.dismiss();
   }

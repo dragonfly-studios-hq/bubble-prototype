@@ -146,6 +146,19 @@ export const updateDraftReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), card: updateDraft.nullable() }),
 ]);
+/** What the AI sees in a post being written. The app only offers it, and the person decides. */
+export const postReading = z.object({
+  thing: z.object({ said: z.string().min(1), name: z.string().min(1) }).nullable(),
+  list: z.string(),
+  names: z.array(z.string()),
+  ask: z.boolean(),
+  plan: z.boolean(),
+});
+export type PostReading = z.infer<typeof postReading>;
+export const postReadingReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), reading: postReading.nullable() }),
+]);
 export const planAutofillReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), autofill: planAutofill }),

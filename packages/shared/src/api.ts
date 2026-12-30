@@ -1017,6 +1017,26 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
 }
 export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;
 
+/** Reads a post while it is being written, through the read-post function. */
+export function createPostReaderApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** `available` is false until the service has a key. A null reading means there is nothing to offer. */
+    read: async (input: { text: string; lists: string[]; things: string[]; people: string[] }): Promise<z.output<typeof s.postReadingReply>> => {
+      let response;
+      try {
+        response = await client.functions.invoke('read-post', { body: input });
+      } catch (error) {
+        throw toBubbleError(error);
+      }
+      if (response.error) throw await functionError(response.error);
+      const parsed = s.postReadingReply.safeParse(response.data);
+      if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from read-post.');
+      return parsed.data;
+    },
+  };
+}
+export type PostReaderApi = ReturnType<typeof createPostReaderApi>;
+
 /** The agent, through the agent function. It only suggests a step; the app carries it out once the person agrees. */
 export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
   async function invoke(body: Record<string, unknown>) {
