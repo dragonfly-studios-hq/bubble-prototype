@@ -1,15 +1,15 @@
 /**
- * What the card on Home asks after "Hey Sam,": one line a day, written to suit the day it lands on, Sunday first.
- * Keep them to what a friend would text. No slogans, no puns, nothing about the app.
+ * What the card on Home says after "Hey Sam,": one line a day, written to suit the day it lands on, Sunday first.
+ * Dry and a little witty, the way a funny friend texts. A pun now and then. Short enough for three lines on the card.
  */
 export const DAILY_LINES = [
-  ['how was last night?', 'doing anything today?', 'who’s up for lunch?', 'lazy one today?', 'good weekend?'],
-  ['how was the weekend?', 'what did I miss?', 'how was your Sunday?', 'anything good this week?', 'who did you see this weekend?'],
-  ['eaten anything good?', 'what are you watching?', 'how’s the week going?', 'seen anyone lately?', 'been anywhere new?'],
-  ['any plans for Friday?', 'what’s for dinner?', 'heard from anyone?', 'read anything good?', 'what’s everyone up to?'],
-  ['who’s around this weekend?', 'anyone free tomorrow?', 'what’s the plan?', 'busy this weekend?', 'going anywhere this weekend?'],
-  ['what’s happening tonight?', 'going out or staying in?', 'who’s out tonight?', 'dinner somewhere?', 'long week?'],
-  ['up to much today?', 'late one last night?', 'what’s everyone doing?', 'who’s around today?', 'anywhere good tonight?'],
+  ['tomorrow isn’t real yet.', 'laundry, or literally anything else?', 'call your mom. Then your friends.', 'a nap is a plan too.', 'good day to pop by somewhere.'],
+  ['Monday again. Bold of it.', 'four sleeps till Friday.', 'we don’t have to talk about it.', 'the weekend left you on read.', 'who let the weekend leave?'],
+  ['it’s only Tuesday. Sorry.', 'Tuesday. Monday with better PR.', 'nothing ever happens on a Tuesday.', 'tacos won’t eat themselves.', 'still thinking about lunch?'],
+  ['halfway. Don’t look down.', 'Wednesday. The middle child of days.', 'whose idea was five days?', 'you could cancel something today.', 'leftovers, or leaving the house?'],
+  ['somebody make a plan. Not it.', '“let’s do something” is not a plan.', 'one of you has to text first.', 'Thursday is Friday with a job.', 'basically Friday. Act natural.'],
+  ['you made it. Mostly.', 'close the laptop. Slowly.', 'sweatpants or real pants?', 'early night? Sure.', 'make plans or cancel plans?'],
+  ['text the funny one.', 'zero meetings today. Go wild.', 'you’ve got thyme. Cook something.', 'errands are just sad field trips.', 'it’s too nice to stay in. Probably.'],
 ] as const;
 
 /** Changes at midnight on the phone, and everyone sees the same line on the same date. No line comes back for five weeks. */

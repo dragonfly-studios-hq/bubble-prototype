@@ -23,7 +23,7 @@ export function CoverCard({ bubble, title, lines, children, onPress, label, hell
       <Paper kind="home" />
       <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, welcome && styles.welcome]}>
         {hello ? <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[words, styles.hello]}>{hello}</Text> : null}
-        <Text numberOfLines={welcome ? 3 : 2} style={words}>
+        <Text numberOfLines={welcome ? 3 : 2} style={[words, welcome && styles.said]}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -97,7 +97,8 @@ const styles = StyleSheet.create({
   welcome: { paddingRight: 118, paddingTop: 26 },
   shout: { fontWeight: '800', letterSpacing: -1.2, lineHeight: 39 },
   title: { color: colors.paperInk, marginBottom: 2 },
-  hello: { marginBottom: -3 },
+  hello: { marginBottom: 0 },
+  said: { fontSize: 27, fontWeight: '700', letterSpacing: -0.8, lineHeight: 31 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
