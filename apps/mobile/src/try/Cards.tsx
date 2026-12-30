@@ -7,6 +7,7 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { sortOf } from './read';
+import { ReactRow } from './ReactRow';
 import { line, postMenu, Said, t, useGo } from './shared';
 import { ago, editItem, editPost, ME, names, scoreOf, toggle, type Data, type Post } from './store';
 
@@ -30,6 +31,7 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
           <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => answer('going')} quiet={unsure} veil />
           <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => answer('unsure')} quiet={!unsure} veil />
         </View>
+        <ReactRow post={post} room={room.id} on={colors.onPaper} />
       </View>
       <Pops seed={post.id} />
     </Squish>
@@ -42,7 +44,6 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
   const dark = useColorScheme() === 'dark';
   const candy = useCardLook() === 'candy';
   const on = candy ? (dark ? '#ffffff' : '#17131b') : room.theme.onMine;
-  const loved = post.loves.includes(ME);
   const size = post.title.length > 60 ? 24 : post.title.length > 28 ? 30 : 38;
   return (
     <Pressable accessible={false} disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={[s.tea, { backgroundColor: candy ? teaOf(post.by, dark) : room.theme.mine }]}>
@@ -51,10 +52,7 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
-      <View style={[s.by, { gap: 18, paddingTop: 6 }]}>
-        <Pressable accessibilityLabel={loved ? 'Take back your heart' : 'Heart'} accessibilityRole="button" hitSlop={10} onPress={() => editPost(room.id, post.id, (p) => ({ ...p, loves: toggle(p.loves) }))} style={s.act}><Icon name={loved ? 'heart.fill' : 'heart'} size={20} color={on} /><Text style={[s.count, { color: on }]}>{post.loves.length || ''}</Text></Pressable>
-        <View style={s.act}><Icon name="bubble.left" size={19} color={on} /><Text style={[s.count, { color: on }]}>{post.replies.length || ''}</Text></View>
-      </View>
+      <ReactRow post={post} room={room.id} on={on} />
     </Pressable>
   );
 }
@@ -84,6 +82,7 @@ export function Rec({ post, room, data }: { post: Post; room: Room; data: Data }
           <Tap icon={mine ? 'checkmark' : undefined} label={mine ? `You gave it ${mine.n.toFixed(1)}` : sortOf(item.list).done} onPress={() => open('rate')} quiet wide />
           {mine ? null : <Tap icon={wanted ? 'bookmark.fill' : 'bookmark'} label={wanted ? 'Saved' : 'Want to'} onPress={() => editItem(room.id, item.id, (i) => ({ ...i, want: toggle(i.want) }))} quiet wide />}
         </View>
+        <ReactRow post={post} room={room.id} on={colors.quiet} />
       </View>
     </Pressable>
   );
