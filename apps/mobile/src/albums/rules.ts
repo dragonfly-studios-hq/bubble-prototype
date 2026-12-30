@@ -6,6 +6,22 @@ import { describeAttachments, isVideoFile } from '@/media/rules';
 export const FRONT = 5;
 export const ALBUM_MAX = 200;
 export const PER_ADD = 20;
+/** How many photos the info page shows. */
+export const SHARED_SHOWN = 9;
+
+/** The most recent photos from a bubble's nights, each with the night it belongs to. Videos are left out. */
+export function sharedPhotos(albums: AlbumCard[], limit = SHARED_SHOWN): { path: string; eventId: string; title: string }[] {
+  const newest = [...albums].sort((a, b) => b.at.localeCompare(a.at));
+  const out: { path: string; eventId: string; title: string }[] = [];
+  for (const card of newest) {
+    for (const file of card.front) {
+      if (isVideoFile(file)) continue;
+      if (out.length < limit) out.push({ path: file.path, eventId: card.eventId, title: card.title });
+    }
+  }
+  return out;
+}
+
 /** How many can be chosen at once. */
 export const albumSlots = (used: number) => Math.min(PER_ADD, Math.max(0, ALBUM_MAX - used));
 

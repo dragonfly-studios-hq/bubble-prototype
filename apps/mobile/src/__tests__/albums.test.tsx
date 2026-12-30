@@ -5,7 +5,7 @@ import { BubbleError, type Album, type AlbumCard, type AlbumFile, type Bubble } 
 import AlbumScreen from '@/app/(signed-in)/album/[eventId]';
 import BubbleScreen from '@/app/(signed-in)/feed/[id]';
 import { AlbumOffer } from '@/albums/AlbumOffer';
-import { albumSlots, cardOf, columnsOf, fillLine, freshAlbum, hasStarted, peopleIn, pileOf, waitLine } from '@/albums/rules';
+import { albumSlots, cardOf, columnsOf, fillLine, freshAlbum, hasStarted, peopleIn, pileOf, sharedPhotos, waitLine } from '@/albums/rules';
 import { shareFile } from '@/albums/save';
 import { api, media } from '@/lib/supabase';
 import { historyOf } from '@/lore/rules';
@@ -114,6 +114,16 @@ describe('album rules', () => {
       expect(left).toBeGreaterThanOrEqual(0);
       expect(left + right).toBeCloseTo(348);
     }
+  });
+
+  it('shows the newest photos on the info page, and never videos', () => {
+    const photos = sharedPhotos([
+      card({ eventId: 'old', at: '2030-01-01T00:00:00Z', front: [file('o-1')] }),
+      card({ eventId: 'new', at: '2030-02-01T00:00:00Z', title: 'Picnic', front: [file('n-1', { contentType: 'video/mp4' }), file('n-2'), file('n-3')] }),
+    ], 3);
+    expect(photos.map((p) => p.path)).toEqual(['b-1/n-2', 'b-1/n-3', 'b-1/o-1']);
+    expect(photos[0]).toMatchObject({ eventId: 'new', title: 'Picnic' });
+    expect(sharedPhotos([card({ front: [] })])).toEqual([]);
   });
 
   it('keeps old empty albums out of the history', () => {

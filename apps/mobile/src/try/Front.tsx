@@ -12,6 +12,7 @@ import { Glass, GLASS, GlassButton } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
 import { Ball, Page, type Room } from './parts';
+import { PinButton } from './PinButton';
 import { Fade, menu, None, t, useGo } from './shared';
 import { addPhotos, bringBack, choosePhotos, openAlbum, startEmpty, useData, type Data } from './store';
 
@@ -22,7 +23,7 @@ const ASK: Record<Tab, string> = { lately: 'What’s the tea?', lists: 'Recommen
 export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: number; own: boolean }) {
   const inset = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { go, back, chat } = useGo();
+  const { go, back } = useGo();
   const data = useData(room.id);
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
           <Ball of={room} size={42} />
           <Text numberOfLines={1} style={[{ color: colors.ink, flex: 1 }, nameFont(room.look.nameStyle, 22)]}>{room.name}</Text>
         </Pressable>
-        {own ? <Pressable accessibilityLabel="Group chat" accessibilityRole="button" hitSlop={8} onPress={chat}><Icon name="bubble.left.and.bubble.right" size={24} color={colors.ink} /></Pressable> : null}
+        {own ? <PinButton bubbleId={room.id} /> : null}
       </View>
       <View style={s.tabs}>
         {TABS.map((key, i) => (
