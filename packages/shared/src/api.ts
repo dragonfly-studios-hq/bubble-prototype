@@ -14,6 +14,19 @@ function parseInput<T extends z.ZodType>(schema: T, value: unknown): z.output<T>
 }
 
 export function createApi(client: RpcClient) {
+  const gameDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-01.');
+  const createGameInput = z.object({
+    bubbleId: z.guid(),
+    kind: z.enum(['checkin', 'question']),
+    title: z.string().trim().min(1, 'Name the game.').max(60, 'Use up to 60 characters for the name.'),
+    theme: z.string().trim().max(40, 'Use up to 40 characters for the theme.').nullish(),
+    activity: z.string().trim().max(80, 'Use up to 80 characters for the activity.').nullish(),
+    unit: z.string().trim().max(20, 'Use up to 20 characters for the unit.').nullish(),
+    startsOn: gameDay,
+    weeks: z.union([z.literal(1), z.literal(2), z.literal(4)], { message: 'Choose 1, 2 or 4 weeks.' }),
+    today: gameDay,
+    requestId: z.guid(),
+  });
   async function call<T extends z.ZodType>(fn: string, args: Record<string, unknown>, output: T): Promise<z.output<T>> {
     let response;
     try {
@@ -706,6 +719,80 @@ export function createApi(client: RpcClient) {
     getMute: async (bubbleId: string) => call('get_mute', { p_bubble: parseInput(z.guid(), bubbleId) }, s.muteState),
     /** Cards Fizz posted in the last week, newest first: a member's birthday today. */
     listBubbleCards: async (bubbleId: string) => call('list_bubble_cards', { p_bubble: parseInput(z.guid(), bubbleId) }, s.fizzCards),
+    /** Games this bubble runs, finished ones included. `today` is the phone's date (YYYY-MM-DD); it must be within a day of the server's. */
+    listGames: async (bubbleId: string, today: string) =>
+      call('list_games', { p_bubble: parseInput(z.guid(), bubbleId), p_today: parseInput(gameDay, today) }, s.games),
+    /** Today's check-in or question for a game, the answers to past questions and, for hosts, the queue. */
+    getRound: async (gameId: string, today: string) =>
+      call('get_round', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.gameRound),
+    /** Says whether you did it today; `amount` counts only when the game has a unit. Asking again today replaces your answer. */
+    checkIn: async (gameId: string, done: boolean, amount: number | null, today: string) =>
+      call(
+        'check_in',
+        { p_game: parseInput(z.guid(), gameId), p_done: done, p_amount: parseInput(z.number().min(0).max(100000).nullable(), amount), p_today: parseInput(gameDay, today) },
+        s.gameRound,
+      ),
+    /** Answers today's question once; `choice` is the index of the option. */
+    answerGameQuestion: async (questionId: string, choice: number, today: string) =>
+      call(
+        'answer_game_question',
+        { p_question: parseInput(z.guid(), questionId), p_choice: parseInput(z.number().int().min(0).max(5), choice), p_today: parseInput(gameDay, today) },
+        s.gameRound,
+      ),
+    getLeaderboard: async (gameId: string, today: string) =>
+      call('get_leaderboard', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.leaderboard),
+    /** Hosts and co-hosts only. Pass the same requestId when retrying so no second game is made. */
+    createGame: async (input: {
+      bubbleId: string;
+      kind: 'checkin' | 'question';
+      title: string;
+      theme?: string | null;
+      activity?: string | null;
+      unit?: string | null;
+      startsOn: string;
+      weeks: 1 | 2 | 4;
+      today: string;
+      requestId: string;
+    }) => {
+      const v = parseInput(createGameInput, input);
+      return call(
+        'create_game',
+        {
+          p_bubble: v.bubbleId,
+          p_kind: v.kind,
+          p_title: v.title,
+          p_theme: v.theme ?? null,
+          p_activity: v.activity ?? null,
+          p_unit: v.unit ?? null,
+          p_starts_on: v.startsOn,
+          p_weeks: v.weeks,
+          p_today: v.today,
+          p_request: v.requestId,
+        },
+        s.game,
+      );
+    },
+    /** Hosts and co-hosts only. Scores stay and the winner card posts. */
+    endGame: async (gameId: string) => call('end_game', { p_game: parseInput(z.guid(), gameId) }, s.game),
+    /** Hosts and co-hosts only. Removes the game and its scores. */
+    deleteGame: async (gameId: string) => {
+      await call('delete_game', { p_game: parseInput(z.guid(), gameId) }, done);
+    },
+    /** Hosts and co-hosts only. Queued questions are asked before the bank's. */
+    queueQuestion: async (gameId: string, question: string, options: string[], answer: number) =>
+      call(
+        'queue_question',
+        {
+          p_game: parseInput(z.guid(), gameId),
+          p_question: parseInput(z.string().trim().min(1).max(200), question),
+          p_options: parseInput(z.array(z.string().trim().min(1).max(80)).min(2).max(4), options),
+          p_answer: parseInput(z.number().int().min(0).max(3), answer),
+        },
+        s.gameRound,
+      ),
+    /** Hosts and co-hosts only. Replaces today's question while nobody has answered it. */
+    swapQuestion: async (gameId: string, today: string) =>
+      call('swap_question', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.gameRound),
     /** Your pending request to delete your account, or null. */
     getAccountDeletion: async () => call('get_account_deletion', {}, s.accountDeletion),
     /** Starts a seven day grace period; asking again keeps the original date. */

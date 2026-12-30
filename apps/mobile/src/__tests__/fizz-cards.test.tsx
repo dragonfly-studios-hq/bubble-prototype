@@ -17,6 +17,7 @@ const BUBBLE = '00000000-0000-4000-8000-0000000000b1';
 const MESSAGE = '00000000-0000-4000-8000-0000000000c1';
 const card = (over: Partial<FizzCard['message']> = {}): FizzCard => ({
   kind: 'birthday',
+  gameId: null,
   subjectId: '00000000-0000-4000-8000-000000000002',
   message: {
     id: MESSAGE, bubbleId: BUBBLE, seq: 1, senderId: '00000000-0000-4000-8000-000000000f12', senderName: 'Fizz', body: 'It’s Ben’s birthday today 🎂 Say something nice.',
