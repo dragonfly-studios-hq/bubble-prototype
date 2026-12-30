@@ -365,7 +365,7 @@ export const bubbleLookInput = z.object({
   backdrop: bubbleBackdrop.nullable(),
 });
 
-export const bubbleMember = z.object({ userId: id, displayName: z.string(), role });
+export const bubbleMember = z.object({ userId: id, displayName: z.string(), role, host: z.boolean().optional() });
 /** A pending invitation as the hosts see it. `person` is a connection a host added; `name` says who. */
 export const sentInvitation = z.object({
   id,
@@ -395,6 +395,8 @@ export const bubble = z.object({
   /** Set when this is two bubbles sharing one night. It pops at `popsAt`. The bubble has the first one's look; `other` is the second's. */
   merge: z.object({ night: z.string(), popsAt: timestamp, from: z.array(z.string()).length(2), other: bubbleLook.nullable() }).nullable(),
   role,
+  /** The one host (the creator, or whoever they handed it to). Everyone else with the admin role is a co-host. */
+  hostId: id.nullish(),
   members: z.array(bubbleMember),
   // Only populated for admins.
   invitations: z.array(sentInvitation),
