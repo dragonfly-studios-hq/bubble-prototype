@@ -301,7 +301,7 @@ begin
   return public.get_round(p_game, today);
 end $$;
 
-create function public.answer_question(p_question uuid, p_choice integer, p_today date) returns jsonb
+create function public.answer_game_question(p_question uuid, p_choice integer, p_today date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); today date; q bubble_private.game_questions; g bubble_private.games;
 begin
@@ -443,14 +443,14 @@ begin
 end $$;
 
 revoke all on function public.list_games(uuid, date), public.get_round(uuid, date), public.check_in(uuid, boolean, numeric, date),
-  public.answer_question(uuid, integer, date), public.get_leaderboard(uuid, date),
+  public.answer_game_question(uuid, integer, date), public.get_leaderboard(uuid, date),
   public.create_game(uuid, text, text, text, text, text, date, integer, date, uuid), public.end_game(uuid), public.delete_game(uuid),
   public.queue_question(uuid, text, text[], integer), public.swap_question(uuid, date) from public, anon, authenticated;
 revoke all on function bubble_private.game_day(date), bubble_private.game_bubble(uuid), bubble_private.game_state(bubble_private.games, date),
   bubble_private.game_board(uuid), bubble_private.game_streak(uuid, uuid, date), bubble_private.game_json(uuid, uuid, date),
   bubble_private.settle_game(uuid, boolean), bubble_private.settle_due_games(uuid), bubble_private.question_for(uuid, date) from public, anon, authenticated;
 grant execute on function public.list_games(uuid, date), public.get_round(uuid, date), public.check_in(uuid, boolean, numeric, date),
-  public.answer_question(uuid, integer, date), public.get_leaderboard(uuid, date),
+  public.answer_game_question(uuid, integer, date), public.get_leaderboard(uuid, date),
   public.create_game(uuid, text, text, text, text, text, date, integer, date, uuid), public.end_game(uuid), public.delete_game(uuid),
   public.queue_question(uuid, text, text[], integer), public.swap_question(uuid, date), public.list_bubble_cards(uuid) to authenticated;
 

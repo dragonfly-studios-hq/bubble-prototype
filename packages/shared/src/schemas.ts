@@ -1191,9 +1191,61 @@ export const mutedBubbles = z.array(id);
 export const muteState = z.object({ muted: z.boolean(), until: timestamp.nullable() });
 export type MuteState = z.infer<typeof muteState>;
 /** A card Fizz posted in a bubble: a birthday today, or a game's winner. It is a chat message, so it takes replies and reactions. */
-export const fizzCard = z.object({ kind: z.enum(['birthday', 'winner']), subjectId: id.nullable(), message: chatMessage });
+export const fizzCard = z.object({ kind: z.enum(['birthday', 'winner']), subjectId: id.nullable(), gameId: id.nullable(), message: chatMessage });
 export const fizzCards = z.array(fizzCard);
 export type FizzCard = z.infer<typeof fizzCard>;
+
+/** A game a bubble runs: a daily check-in or a question of the day. `state` follows the dates and an early end. */
+export const game = z.object({
+  id,
+  bubbleId: id,
+  kind: z.enum(['checkin', 'question']),
+  title: z.string(),
+  theme: z.string().nullable(),
+  activity: z.string().nullable(),
+  unit: z.string().nullable(),
+  startsOn: eventDate,
+  endsOn: eventDate,
+  weeks: z.number().int(),
+  state: z.enum(['upcoming', 'running', 'complete']),
+  endedEarly: z.boolean(),
+  players: z.number().int(),
+  myPoints: z.number().int(),
+  myRank: z.number().int().nullable(),
+  playedToday: z.boolean(),
+  winners: z.array(z.string()),
+  queued: z.number().int(),
+});
+export type Game = z.infer<typeof game>;
+export const games = z.array(game);
+export const gameQuestion = z.object({ id, text: z.string(), options: z.array(z.string()), myChoice: z.number().int().nullable() });
+/** A question whose day is over, so its answer is shown. */
+export const gamePastQuestion = z.object({
+  id,
+  day: eventDate,
+  text: z.string(),
+  options: z.array(z.string()),
+  answer: z.number().int(),
+  myChoice: z.number().int().nullable(),
+  right: z.number().int(),
+  answered: z.number().int(),
+});
+/** A question a host lined up. Only hosts and co-hosts get these, with the answer. */
+export const gameQueued = z.object({ id, text: z.string(), options: z.array(z.string()), answer: z.number().int() });
+/** What to show for a game today: your check-in or the question, the past answers and, for hosts, the queue. */
+export const gameRound = z.object({
+  game,
+  today: eventDate,
+  checkin: z.object({ done: z.boolean(), amount: z.number().nullable() }).nullish(),
+  streak: z.number().int().optional(),
+  question: gameQuestion.nullish(),
+  past: z.array(gamePastQuestion).default([]),
+  queue: z.array(gameQueued).default([]),
+});
+export type GameRound = z.infer<typeof gameRound>;
+export const leaderboardRow = z.object({ userId: id, name: z.string(), points: z.number().int(), rank: z.number().int() });
+export const leaderboard = z.object({ game, rows: z.array(leaderboardRow) });
+export type Leaderboard = z.infer<typeof leaderboard>;
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */

@@ -1241,6 +1241,45 @@ describe('Group chat and looks against the real migration', () => {
     expect(await host.listBubbleCards(club)).toHaveLength(1);
   });
 
+  it('runs a check-in game: hosts make it, members play it, and ties share a rank', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const requestId = newRequestId();
+    const make = { bubbleId: club, kind: 'checkin' as const, title: 'Run club', activity: 'Did you run?', unit: 'km', startsOn: today, weeks: 2 as const, today, requestId };
+    expect(await code(guest.createGame({ ...make, requestId: newRequestId() }))).toBe('forbidden');
+    expect(await code(host.createGame({ ...make, weeks: 3 as never }))).toBe('invalid_input');
+    const game = await host.createGame(make);
+    expect((await host.createGame(make)).id).toBe(game.id);
+    await host.createGame({ ...make, kind: 'question', theme: 'Movies', requestId: newRequestId() });
+    expect(await code(host.createGame({ ...make, requestId: newRequestId() }))).toBe('game_limit');
+    const round = await guest.checkIn(game.id, true, 5, today);
+    expect(round.game).toMatchObject({ myPoints: 1, playedToday: true });
+    expect(await code(outsider.getRound(game.id, today))).toBe('not_found');
+    expect(await code(guest.checkIn(game.id, true, null, '2000-01-01'))).toBe('invalid_input');
+    const board = await host.getLeaderboard(game.id, today);
+    expect(board.rows[0]).toMatchObject({ points: 1, rank: 1 });
+    expect(await code(guest.endGame(game.id))).toBe('forbidden');
+    expect((await host.endGame(game.id)).state).toBe('complete');
+    expect(await code(host.endGame(game.id))).toBe('game_closed');
+    const cards = await guest.listBubbleCards(club);
+    expect(cards.find((c) => c.kind === 'winner')).toMatchObject({ gameId: game.id, message: { senderName: 'Fizz' } });
+  });
+
+  it('keeps a question game’s answers hidden until the day is over', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const game = await host.createGame({ bubbleId: club, kind: 'question', title: 'Quiz', theme: 'Food', startsOn: today, weeks: 1, today, requestId: newRequestId() });
+    const hostRound = await host.queueQuestion(game.id, 'Best pizza topping?', ['Basil', 'Pineapple'], 0);
+    expect(hostRound.question?.text).toBe('Best pizza topping?');
+    expect(await code(guest.queueQuestion(game.id, 'x', ['a', 'b'], 0))).toBe('forbidden');
+    const round = await guest.getRound(game.id, today);
+    expect(round.queue).toEqual([]);
+    expect(round.question).toBeTruthy();
+    expect(JSON.stringify(round.question)).not.toContain('answer');
+    expect(await code(guest.answerGameQuestion(round.question!.id, 9, today))).toBe('invalid_input');
+    const answered = await guest.answerGameQuestion(round.question!.id, 0, today);
+    expect(answered.question!.myChoice).toBe(0);
+    expect(await code(guest.answerGameQuestion(round.question!.id, 1, today))).toBe('already_answered');
+  });
+
   it('keeps outsiders out and sends reports to hosts', async () => {
     expect(await code(outsider.getChat(club))).toBe('not_found');
     expect(await code(outsider.sendChat({ bubbleId: club, body: 'hi', requestId: newRequestId() }))).toBe('not_found');

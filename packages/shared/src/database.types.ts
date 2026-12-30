@@ -278,6 +278,36 @@ export type Database = {
 "list_bubble_cards":
 { Args: { "p_bubble": string }; Returns: Json
                            },
+"list_games":
+{ Args: { "p_bubble": string,"p_today": string }; Returns: Json
+                           },
+"get_round":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
+"check_in":
+{ Args: { "p_amount": number | null,"p_done": boolean,"p_game": string,"p_today": string }; Returns: Json
+                           },
+"answer_game_question":
+{ Args: { "p_choice": number,"p_question": string,"p_today": string }; Returns: Json
+                           },
+"get_leaderboard":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
+"create_game":
+{ Args: { "p_activity": string | null,"p_bubble": string,"p_kind": string,"p_request": string,"p_starts_on": string,"p_theme": string | null,"p_title": string,"p_today": string,"p_unit": string | null,"p_weeks": number }; Returns: Json
+                           },
+"end_game":
+{ Args: { "p_game": string }; Returns: Json
+                           },
+"delete_game":
+{ Args: { "p_game": string }; Returns: undefined
+                           },
+"queue_question":
+{ Args: { "p_answer": number,"p_game": string,"p_options": string[],"p_question": string }; Returns: Json
+                           },
+"swap_question":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
                            },

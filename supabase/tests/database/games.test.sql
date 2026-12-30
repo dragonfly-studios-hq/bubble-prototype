@@ -89,9 +89,9 @@ insert into kv select 'round', public.get_round((select id from g where name = '
 select ok((select (v::jsonb) -> 'question' ->> 'text' from kv where k = 'round') is not null, 'there is a question today');
 select ok(not ((select (v::jsonb) -> 'question' from kv where k = 'round') ? 'answer'), 'the answer is not given while the day is on');
 select is((select jsonb_array_length((v::jsonb) -> 'past') from kv where k = 'round'), 0, 'nothing is revealed yet');
-select throws_ilike($$select public.answer_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 9, current_date)$$, '%Choose one%', 'an answer outside the options is refused');
-select lives_ok($$select public.answer_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 0, current_date)$$, 'Cy answers');
-select throws_ilike($$select public.answer_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 1, current_date)$$, '%already answered%', 'only once');
+select throws_ilike($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 9, current_date)$$, '%Choose one%', 'an answer outside the options is refused');
+select lives_ok($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 0, current_date)$$, 'Cy answers');
+select throws_ilike($$select public.answer_game_question(((select (v::jsonb) -> 'question' ->> 'id' from kv where k = 'round'))::uuid, 1, current_date)$$, '%already answered%', 'only once');
 select tests.act_as(1);
 select throws_ilike($$select public.swap_question((select id from g where name = 'quiz'), current_date)$$, '%already answered%', 'a question someone answered cannot be swapped');
 select lives_ok($$select public.queue_question((select id from g where name = 'quiz'), 'What is Ana’s favourite film?', array['Jaws', 'Heat'], 1)$$, 'the host queues a question');
