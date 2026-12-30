@@ -165,6 +165,12 @@ export function describeNotification(n: Notification): NotificationLine {
       };
     case 'nudge':
       return { title: n.detail ?? 'You asked for a reminder', detail: 'You asked me to remind you', href: '/' };
+    case 'game':
+      return {
+        title: `Today’s round is waiting in ${bubbleName(n)}`,
+        detail: 'Play before the day ends',
+        href: n.detail ? { pathname: '/game/[id]', params: { id: n.detail } } : '/',
+      };
     case 'reminder': {
       const title = n.event?.title ?? 'A plan';
       return {
@@ -196,6 +202,7 @@ export function pushDestination(data: unknown): Href | null {
       return typeof bubbleId === 'string' ? { pathname: '/bets/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'down':
     case 'merge_yes':
+    case 'game':
       return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/notifications';
     case 'merge_popped':
       return typeof bubbleId === 'string' ? { pathname: '/merged/[mergeId]', params: { mergeId: bubbleId } } : '/notifications';
