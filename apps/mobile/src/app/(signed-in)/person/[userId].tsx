@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PersonActions } from '@/people/PersonActions';
 import { PersonView } from '@/people/PersonView';
 import { usePerson } from '@/people/usePerson';
 import { colors } from '@/theme';
@@ -25,6 +26,7 @@ export default function Person() {
               <View style={styles.actions}>
                 <Button label="Message" onPress={() => router.push({ pathname: '/messages/[userId]', params: { userId } })} />
                 <Button label={`Introduce ${person.displayName} to someone`} variant="quiet" onPress={() => router.push({ pathname: '/introduce/[userId]', params: { userId, name: person.displayName } })} />
+                <PersonActions person={person} onChanged={refresh} />
               </View>
             )}
           </>

@@ -24,3 +24,17 @@ export const hostLine = ({ hosted, thanks }: Pick<PersonPage, 'hosted' | 'thanks
 
 /** "February 29". The year is never asked for. */
 export const birthdayLine = ({ month, day }: Birthday) => new Date(2024, month - 1, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+/** "Connected since March 2027". Nothing on your own page, or when it isn't known. */
+export function connectedLine({ connectedSince }: Pick<PersonPage, 'connectedSince'>): string | null {
+  if (!connectedSince) return null;
+  const at = new Date(connectedSince);
+  return Number.isNaN(at.getTime()) ? null : `Connected since ${at.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+}
+
+/** What the Venn says under it. */
+export const commonLine = (count: number) => (count === 0 ? 'No bubbles in common right now' : count === 1 ? '1 bubble in common' : `${count} bubbles in common`);
+
+/** Your bubbles they could be invited to: the ones you host or co-host and they are not in. */
+export const inviteBubbles = <B extends { id: string; role: string }>(person: Pick<PersonPage, 'bubbles' | 'mine'>, bubbles: B[]): B[] =>
+  person.mine ? [] : bubbles.filter((b) => b.role === 'admin' && !person.bubbles.includes(b.id));

@@ -550,6 +550,9 @@ export function createApi(client: RpcClient) {
       ),
     setBlock: async (userId: string, blocked: boolean) =>
       call('set_block', { p_user: parseInput(z.guid(), userId), p_blocked: blocked }, s.blockResult),
+    /** Quiets someone: their activity stops notifying you. They are not told, and nothing else changes. */
+    setPersonMute: async (userId: string, muted: boolean) =>
+      call('set_person_mute', { p_user: parseInput(z.guid(), userId), p_muted: muted }, s.personMuteResult),
     /** People you are connected to, through a shared bubble or an introduction. */
     listContacts: async (limit = 100) =>
       call('list_contacts', { p_limit: parseInput(s.contactLimit, limit) }, s.contactList),
@@ -667,6 +670,13 @@ export function createApi(client: RpcClient) {
     /** Reports something somebody else wrote: a post, a message, or words anywhere in a bubble. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);
+      if ('personId' in v) {
+        return call(
+          'report_person',
+          { p_user: v.personId, p_reason: parseInput(s.reportReason, reason), p_detail: parseInput(s.reportDetail.optional(), detail) || null },
+          s.reportReceipt,
+        );
+      }
       if ('words' in v) {
         return call(
           'report_words',
