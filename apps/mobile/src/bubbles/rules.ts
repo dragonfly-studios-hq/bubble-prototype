@@ -12,13 +12,14 @@ export const canDemote = (bubble: Bubble) => adminCount(bubble) > 1;
 /** The host is the creator, or whoever they handed the bubble to. Other admins are co-hosts. */
 export const isHostMember = (bubble: Bubble, member: BubbleMember) => member.host === true || bubble.hostId === member.userId;
 export const isHostOf = (bubble: Bubble, userId: string) => bubble.hostId === userId;
+/** Whether this person has the host's own powers. Falls back to "last admin" for a bubble that doesn't say who hosts. */
+export const hostsBubble = (bubble: Bubble, userId: string) => (bubble.hostId ? bubble.hostId === userId : bubble.role === 'admin' && adminCount(bubble) === 1);
 
-// A last admin cannot just leave: they hand the role to another member, or close the bubble if nobody else is in it.
+// The host cannot just leave: they hand the bubble to another member, or close it if nobody else is in it. Co-hosts leave freely.
 export type LeaveAction = 'leave' | 'hand-over' | 'close';
 
 export function leaveAction(bubble: Bubble, userId: string): LeaveAction {
-  const isLastAdmin = bubble.role === 'admin' && adminCount(bubble) === 1;
-  if (!isLastAdmin) return 'leave';
+  if (!hostsBubble(bubble, userId)) return 'leave';
   return bubble.members.some((m) => m.userId !== userId) ? 'hand-over' : 'close';
 }
 

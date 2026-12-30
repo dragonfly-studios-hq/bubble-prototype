@@ -15,6 +15,8 @@ type Props = {
   titles?: Map<string, string[]>;
   onSetRole(member: BubbleMember, role: Role): void;
   onRemove(member: BubbleMember): void;
+  /** Host only: hand the bubble over. Left out where that isn't offered. */
+  onMakeHost?(member: BubbleMember): void;
   onOpen(member: BubbleMember): void;
   onMessage(member: BubbleMember): void;
   /** Left out where nobody can be added. */
@@ -22,7 +24,7 @@ type Props = {
 };
 
 /** Everyone in the bubble, as faces. Tapping one opens their page; holding one shows what else you can do. */
-export function PeopleStrip({ bubble, userId, busy, titles, onSetRole, onRemove, onOpen, onMessage, onBring }: Props) {
+export function PeopleStrip({ bubble, userId, busy, titles, onSetRole, onRemove, onMakeHost, onOpen, onMessage, onBring }: Props) {
   const isAdmin = bubble.role === 'admin';
   const iAmHost = isHostOf(bubble, userId);
   const isSelf = (member: BubbleMember) => member.userId === userId;
@@ -34,9 +36,17 @@ export function PeopleStrip({ bubble, userId, busy, titles, onSetRole, onRemove,
     ]);
   }
 
+  function confirmMakeHost(member: BubbleMember) {
+    Alert.alert(`Make ${member.displayName} the host?`, 'They become the host of this bubble and you stay on as a co-host. Only they can hand it back, close the bubble, or remove co-hosts.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Make host', onPress: () => onMakeHost?.(member) },
+    ]);
+  }
+
   function options(member: BubbleMember) {
     const choices: { label: string; danger?: boolean; run(): void }[] = [{ label: 'See their page', run: () => onOpen(member) }];
     if (member.userId !== userId) choices.push({ label: 'Send a message', run: () => onMessage(member) });
+    if (iAmHost && onMakeHost && !isSelf(member)) choices.push({ label: 'Make host', run: () => confirmMakeHost(member) });
     if (isAdmin && member.role === 'member' && canPromote(bubble)) choices.push({ label: 'Make co-host', run: () => onSetRole(member, 'admin') });
     // Only the host can demote or remove a co-host, and nobody can do either to the host.
     if (iAmHost && member.role === 'admin' && !isSelf(member) && !isHostMember(bubble, member)) choices.push({ label: 'Make member', run: () => onSetRole(member, 'member') });

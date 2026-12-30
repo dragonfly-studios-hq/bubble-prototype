@@ -52,6 +52,12 @@ describe('membership rules', () => {
     expect(leaveAction(bubble('admin', [member(me, 'Me', 'admin')]), me)).toBe('close');
   });
 
+  it('makes the host hand over even when a co-host remains, and lets a co-host leave', () => {
+    const hosted = { ...bubble('admin', [member(me, 'Me', 'admin'), member('u-2', 'Zed', 'admin')]), hostId: me };
+    expect(leaveAction(hosted, me)).toBe('hand-over');
+    expect(leaveAction({ ...hosted, role: 'admin' }, 'u-2')).toBe('leave');
+  });
+
   it('caps admins at three and keeps at least one', () => {
     const full = bubble('admin', ['a', 'b', 'c'].map((id) => member(id, id, 'admin')));
     expect(canPromote(full)).toBe(false);
@@ -108,6 +114,13 @@ describe('LeavePanel', () => {
     render(<LeavePanel bubble={bubble('admin', [member(me, 'Me', 'admin')])} userId={me} busy={false} act={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'Leave bubble' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Close bubble' })).toBeTruthy();
+  });
+
+  it('shows Close bubble to the host only, not to a co-host', () => {
+    const hosted = { ...bubble('admin', [member('u-host', 'Hal', 'admin'), member(me, 'Me', 'admin')]), hostId: 'u-host' };
+    render(<LeavePanel bubble={hosted} userId={me} busy={false} act={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'Leave bubble' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close bubble' })).toBeNull();
   });
 });
 

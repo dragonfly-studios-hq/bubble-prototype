@@ -83,6 +83,7 @@ export default function BubbleInfo() {
             busy={busy}
             onSetRole={(member, role) => void act(() => api.setMemberRole(bubble.id, member.userId, role))}
             onRemove={(member) => void act(() => api.removeMember(bubble.id, member.userId))}
+            onMakeHost={(member) => void act(() => api.transferHost(bubble.id, member.userId))}
             onOpen={(member) => router.push({ pathname: '/person/[userId]', params: { userId: member.userId } })}
             onMessage={(member) => router.push({ pathname: '/messages/[userId]', params: { userId: member.userId } })}
             onBring={own ? () => router.push({ pathname: '/bring/[bubbleId]', params: { bubbleId: id } }) : undefined}
