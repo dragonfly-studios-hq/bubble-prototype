@@ -8,10 +8,12 @@ jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
     useRouter: () => ({ push: mockPush }),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
   };
 });
 const mockPush = jest.fn();
+let mockParams: { bubbleId?: string } = {};
 const mockAccount = { bubbles: [] as { id: string; name: string }[] };
 jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: mockAccount }) }));
 
@@ -21,6 +23,7 @@ const B2 = '00000000-0000-4000-8000-00000000b002';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
   mockApi.listUpcomingPlans.mockResolvedValue({ items: [], total: 0, nextCursor: null });
 });
 
@@ -46,6 +49,15 @@ describe('Plans page', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Make a plan' }));
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('button', { name: 'Plan in Hiking' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });
+  });
+
+  it('opened for one bubble, says so when it is empty and plans in that bubble without asking', async () => {
+    mockAccount.bubbles = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
+    mockParams = { bubbleId: B2 };
+    render(<Events />);
+    expect(await screen.findByText('Nothing is planned in this bubble yet.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/new-event', params: { bubbleId: B2 } });
   });
 });
