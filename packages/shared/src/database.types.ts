@@ -90,7 +90,7 @@ export type Database = {
 { Args: { "p_byte_size": number,"p_duration_ms": number,"p_media": string }; Returns: undefined
                            },
 "create_bubble":
-{ Args: { "p_description": string,"p_name": string,"p_request": string }; Returns: Json
+{ Args: { "p_description": string,"p_name": string,"p_request": string,"p_vibe"?: string }; Returns: Json
                            },
 "create_event":
 { Args: { "p_bubble": string,"p_choices"?: (string)[],"p_count"?: number,"p_cover"?: string,"p_dates": (string)[],"p_description"?: string,"p_duration_minutes"?: number,"p_durations"?: (number)[],"p_link"?: string,"p_location_kind": string,"p_note"?: string,"p_place"?: string,"p_place_lat"?: number,"p_place_lng"?: number,"p_places"?: (string)[],"p_places_lat"?: (number)[],"p_places_lng"?: (number)[],"p_poll_closes"?: string,"p_reminder"?: number,"p_repeat"?: string,"p_request": string,"p_time": string,"p_time_zone": string,"p_times"?: (string)[],"p_title": string }; Returns: Json

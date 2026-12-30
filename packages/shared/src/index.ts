@@ -24,6 +24,7 @@ export type {
   BubbleLook,
   BubbleLookInput,
   BubbleTheme,
+  BubbleVibe,
   CallBetInput,
   ChatMessage,
   ChatPage,
