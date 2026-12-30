@@ -5,11 +5,12 @@ import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import { addDays, toDateString } from '@/events/rules';
 import { bare } from './read';
+import { withReaction, type Reacts } from './react';
 
 export const PEOPLE = ['Mira', 'Dev', 'Zoe', 'Theo', 'Kabir'] as const;
 export const ME = 'You';
 export type Reply = { id: string; by: string; text: string };
-export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
+export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string; ratings: Rating[]; want: string[] };
 export type Photo = { id: string; src: string; by: string };
@@ -20,7 +21,7 @@ export type Data = { posts: Post[]; items: Item[]; albums: Album[]; lines: Line[
 const DAY = 86_400_000;
 let count = 0;
 export const newId = () => `${Date.now().toString(36)}${(count++).toString(36)}`;
-const post = (p: Partial<Post> & Pick<Post, 'id' | 'kind' | 'by' | 'at' | 'title'>): Post => ({ body: '', photos: [], replies: [], loves: [], going: [], unsure: [], ...p });
+const post = (p: Partial<Post> & Pick<Post, 'id' | 'kind' | 'by' | 'at' | 'title'>): Post => ({ body: '', photos: [], replies: [], loves: [], reacts: {}, going: [], unsure: [], ...p });
 const said = (...all: [string, string][]): Reply[] => all.map(([by, text], i) => ({ id: `r${i}`, by, text }));
 const rated = (...all: [string, number, string?][]): Rating[] => all.map(([by, n, text = '']) => ({ by, n, text }));
 const album = (id: string, title: string, at: number, photos: [string, string][]): Album => ({ id, title, at, photos: photos.map(([src, by], i) => ({ id: `${id}${i}`, src, by })) });
@@ -74,6 +75,8 @@ function read(room: string): Data {
   try {
     const file = fileOf(room);
     data = file.exists ? (JSON.parse(file.textSync()) as Data) : examples();
+    // Posts saved before reactions existed have none.
+    data = { ...data, posts: data.posts.map((p) => ({ ...p, reacts: p.reacts ?? {} })) };
   } catch {
     data = examples();
   }
@@ -105,6 +108,7 @@ export const editPost = (room: string, id: string, edit: (p: Post) => Post) => c
 export const editItem = (room: string, id: string, edit: (i: Item) => Item) => change(room, (d) => ({ ...d, items: swap(d.items, id, edit) }));
 export const toggle = (all: string[], on = !all.includes(ME)) => [...all.filter((name) => name !== ME), ...(on ? [ME] : [])];
 export const rate = (item: Item, n: number, text: string): Item => ({ ...item, want: toggle(item.want, false), ratings: [...item.ratings.filter((r) => r.by !== ME), { by: ME, n, text }] });
+export const react = (room: string, id: string, key: string, on: boolean) => editPost(room, id, (p) => ({ ...p, reacts: withReaction(p.reacts, key, ME, on) }));
 export const say = (room: string, id: string, text: string) => editPost(room, id, (p) => ({ ...p, replies: [...p.replies, { id: newId(), by: ME, text }] }));
 export const removePost = (room: string, id: string) =>
   change(room, (d) => {
