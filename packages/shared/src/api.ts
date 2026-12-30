@@ -89,6 +89,9 @@ export function createApi(client: RpcClient) {
     setMemberRole: async (bubbleId: string, userId: string, newRole: s.Role) => {
       await call('set_member_role', { p_bubble: bubbleId, p_user: userId, p_role: parseInput(s.role, newRole) }, done);
     },
+    transferHost: async (bubbleId: string, userId: string) => {
+      await call('transfer_host', { p_bubble: bubbleId, p_user: userId }, done);
+    },
     leaveBubble: async (bubbleId: string, successorId?: string) => {
       await call('leave_bubble', { p_bubble: bubbleId, p_successor: successorId ?? null }, done);
     },

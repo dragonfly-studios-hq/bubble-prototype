@@ -9,6 +9,10 @@ export const canPromote = (bubble: Bubble) => adminCount(bubble) < MAX_ADMINS;
 
 export const canDemote = (bubble: Bubble) => adminCount(bubble) > 1;
 
+/** The host is the creator, or whoever they handed the bubble to. Other admins are co-hosts. */
+export const isHostMember = (bubble: Bubble, member: BubbleMember) => member.host === true || bubble.hostId === member.userId;
+export const isHostOf = (bubble: Bubble, userId: string) => bubble.hostId === userId;
+
 // A last admin cannot just leave: they hand the role to another member, or close the bubble if nobody else is in it.
 export type LeaveAction = 'leave' | 'hand-over' | 'close';
 

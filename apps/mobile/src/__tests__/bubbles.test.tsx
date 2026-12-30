@@ -5,7 +5,7 @@ import { BubbleError, type Bubble } from '@bubble/shared';
 import AddPeople from '@/app/(signed-in)/add-people/[bubbleId]';
 import { AddConnectionsButton, InviteLinkButton, InviteReplies, IssuedCard, PendingInvitations } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
-import { canDemote, canPromote, inviteLink, leaveAction, orderMembers } from '@/bubbles/rules';
+import { canDemote, canPromote, inviteLink, isHostMember, isHostOf, leaveAction, orderMembers } from '@/bubbles/rules';
 import { api } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), leaveBubble: jest.fn(), closeBubble: jest.fn(), createInviteLink: jest.fn(), revokeInvite: jest.fn(), listInviteCandidates: jest.fn(), inviteConnection: jest.fn() } }));
@@ -58,6 +58,14 @@ describe('membership rules', () => {
     expect(canPromote(two)).toBe(true);
     expect(canDemote(two)).toBe(false);
     expect(canDemote(full)).toBe(true);
+  });
+
+  it('knows who the host is, apart from co-hosts', () => {
+    const shared = { ...bubble('admin', [member(me, 'Me', 'admin'), member('u-2', 'Zed', 'admin')]), hostId: 'u-2' };
+    expect(isHostMember(shared, shared.members[1]!)).toBe(true);
+    expect(isHostMember(shared, shared.members[0]!)).toBe(false);
+    expect(isHostOf(shared, me)).toBe(false);
+    expect(isHostMember(bubble('admin', [member(me, 'Me', 'admin')]), { ...member(me, 'Me', 'admin'), host: true })).toBe(true);
   });
 
   it('lists admins first, then by name, and builds the invite link', () => {
