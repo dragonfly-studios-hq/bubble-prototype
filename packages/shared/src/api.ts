@@ -1020,8 +1020,11 @@ export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;
 /** Reads a post while it is being written, through the read-post function. */
 export function createPostReaderApi(client: Pick<MediaClient, 'functions'>) {
   return {
-    /** `available` is false until the service has a key. A null reading means there is nothing to offer. */
-    read: async (input: { text: string; lists: string[]; things: string[]; people: string[] }): Promise<z.output<typeof s.postReadingReply>> => {
+    /**
+     * `available` is false until the service has a key. A null reading means there is nothing to offer.
+     * `typing` says more words are coming. `quick` answers sooner and misses a little more.
+     */
+    read: async (input: { text: string; lists: string[]; things: string[]; people: string[]; typing?: boolean; quick?: boolean }): Promise<z.output<typeof s.postReadingReply>> => {
       let response;
       try {
         response = await client.functions.invoke('read-post', { body: input });

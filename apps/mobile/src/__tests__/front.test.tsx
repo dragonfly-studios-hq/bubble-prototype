@@ -193,6 +193,21 @@ describe('writing', () => {
     expect(screen.getByLabelText('Your rating')).toBeTruthy();
   });
 
+  it('offers a rating mid-sentence, and lets the careful read at the pause have the last word', async () => {
+    mockParams = { id: B, s: 'write' };
+    const reading = { thing: { said: 'Lucali', name: 'Lucali' }, unnamed: '', list: '', names: ['Food'], ask: false, plan: false };
+    let answer: (reply: { available: true; reading: typeof reading | null }) => void = () => undefined;
+    jest.mocked(postReader.read).mockImplementation(({ quick }) => (quick ? Promise.resolve({ available: true as const, reading }) : new Promise((resolve) => { answer = resolve; })));
+    render(<FrontScreen />);
+    fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'Went to Lucali and th');
+    expect(await screen.findByText('Rate it')).toBeTruthy();
+    // The word still being typed is left out.
+    expect(postReader.read).toHaveBeenCalledWith(expect.objectContaining({ text: 'Went to Lucali and', typing: true, quick: true }));
+    await waitFor(() => expect(postReader.read).toHaveBeenCalledWith(expect.objectContaining({ text: 'Went to Lucali and th', typing: false, quick: false })));
+    await act(async () => answer({ available: true, reading: null }));
+    expect(screen.queryByText('Rate it')).toBeNull();
+  });
+
   it('offers nothing when the AI can’t be reached, and the buttons still work', async () => {
     mockParams = { id: B, s: 'write' };
     jest.mocked(postReader.read).mockRejectedValue(new Error('Network request failed'));
