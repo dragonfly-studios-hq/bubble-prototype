@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { schemas } from '@bubble/shared';
 import { postReader } from '@/lib/supabase';
-import { listFor, read, type Offer, type Spot } from './read';
+import type { Offer, Spot } from './read';
 
 const PAUSE = 450;
 /** Too short to mean anything yet. */
@@ -20,11 +20,6 @@ export function toReading(answer: schemas.PostReading | null, text: string): Rea
   return { offers: [...(ask ? ['ask' as const] : []), ...(spot ? ['rate' as const] : [])], spot, list: spot ? list : '', names: spot ? names : [] };
 }
 
-/** The word rules, only for a server with no AI key yet. They go once there is one. */
-function byRule(text: string, items: { title: string }[], lists: string[], people: string[]): Reading {
-  return { ...read(text, items, people), ...listFor(text, lists) };
-}
-
 export function useReading(text: string, items: { title: string }[], lists: string[], people: string[]): Reading {
   const [reading, setReading] = useState(NOTHING);
   // The newest of these, without starting over each time the bubble refreshes.
@@ -39,7 +34,7 @@ export function useReading(text: string, items: { title: string }[], lists: stri
       if (words.length < LEAST) return setReading(NOTHING);
       const { items, lists, people } = around.current;
       postReader.read({ text, lists, things: items.map((item) => item.title), people }).then(
-        (reply) => live && setReading(reply.available ? toReading(reply.reading, text) : byRule(text, items, lists, people)),
+        (reply) => live && setReading(reply.available ? toReading(reply.reading, text) : NOTHING),
         // Offline or slow: no offers, and the buttons at the bottom still do everything.
         () => live && setReading(NOTHING),
       );

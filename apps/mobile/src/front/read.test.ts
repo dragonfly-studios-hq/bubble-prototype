@@ -1,57 +1,21 @@
-import { known, listFor, nearly, needsHand, read, split, spotIn } from './read';
+import { known, nearly, needsHand, split } from './read';
+import { toReading } from './reading';
 
-const reads = (text: string) => {
-  const { offers, spot } = read(text, [], ['Sam', 'Mira']);
-  return `${offers.join('+') || 'nothing'}${spot ? `: ${spot.name}` : ''}`;
-};
+jest.mock('@/lib/supabase', () => ({ postReader: { read: jest.fn() } }));
 
-// What it offers for things people really write. A wrong offer is worse than none.
-test.each([
-  ['I went to din tai fung today', 'rate: Din Tai Fung'],
-  ['Finally saw Paddington 2 and I cried', 'rate: Paddington 2'],
-  ['finally watched past lives and cried on the train home', 'rate: Past Lives'],
-  ['dinner at tia carmen was so good', 'rate: Tia Carmen'],
-  ['binged severance all weekend', 'rate: Severance'],
-  ['We tried Lucali last night', 'rate: Lucali'],
-  ['just finished reading the book Piranesi, wow', 'rate: Piranesi'],
-  ['everyone needs to see “Heat” at least once', 'rate: Heat'],
-  ['Is din tai fung worth the wait?', 'ask+rate: Din Tai Fung'],
-  ['has anyone been to Golden Diner?', 'ask+rate: Golden Diner'],
-  ['Does anyone have a ladder I can borrow?', 'ask'],
-  ['can someone pick up milk', 'ask'],
-  ['looking for a good dentist near the park', 'ask'],
-  ['what time does the pool open?', 'ask'],
-  ['who wants to go climbing tomorrow', 'plan'],
-  ['dumplings at mine friday at 8, bring whatever you want to drink', 'plan'],
-  ['so they called this morning and I got the job!! I start in February', 'nothing'],
-  ['guess what?', 'nothing'],
-  ['we broke up', 'nothing'],
-  ['my landlord wants to raise the rent again', 'nothing'],
-  ['went to bed at 9 like an adult', 'nothing'],
-  ['went to the gym for once', 'nothing'],
-  ['I went to work today', 'nothing'],
-  ['went to Sam’s last night', 'nothing'],
-  ['I saw my mom today', 'nothing'],
-  ['I saw Dave at the store', 'nothing'],
-  ['tried calling you', 'nothing'],
-  ['tried to fix the sink myself', 'nothing'],
-  ['I read your message', 'nothing'],
-  ['went to st marys for the funeral', 'nothing'],
-  ['happy birthday mira!!', 'nothing'],
-])('%s: %s', (text, wanted) => expect(reads(text)).toBe(wanted));
-
-test('marks exactly the words it means', () => {
-  const text = 'ok so I went to din tai fung today';
-  const spot = spotIn(text)!;
-  expect(text.slice(spot.at, spot.at + spot.said.length)).toBe('din tai fung');
+const none = { thing: null, list: '', names: [], ask: false, plan: false };
+test('turns the AI’s answer into offers, and marks exactly the words it means', () => {
+  const text = 'is din tai fung any good?';
+  const got = toReading({ ...none, thing: { said: 'din tai fung', name: 'Din Tai Fung' }, list: 'Food', ask: true }, text);
+  expect(got.offers).toEqual(['ask', 'rate']);
+  expect(text.slice(got.spot!.at, got.spot!.at + got.spot!.said.length)).toBe('din tai fung');
+  expect(got.list).toBe('Food');
 });
-
-test('files it in a list the bubble has, or has names for a new one', () => {
-  expect(listFor('I went to din tai fung today', ['Food', 'Movies'])).toEqual({ list: 'Food', names: [] });
-  expect(listFor('I went to din tai fung today', []).list).toBe('');
-  expect(listFor('Finally saw Paddington 2', ['Movies & shows']).list).toBe('Movies & shows');
-  expect(listFor('Finally saw Paddington 2', ['Food'])).toEqual({ list: '', names: ['Movies & shows', 'Movie nights', 'Movies'] });
-  expect(listFor('We tried zorbing', ['Movies'])).toEqual({ list: '', names: [] });
+test('offers only the plan when there is one, and nothing when nothing fits', () => {
+  expect(toReading({ ...none, plan: true, ask: true, thing: { said: 'Dune', name: 'Dune' } }, 'Dune friday at 8, who’s in')).toEqual({ offers: ['plan'], spot: null, list: '', names: [] });
+  expect(toReading(none, 'I got the job').offers).toEqual([]);
+  expect(toReading(null, 'I got the job').offers).toEqual([]);
+  expect(toReading({ ...none, thing: { said: 'Heat', name: 'Heat' }, names: ['Movies'] }, 'something else')).toEqual({ offers: [], spot: null, list: '', names: [] });
 });
 
 test('mentions a list that is nearly the same', () => {

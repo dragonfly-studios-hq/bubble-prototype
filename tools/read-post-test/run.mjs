@@ -1,4 +1,4 @@
-// Runs every post in posts.txt through each AI with the same words the read-post function uses, and counts mistakes,
+// Runs every post in posts.txt (or new-posts.txt, when named) through each AI with the same words the read-post function uses, and counts mistakes,
 // speed and cost. Keys come from supabase/functions/.env and are never printed. It spends real money: well under $1.
 //   SDKS=/folder/with/node_modules node tools/read-post-test/run.mjs          (--dry checks the scoring for free)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const split = (text, by) => text.split(by).map((part) => part.trim()).filter(Boo
 
 let context;
 const posts = [];
-for (const line of readFileSync(new URL('posts.txt', here), 'utf8').split('\n')) {
+for (const line of readFileSync(new URL(process.argv.slice(2).find((arg) => arg.endsWith('.txt')) ?? 'posts.txt', here), 'utf8').split('\n')) {
   if (!line.trim() || line.startsWith('#')) continue;
   if (line.startsWith('@')) {
     const [lists, things, people] = line.slice(1).split('|');
@@ -23,11 +23,12 @@ for (const line of readFileSync(new URL('posts.txt', here), 'utf8').split('\n'))
   posts.push({ post, context, things: thing.split('/'), list, flags: split(flags, '/') });
 }
 
-const bare = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+const bare = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase().replace(/^the /, '');
 /** Every way the answer is off. "extra" is an offer nobody should see, which is worse than one that is missing. */
 function mistakes({ things, list, flags }, got) {
   const out = [];
-  const said = got?.thing?.said;
+  // The app shows only the plan when there is one.
+  const said = got?.plan && flags.includes('p') ? undefined : got?.thing?.said;
   if (!said && !things.includes('-')) out.push('missed the thing');
   else if (said && things.length === 1 && things[0] === '-') out.push(`extra thing "${said}"`);
   else if (said && !things.some((name) => bare(name) === bare(said))) out.push(`wrong thing "${said}"`);
@@ -35,6 +36,7 @@ function mistakes({ things, list, flags }, got) {
   else if (said && list === '+' && !got.names.length) out.push('no name for a new list');
   else if (said && list && list !== '~' && list !== '+' && got.list !== list) out.push(`list "${got.list || 'none'}", not "${list}"`);
   const want = { ask: flags.includes('a'), plan: flags.includes('p') };
+  if (flags[0] === '?a') return got?.plan ? [...out, 'extra plan'] : out;
   if (flags.length === 2) return got?.ask || got?.plan ? out : [...out, 'missed ask or plan'];
   // An invitation often asks something too, and the app shows only the plan then.
   if (got?.plan && !want.plan) out.push('extra plan');
@@ -124,7 +126,7 @@ async function run(name, ask) {
 const results = await Promise.all(Object.entries(runs).map(([name, ask]) => run(name, ask)));
 console.table(Object.fromEntries(results.map(({ name, line }) => [name, line])));
 if (!dry) {
-  writeFileSync(`${process.env.SDKS}/results.json`, JSON.stringify(results, null, 1));
+  writeFileSync(`${process.env.SDKS}/results-${process.argv.includes('new-posts.txt') ? 'new' : 'main'}.json`, JSON.stringify(results, null, 1));
   for (const { name, rows } of results) {
     console.log(`\n${name}`);
     for (const row of rows) if (row.wrong.length) console.log(`  ${row.post}  ->  ${row.wrong.join('; ')}`);

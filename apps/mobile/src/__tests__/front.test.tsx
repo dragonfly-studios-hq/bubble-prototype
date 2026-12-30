@@ -172,6 +172,7 @@ describe('writing', () => {
   it('asks everyone, and leaves the rating out when no bubble was tapped', async () => {
     mockParams = { id: B, s: 'write' };
     mockApi.postToFront.mockResolvedValue(POST);
+    jest.mocked(postReader.read).mockResolvedValue({ available: true, reading: { thing: { said: 'Lucali', name: 'Lucali' }, list: '', names: ['Food'], ask: true, plan: false } });
     render(<FrontScreen />);
     fireEvent.changeText(await screen.findByLabelText('What’s new?'), 'Is Lucali worth it?');
     fireEvent.press(await screen.findByText('Ask everyone'));

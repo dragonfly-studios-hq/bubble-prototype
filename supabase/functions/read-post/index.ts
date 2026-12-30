@@ -41,8 +41,9 @@ Deno.serve(async (request) => {
   try {
     const answer = await claude.messages.create({
       model: MODEL,
-      max_tokens: 400,
-      thinking: { type: 'disabled' },
+      // A little thinking made clearly fewer mistakes in tools/read-post-test, for the same typical wait.
+      max_tokens: 3000,
+      thinking: { type: 'adaptive' },
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: question(post, context) }],
