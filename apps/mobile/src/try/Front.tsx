@@ -1,6 +1,6 @@
 // TRIAL: the front page of a bubble: Lately, Lists and Lore.
 import { useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fromDateString } from '@/events/rules';
 import { CARD_LOOKS, setCardLook, type CardLook } from '@/looks/cardLook';
@@ -16,15 +16,23 @@ import { Fade, menu, None, t, useGo } from './shared';
 import { bringBack, openAlbum, startEmpty, useData, type Data } from './store';
 
 type Tab = 'lately' | 'lists' | 'lore';
+const TABS: readonly Tab[] = ['lately', 'lists', 'lore'];
 const ASK: Record<Tab, string> = { lately: 'What’s the tea?', lists: 'Recommend something', lore: 'Write down a legendary line' };
 
 export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: number; own: boolean }) {
   const inset = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { go, back, chat } = useGo();
   const data = useData(room.id);
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrolls = useRef<Partial<Record<Tab, ComponentRef<typeof ScrollView> | null>>>({});
+  const [slide] = useState(() => new Animated.Value(TABS.indexOf(first) * width));
+  const pick = (i: number) => {
+    setTab(TABS[i]!);
+    pager.current?.scrollTo({ x: i * width, animated: true });
+  };
   const album = () => Alert.prompt('New album', 'A trip, a party, one good night.', (name) => name.trim() && go({ s: 'album', x: openAlbum(room.id, name.trim()) }));
   const write = () => go(tab === 'lore' ? { s: 'line' } : { s: 'write', k: tab === 'lists' ? 'rec' : undefined });
   const more = () =>
@@ -55,15 +63,35 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
         {own ? <Pressable accessibilityLabel="Group chat" accessibilityRole="button" hitSlop={8} onPress={chat}><Icon name="bubble.left.and.bubble.right" size={24} color={colors.ink} /></Pressable> : null}
       </View>
       <View style={s.tabs}>
-        {(['lately', 'lists', 'lore'] as const).map((key) => (
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => { setTab(key); scroll.current?.scrollTo({ y: 0, animated: false }); }}>
-            <Text style={[s.tab, tab === key && { color: colors.ink, opacity: 1 }]}>{key[0]!.toUpperCase() + key.slice(1)}</Text>
+        {TABS.map((key, i) => (
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => pick(i)} style={s.tabHit}>
+            <Text style={[s.tab, tab === key && s.tabOn]}>{key[0]!.toUpperCase() + key.slice(1)}</Text>
           </Pressable>
         ))}
+        <Animated.View pointerEvents="none" style={[s.line, { marginLeft: (width - 40) / (TABS.length * 2) - 14, transform: [{ translateX: Animated.multiply(slide, (width - 40) / (TABS.length * width)) }] }]} />
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }} onContentSizeChange={() => y > 0 && scroll.current?.scrollTo({ y, animated: false })} ref={scroll} showsVerticalScrollIndicator={false}>
-        {tab === 'lately' ? <Lately data={data} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
-      </ScrollView>
+      <Animated.ScrollView
+        horizontal
+        onMomentumScrollEnd={(e) => setTab(TABS[Math.round(e.nativeEvent.contentOffset.x / width)] ?? tab)}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: slide } } }], { useNativeDriver: true })}
+        contentOffset={{ x: TABS.indexOf(first) * width, y: 0 }}
+        pagingEnabled
+        ref={pager}
+        scrollEventThrottle={16}
+        showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}>
+        {TABS.map((key) => (
+          <ScrollView
+            contentContainerStyle={{ paddingBottom: 130 }}
+            key={key}
+            onContentSizeChange={() => key === first && y > 0 && scrolls.current[key]?.scrollTo({ y, animated: false })}
+            ref={(node) => { scrolls.current[key] = node; }}
+            showsVerticalScrollIndicator={false}
+            style={{ width }}>
+            {key === 'lately' ? <Lately data={data} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
+          </ScrollView>
+        ))}
+      </Animated.ScrollView>
       {GLASS ? null : <Fade />}
       <View style={s.bar}>
         <Glass press style={{ borderRadius: 28, flex: 1 }}><Pressable accessibilityRole="button" onPress={write} style={{ height: 56, justifyContent: 'center', paddingHorizontal: 22 }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '500' }}>{ASK[tab]}</Text></Pressable></Glass>
@@ -88,7 +116,10 @@ function Lately({ data, room }: { data: Data; room: Room }) {
 
 const s = StyleSheet.create({
   room: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
-  tabs: { flexDirection: 'row', gap: 22, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
-  tab: { color: colors.quiet, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, opacity: 0.65 },
+  tabs: { flexDirection: 'row', marginHorizontal: 20, paddingBottom: 10, paddingTop: 12 },
+  tabHit: { alignItems: 'center', flex: 1 },
+  tab: { color: colors.quiet, fontSize: 17, fontWeight: '600', opacity: 0.7 },
+  tabOn: { color: colors.ink, fontWeight: '700', opacity: 1 },
+  line: { backgroundColor: colors.brand, borderRadius: 2, bottom: 4, height: 3, left: 0, position: 'absolute', width: 28 },
   bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 16 },
 });
