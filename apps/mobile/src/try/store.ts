@@ -5,13 +5,14 @@ import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import { addDays, toDateString } from '@/events/rules';
 import { castVote, type PollOption } from './poll';
+import { planPolls, type Slot } from './plan';
 import { bare } from './read';
 import { withReaction, type Reacts } from './react';
 
 export const PEOPLE = ['Mira', 'Dev', 'Zoe', 'Theo', 'Kabir'] as const;
 export const ME = 'You';
 export type Reply = { id: string; by: string; text: string };
-export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album' | 'poll'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** The answers on a poll. Its question is the title. */ options?: PollOption[]; /** One to five, only on tea that recommends something. */ stars?: number; /** An activity key, so the card can wear its icon. */ activity?: string; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
+export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album' | 'poll'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** The answers on a poll. Its question is the title. */ options?: PollOption[]; /** One to five, only on tea that recommends something. */ stars?: number; /** An activity key, so the card can wear its icon. */ activity?: string; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; /** A look ("look:table") or the id of a photo. */ cover?: string; /** Other times and places still being voted on. */ slots?: Slot[]; places?: string[]; /** Hours before the plan to remind everyone. */ remind?: number; going: string[]; unsure: string[] };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string; ratings: Rating[]; want: string[] };
 export type Photo = { id: string; src: string; by: string };
@@ -125,6 +126,22 @@ export const keepLine = (room: string, line: Omit<Line, 'id' | 'at'>) => change(
 export const publishPoll = (room: string, question: string, answers: string[]) =>
   change(room, (d) => ({ ...d, posts: [post({ id: newId(), kind: 'poll', by: ME, at: Date.now(), title: question.trim(), options: answers.map((text) => ({ id: newId(), text, votes: [] })) }), ...d.posts] }));
 export const vote = (room: string, id: string, optionId: string) => editPost(room, id, (p) => ({ ...p, options: castVote(p.options ?? [], ME, optionId) }));
+
+export type NewPlan = { title: string; notes: string; cover?: string; slots: Slot[]; places: string[]; remind?: number };
+/** Posts a plan. With more than one time or place it also asks the group, since those are still open. */
+export function publishPlan(room: string, input: NewPlan) {
+  const [first] = input.slots;
+  if (!first) return;
+  const many = input.slots.length > 1;
+  const open = input.places.length > 1;
+  const polls = planPolls(input.title, input.slots, input.places).map((q) => post({ id: newId(), kind: 'poll', by: ME, at: Date.now(), title: q.question, options: q.answers.map((text) => ({ id: newId(), text, votes: [] })) }));
+  const plan = post({
+    id: newId(), kind: 'plan', by: ME, at: Date.now(), title: input.title, body: input.notes.trim(),
+    date: first.date, time: first.time, place: open ? '' : input.places[0] ?? '', going: [ME],
+    ...(input.cover ? { cover: input.cover } : {}), ...(many ? { slots: input.slots } : {}), ...(open ? { places: input.places } : {}), ...(input.remind ? { remind: input.remind } : {}),
+  });
+  change(room, (d) => ({ ...d, posts: [...polls, plan, ...d.posts] }));
+}
 
 type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: string[]; list: string; rating: number; stars?: number; activity?: string; date: string; time: string; place: string };
 /** Posts it, and files a rec under its list. Something already on that list gets your rating instead of a second entry. */

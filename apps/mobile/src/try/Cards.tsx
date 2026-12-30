@@ -1,11 +1,13 @@
 // TRIAL: the four shapes a post can have. You should know which is which before reading a word.
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { formatClock, fromDateString } from '@/events/rules';
 import { Pops, Squish, useCardLook } from '@/looks/cardLook';
 import { Paper } from '@/looks/Paper';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { activityByKey, activityOf } from './activity';
+import { lookOf } from './plan';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { share } from './poll';
 import { sortOf } from './read';
@@ -22,23 +24,34 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   const candy = useCardLook() === 'candy';
   const going = post.going.includes(ME);
   const unsure = post.unsure.includes(ME);
+  const open = post.slots && post.places ? 'Time and place up for a vote' : post.slots ? 'Time up for a vote' : post.places ? 'Place up for a vote' : '';
   const answer = (key: 'going' | 'unsure') => editPost(room.id, post.id, (p) => { const on = !p[key].includes(ME); return { ...p, going: toggle(p.going, key === 'going' && on), unsure: toggle(p.unsure, key === 'unsure' && on) }; });
   return (
-    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
+    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, go)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticketBox}>
       <Paper bubble={room} />
+      {post.cover ? <Cover cover={post.cover} /> : null}
+      <View style={s.ticket}>
       <View style={[s.date, candy && s.sticker]}><Text style={[s.dow, candy && s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, candy && s.dark]}>{day.getDate()}</Text><Text style={[s.dow, candy && s.dark]}>{word({ month: 'short' })}</Text></View>
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={s.plan}>{post.title}</Text>
-        <Text style={s.sub}>{[formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
+        <Text style={s.sub}>{[post.slots ? '' : formatClock(post.time!), post.place, open, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
           <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => answer('going')} quiet={unsure} veil />
           <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => answer('unsure')} quiet={!unsure} veil />
         </View>
         <ReactRow post={post} room={room.id} on={colors.onPaper} />
       </View>
+      </View>
       <Pops seed={post.id} />
     </Squish>
   );
+}
+
+/** What a plan wears across its top: one of the looks, or a photo. */
+function Cover({ cover }: { cover: string }) {
+  const look = lookOf(cover);
+  if (look) return <LinearGradient colors={look.colors} end={{ x: 1, y: 1 }} start={{ x: 0, y: 0 }} style={s.cover}><Icon name={look.icon} size={40} color="#ffffffd9" /></LinearGradient>;
+  return <Pic id={cover} style={s.cover} />;
 }
 
 /** Tea is somebody talking: their words, huge, on their own color. */
@@ -156,7 +169,9 @@ export function Photos({ ids }: { ids: string[] }) {
 }
 
 const s = StyleSheet.create({
-  ticket: { borderRadius: 26, flexDirection: 'row', gap: 18, overflow: 'hidden', padding: 18 },
+  ticketBox: { borderRadius: 26, overflow: 'hidden' },
+  cover: { alignItems: 'center', height: 96, justifyContent: 'center', width: '100%' },
+  ticket: { flexDirection: 'row', gap: 18, padding: 18 },
   date: { alignItems: 'center', justifyContent: 'center', width: 50 },
   sticker: { alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 18, height: 96, transform: [{ rotate: '-7deg' }], width: 68 },
   dark: { color: '#17131b' },

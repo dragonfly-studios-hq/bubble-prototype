@@ -51,7 +51,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
   const more = () =>
     menu([
       { label: 'Spill some tea', run: () => go({ s: 'tea' }) },
-      { label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
+      { label: 'Make a plan', run: () => go({ s: 'plan' }) },
       { label: 'Create a poll', run: () => go({ s: 'poll' }) },
       { label: 'Add photos', run: () => void addPics() },
     ]);
