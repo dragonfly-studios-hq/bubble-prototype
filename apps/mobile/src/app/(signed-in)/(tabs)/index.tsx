@@ -118,7 +118,7 @@ export default function Home() {
                 <Icon name="bell" size={23} color={colors.ink} />
                 {alerts.count > 0 ? <View accessible={false} style={[styles.dot, lines.cutout]} /> : null}
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Plans" onPress={() => router.push('/plans')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Calendar" onPress={() => router.push('/calendar')} style={({ pressed }) => [styles.tool, pressed && styles.pressed]}>
                 <Icon name="calendar" size={23} color={colors.ink} />
               </Pressable>
             </View>

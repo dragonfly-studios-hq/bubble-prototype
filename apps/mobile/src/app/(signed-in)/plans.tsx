@@ -1,6 +1,6 @@
 import type { RsvpResponse } from '@bubble/shared';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useAccount } from '@/account/AccountProvider';
@@ -15,18 +15,27 @@ import { Icon } from '@/ui/Icon';
 
 const PAGE = 20;
 
-/** Behind the calendar on Home: make a plan, and every upcoming one across your bubbles, soonest first, each with your answer. */
+/** Upcoming plans as cards, soonest first, each with your answer. With a `bubbleId`, which is how a bubble opens it, only that bubble's. */
 export default function Plans() {
   const router = useRouter();
+  const { bubbleId: only } = useLocalSearchParams<{ bubbleId?: string }>();
   const { account } = useAccount();
-  const plans = useUpcomingPlans(PAGE);
+  const plans = useUpcomingPlans(only ? 50 : PAGE);
   const [refreshing, setRefreshing] = useState(false);
   const { refresh } = plans;
   const bubbles = account?.bubbles ?? [];
+  // One bubble's are picked out of everyone's, so all of them have to be here.
+  const { hasMore, loadingMore, problem, loadMore } = plans;
+  useEffect(() => {
+    if (only && hasMore && !loadingMore && !problem) void loadMore();
+  }, [only, hasMore, loadingMore, problem, loadMore]);
+  const items = only ? plans.items.filter((event) => event.bubbleId === only) : plans.items;
   const [choosing, setChoosing] = useState(false);
   const planIn = (bubbleId: string) => {
     setChoosing(false);
-    router.push({ pathname: '/new-event', params: { bubbleId } });
+    // A merge has no page of its own to write on.
+    if (bubbles.find((bubble) => bubble.id === bubbleId)?.merge) router.push({ pathname: '/new-event', params: { bubbleId } });
+    else router.push({ pathname: '/front/[id]', params: { id: bubbleId, s: 'write', k: 'plan' } });
   };
 
   useFocusEffect(
@@ -58,7 +67,7 @@ export default function Plans() {
   return (
     <Backdrop>
       <FlatList
-        data={plans.items}
+        data={items}
         keyExtractor={(event) => event.id}
         contentContainerStyle={styles.list}
         contentInsetAdjustmentBehavior="automatic"
@@ -67,7 +76,7 @@ export default function Plans() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Button label="Make a plan" disabled={bubbles.length === 0} onPress={() => (bubbles.length === 1 ? planIn(bubbles[0]!.id) : setChoosing((on) => !on))} />
+            <Button label="Make a plan" disabled={bubbles.length === 0} onPress={() => (only ? planIn(only) : bubbles.length === 1 ? planIn(bubbles[0]!.id) : setChoosing((on) => !on))} />
             {bubbles.length === 0 ? <Text style={styles.empty}>Join or create a bubble to plan something.</Text> : null}
             {choosing && bubbles.length > 1 ? (
               <Card style={styles.picks}>
@@ -99,7 +108,7 @@ export default function Plans() {
           plans.status === 'loading' ? (
             <ActivityIndicator color={colors.brand} style={styles.spinner} />
           ) : bubbles.length === 0 ? undefined : (
-            <Text style={styles.empty}>Nothing is planned yet. Suggest a get-together from one of your bubbles.</Text>
+            <Text style={styles.empty}>{only ? 'Nothing is planned in this bubble yet.' : 'Nothing is planned yet. Suggest a get-together from one of your bubbles.'}</Text>
           )
         }
         ListFooterComponent={plans.loadingMore ? <ActivityIndicator color={colors.brand} style={styles.spinner} /> : undefined}

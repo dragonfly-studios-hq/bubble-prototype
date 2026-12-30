@@ -5,7 +5,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { deviceTimeZone } from '@/events/rules';
+import { deviceTimeZone, toDateString } from '@/events/rules';
 import { api } from '@/lib/supabase';
 import { useLive } from '@/live/LiveProvider';
 import type { PreparedFile } from '@/media/rules';
@@ -235,6 +235,9 @@ export async function startAlbum(room: string, title: string): Promise<string | 
   return id;
 }
 
+/** Plans still to come, soonest first. */
+export const comingUp = (posts: Post[], today = toDateString(new Date())) =>
+  posts.filter((p) => p.kind === 'plan' && p.date! >= today).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 export const scoreOf = (item: Item) => (item.ratings.length === 0 ? null : item.ratings.reduce((sum, r) => sum + r.n, 0) / item.ratings.length);
 export const ranked = (items: Item[], list: string) => items.filter((i) => i.list === list).sort((a, b) => (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1));
 export const names = (ids: string[]) => {

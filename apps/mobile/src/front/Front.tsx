@@ -1,8 +1,9 @@
-// The front page of a bubble: Lately, Lists, Plans and Lore.
+// The front page of a bubble: Lately, Lists and Lore.
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { fromDateString } from '@/events/rules';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
@@ -13,26 +14,26 @@ import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
 import { PlusMenu } from './Menu';
 import { Sheet, Tap, type Room } from './parts';
-import { comingUp, PlansTab, waiting } from './PlansTab';
 import { Fade, None, t, useGo } from './shared';
-import { moveThing, putAway, useAdded, type Data } from './store';
+import { comingUp, ME, moveThing, putAway, useAdded, type Data } from './store';
 
-const TABS = ['lately', 'lists', 'plans', 'lore'] as const;
+const TABS = ['lately', 'lists', 'lore'] as const;
 export type Tab = (typeof TABS)[number];
 export const asTab = (key?: string): Tab => TABS.find((tab) => tab === key) ?? 'lately';
-const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate something', plans: 'What’s the plan?', lore: 'Start an album' };
+const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate something', lore: 'Start an album' };
 
 export function Front({ room, data, tab: first, onRefresh }: { room: Room; data: Data; tab: Tab; onRefresh(): Promise<void> }) {
   const inset = useSafeAreaInsets();
-  const { go, back, about } = useGo();
+  const { go, back, about, plans } = useGo();
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const album = () => go({ s: 'write', k: 'album' });
   const plan = () => go({ s: 'write', k: 'plan' });
-  const write = () => (tab === 'lore' ? album() : tab === 'plans' ? plan() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
-  const unanswered = comingUp(data.posts).some(waiting);
+  const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
+  const coming = comingUp(data.posts);
+  const unanswered = coming.some((p) => !p.going.includes(ME) && !p.unsure.includes(ME));
   const show = (next: Tab) => {
     setTab(next);
     setList(null);
@@ -49,20 +50,23 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
         <AnyBubble bubble={room} size={42} />
         <Text numberOfLines={1} style={[{ color: colors.ink, flex: 1 }, nameFont(room.look.nameStyle, 22)]}>{room.name}</Text>
       </Pressable>
+      <Pressable accessibilityLabel={`Upcoming plans${coming.length > 0 ? `, ${coming.length}` : ''}${unanswered ? ', one is waiting for your answer' : ''}`} accessibilityRole="button" hitSlop={10} onPress={plans} style={({ pressed }) => [s.plans, pressed && { opacity: 0.6 }]}>
+        <NextUp date={coming[0]?.date} />
+        {unanswered ? <View style={s.dot} /> : null}
+      </Pressable>
     </View>
   );
   return (
     <Sheet head={head} room={room}>
       <View style={s.tabs}>
         {TABS.map((key) => (
-          <Pressable accessibilityLabel={key === 'plans' && unanswered ? 'Plans, one is waiting for your answer' : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => show(key)}>
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === key }} hitSlop={8} key={key} onPress={() => show(key)}>
             <Text style={[s.tab, tab === key && { color: colors.ink, opacity: 1 }]}>{key[0]!.toUpperCase() + key.slice(1)}</Text>
-            {key === 'plans' && unanswered ? <View style={s.dot} /> : null}
           </Pressable>
         ))}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} ref={scroll} refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling} tintColor={colors.brand} />} showsVerticalScrollIndicator={false}>
-        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : tab === 'plans' ? <PlansTab data={data} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
+        {tab === 'lately' ? <Lately data={data} onInvite={data.members.length === 1 ? about : undefined} room={room} /> : tab === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} />}
       </ScrollView>
       {GLASS ? null : <Fade />}
       <Added room={room.id} />
@@ -71,6 +75,16 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
       </View>
       <PlusMenu bottom={32} choices={[{ icon: 'calendar', label: 'Make a plan', run: plan }, { icon: 'photo.on.rectangle', label: 'Start an album', run: album }]} right={16} />
     </Sheet>
+  );
+}
+
+/** The date sticker off the next plan's card, small. With nothing planned it is blank, with a plus. */
+function NextUp({ date }: { date?: string }) {
+  const at = date ? fromDateString(date) : null;
+  return (
+    <View style={[s.sticker, !at && s.blank]}>
+      {at ? <><Text style={s.stickerMonth}>{at.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</Text><Text style={s.stickerDay}>{at.getDate()}</Text></> : <Icon name="plus" size={14} color={colors.ink} />}
+    </View>
   );
 }
 
@@ -108,11 +122,16 @@ function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?():
 
 const s = StyleSheet.create({
   room: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 12 },
-  tabs: { flexDirection: 'row', gap: 20, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
+  tabs: { flexDirection: 'row', gap: 22, paddingBottom: 12, paddingHorizontal: 20, paddingTop: 14 },
   tab: { color: colors.quiet, fontSize: 24, fontWeight: '700', letterSpacing: -0.6, opacity: 0.65 },
   toast: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.brand, borderRadius: 24, bottom: 100, flexDirection: 'row', gap: 14, height: 48, maxWidth: '86%', paddingLeft: 19, paddingRight: 7, position: 'absolute' },
   toastText: { color: colors.onBrand, flexShrink: 1, fontSize: 15, fontWeight: '600' },
   undo: { backgroundColor: 'rgba(127,127,140,0.3)', borderRadius: 17, height: 34, justifyContent: 'center', paddingHorizontal: 13 },
   bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 82 },
-  dot: { backgroundColor: '#ff9ccb', borderRadius: 4.5, height: 9, position: 'absolute', right: -10, top: 3, width: 9 },
+  dot: { backgroundColor: '#ff9ccb', borderRadius: 4.5, height: 9, position: 'absolute', right: -4, top: 1, width: 9 },
+  plans: { alignItems: 'center', height: 44, justifyContent: 'center' },
+  sticker: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 9, height: 38, justifyContent: 'center', transform: [{ rotate: '-7deg' }], width: 32 },
+  blank: { backgroundColor: 'transparent', borderColor: colors.ink, borderWidth: 2 },
+  stickerMonth: { color: colors.onBrand, fontSize: 8, fontWeight: '800', letterSpacing: 0.4 },
+  stickerDay: { color: colors.onBrand, fontSize: 18, fontVariant: ['tabular-nums'], fontWeight: '800', letterSpacing: -0.7, lineHeight: 20 },
 });

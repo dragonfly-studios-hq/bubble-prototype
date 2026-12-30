@@ -2,9 +2,7 @@
 import type { ReportTarget } from '@bubble/shared';
 import { createContext, use } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatClock, fromDateString } from '@/events/rules';
-import { Squish } from '@/looks/cardLook';
-import { Paper } from '@/looks/Paper';
+import { formatClock } from '@/events/rules';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Pic, Tap, teaOf, Who, type Room } from './parts';
@@ -13,6 +11,7 @@ import { bare, needsHand, sortOf } from './read';
 import { line, postMenu, Said, t, useGo } from './shared';
 import { ago, answer, heart, help, ME, nameOf, names, rate, scoreOf, want, type Data, type Item, type Post } from './store';
 import { pieces, tagMarks, type Tag } from './tags';
+import { Answers, TicketFace } from './TicketFace';
 
 /** Opens the report form. The screen the cards are on holds it. */
 export const Report = createContext<(target: ReportTarget) => void>(() => undefined);
@@ -22,23 +21,12 @@ export function Ticket({ post, room, full }: { post: Post; room: Room; full?: bo
   const moves = useGo();
   const { go } = moves;
   const report = use(Report);
-  const day = fromDateString(post.date!);
-  const word = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString('en-US', options).toUpperCase();
   const going = post.going.includes(ME);
-  const unsure = post.unsure.includes(ME);
+  const line = [formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ');
   return (
-    <Squish disabled={full} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} style={s.ticket}>
-      <Paper />
-      <View style={[s.date, s.sticker]}><Text style={[s.dow, s.dark]}>{word({ weekday: 'short' })}</Text><Text style={[s.num, s.dark]}>{day.getDate()}</Text><Text style={[s.dow, s.dark]}>{word({ month: 'short' })}</Text></View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={s.plan}>{post.title}</Text>
-        <Text style={s.sub}>{[formatClock(post.time!), post.place, post.going.length > 0 && !full ? `${names(post.going)} ${post.going.length === 1 && !going ? 'is' : 'are'} in` : ''].filter(Boolean).join(' · ')}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10 }}>
-          <Tap icon={going ? 'checkmark' : undefined} label={going ? 'You’re in' : 'I’m in'} onPress={() => void answer(room.id, post, 'going')} quiet={unsure} veil />
-          <Tap icon={unsure ? 'checkmark' : undefined} label="Not sure" onPress={() => void answer(room.id, post, 'unsure')} quiet={!unsure} veil />
-        </View>
-      </View>
-    </Squish>
+    <TicketFace date={post.date!} lines={[line]} onLongPress={() => postMenu(room.id, post, moves, report)} onPress={() => go({ s: 'post', x: post.id })} still={full} title={post.title}>
+      <Answers going={going} onGoing={() => void answer(room.id, post, 'going')} onUnsure={() => void answer(room.id, post, 'unsure')} unsure={post.unsure.includes(ME)} />
+    </TicketFace>
   );
 }
 
@@ -175,13 +163,6 @@ export function Photos({ ids }: { ids: string[] }) {
 }
 
 const s = StyleSheet.create({
-  ticket: { borderRadius: 26, flexDirection: 'row', gap: 18, overflow: 'hidden', padding: 18 },
-  date: { alignItems: 'center', justifyContent: 'center', width: 50 },
-  sticker: { alignSelf: 'center', backgroundColor: '#ffffff', borderRadius: 18, height: 96, transform: [{ rotate: '-7deg' }], width: 68 },
-  dark: { color: '#17131b' },
-  dow: { color: colors.onPaper, fontSize: 13, fontWeight: '700', letterSpacing: 0.6 },
-  num: { color: colors.paperInk, fontSize: 42, fontWeight: '700', letterSpacing: -1.5, lineHeight: 46 },
-  plan: { color: colors.paperInk, fontSize: 21, fontWeight: '700', letterSpacing: -0.4 },
   sub: { color: colors.onPaper, fontSize: 14, lineHeight: 19 },
   by: { alignItems: 'center', flexDirection: 'row', gap: 9 },
   faint: { fontSize: 14, opacity: 0.75 },

@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 
 import FrontScreen from '@/app/(signed-in)/front/[id]';
 import { toDateString } from '@/events/rules';
-import { daysFrom } from '@/front/PlansTab';
+import { daysFrom } from '@/plans/Calendar';
 import { fromServer, ME, names, ranked, scoreOf } from '@/front/store';
 import { naming, pieces, sending, tagged, whereIs } from '@/front/tags';
 import { uploadAll } from '@/front/upload';
@@ -194,11 +194,12 @@ describe('the + button and plans', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: B, s: 'album', x: EVENT } }));
   });
 
-  it('takes a free day into the plan', async () => {
-    mockParams = { id: B, s: 'plans' };
+  it('counts what is coming up, and opens those plans', async () => {
+    const plan = { eventId: EVENT, date: toDateString(new Date()), time: '23:59', place: '', going: [], unsure: [] };
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ id: PLAN, kind: 'plan', plan })] }));
     render(<FrontScreen />);
-    fireEvent.press(await screen.findByText('Make a plan'));
-    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'plan', x: toDateString(new Date()) } }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Upcoming plans, 1, one is waiting for your answer' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/plans', params: { bubbleId: B } });
   });
 
   it('starts on this week’s Sunday and reaches the last plan', () => {

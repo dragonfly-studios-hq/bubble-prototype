@@ -5,6 +5,7 @@ import { BubbleError, type CatchUpDm, type CatchUpEvent, type CatchUpPost, type 
 import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
 import Invites from '@/app/(signed-in)/invites';
+import CalendarPage from '@/app/(signed-in)/calendar';
 import Plans from '@/app/(signed-in)/plans';
 import { DAILY_LINES, dailyLine, hey } from '@/home/dailyLine';
 import { actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
@@ -28,6 +29,7 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
+    useLocalSearchParams: () => ({}),
     useRouter: () => ({ push: mockPush, replace: mockReplace }),
     useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
   };
@@ -222,8 +224,8 @@ describe('home screen', () => {
     expect(screen.queryByText('Brunch')).toBeNull();
     expect(screen.queryByText(/Vote on the options/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Plans' }));
-    expect(mockPush).toHaveBeenLastCalledWith('/plans');
+    fireEvent.press(screen.getByRole('button', { name: 'Calendar' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/calendar');
   });
 
   it('answers the next plan on its card, and the rest in their rows', async () => {
@@ -248,6 +250,19 @@ describe('home screen', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'You’re going. Change your answer to Brunch' }));
     await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'no'));
     expect(await screen.findByText('You’re not going')).toBeTruthy();
+  });
+
+  it('puts every plan on the calendar, and answers it there', async () => {
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 2);
+    mockApi.listUpcomingPlans.mockResolvedValueOnce({ items: [event({ startsAt: soon.toISOString() })], total: 2, nextCursor: { startsAt: new Date().toISOString(), id: E1 } } as never).mockResolvedValueOnce({ items: [event({ id: 'e-2', title: 'Supper', startsAt: null, localDate: null })], total: 2, nextCursor: null });
+    mockApi.setRsvp.mockResolvedValue({ ...event(), myResponse: 'yes', counts: { yes: 2, maybe: 0, no: 0 } } as never);
+    render(<CalendarPage />);
+    expect(await screen.findByText('Still picking a day')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /, 1 plan$/, selected: true })).toBeTruthy();
+    fireEvent.press(screen.getByText('I’m in'));
+    await waitFor(() => expect(mockApi.setRsvp).toHaveBeenCalledWith(E1, 'yes'));
+    expect(await screen.findByText('You’re in')).toBeTruthy();
   });
 
   describe('the Catch up feed', () => {

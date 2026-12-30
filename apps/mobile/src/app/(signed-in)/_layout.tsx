@@ -85,6 +85,7 @@ function Gate() {
         <Stack.Screen name="catch-up" options={{ headerShown: true, title: 'Everything', headerBackTitle: 'Back' }} />
         <Stack.Screen name="events/[bubbleId]" options={{ headerShown: true, headerBackTitle: 'Back' }} />
         <Stack.Screen name="new-event" options={{ headerShown: true, title: 'Make a plan', headerBackTitle: 'Cancel' }} />
+        <Stack.Screen name="calendar" options={{ headerShown: true, title: 'Calendar', headerBackTitle: 'Back' }} />
         <Stack.Screen name="plans" options={{ headerShown: true, title: 'Upcoming plans', headerBackTitle: 'Back' }} />
         <Stack.Screen name="event/[eventId]" options={{ presentation: 'modal' }} />
         <Stack.Screen
