@@ -21,7 +21,7 @@ export function Squish({ children, style, onPress, onLongPress, disabled, button
   );
 }
 
-const SPOTS = [[-34, -30, 150], [92, 22, 44], [22, 118, 30]] as const;
+const SPOTS = [[-34, -30, 150], [82, 88, 32], [22, 118, 30]] as const;
 /** Real soap bubbles floating in the corner of a card. Tap one and it pops, then a new one grows back. */
 export const Pops = ({ seed }: { seed: string }) => (
   <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>

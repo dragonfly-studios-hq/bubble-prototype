@@ -9,7 +9,7 @@ import { hasUnusableLink } from '@/account/invitations';
 import { rowOrder } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
 import { BubbleRow } from '@/home/BubbleRow';
-import { dailyLine } from '@/home/dailyLine';
+import { dailyLine, hey } from '@/home/dailyLine';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { CoverButton, CoverCard } from '@/home/NextPlan';
 import { useHome } from '@/home/useHome';
@@ -134,7 +134,7 @@ export default function Home() {
             </View>
           ) : null}
 
-          <CoverCard welcome bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
+          <CoverCard hello={hey(account.displayName)} bubble={WELCOME} title={dailyLine(now)} lines={bubbles.length === 0 ? ['A bubble is a private place for one group of friends.'] : []}>
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>

@@ -6,7 +6,7 @@ import Landing from '@/app/(signed-in)/(tabs)/index';
 import CatchUp from '@/app/(signed-in)/catch-up';
 import Invites from '@/app/(signed-in)/invites';
 import Plans from '@/app/(signed-in)/plans';
-import { dailyLine } from '@/home/dailyLine';
+import { DAILY_LINES, dailyLine, hey } from '@/home/dailyLine';
 import { actionsHidden, describeAction, inViewerZone, viewerTime, zonedParts } from '@/home/rules';
 import { choicesFor, rsvpStatus, whenSoon } from '@/plans/rules';
 import { api } from '@/lib/supabase';
@@ -156,7 +156,10 @@ describe('home rules', () => {
 describe('home screen', () => {
   it('has a new line on the card each day', () => {
     const at = (day: number, hour = 12) => dailyLine(new Date(2030, 0, day, hour).getTime());
-    expect(new Set(Array.from({ length: 14 }, (_, i) => at(i + 1))).size).toBe(14);
+    expect(new Set(Array.from({ length: 35 }, (_, i) => at(i + 1))).size).toBe(35);
+    // Each line suits its day: 4 January 2030 is a Friday.
+    expect(DAILY_LINES[5]).toContain(at(4));
+    expect([hey('Sam Lee'), hey('  Mira '), hey(null)]).toEqual(['Hey Sam,', 'Hey Mira,', 'Hey,']);
     expect(at(3, 0)).toBe(at(3, 23));
   });
 

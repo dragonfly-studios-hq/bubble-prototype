@@ -15,12 +15,15 @@ import { colors } from '@/theme';
 const OnPaper = createContext(false);
 
 /** The one large thing on Home: words on a candy card. */
-export function CoverCard({ bubble, title, lines, children, onPress, label, welcome }: { /** The card that starts a bubble: bigger words, and soap bubbles to pop beside them. */ welcome?: boolean; bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+export function CoverCard({ bubble, title, lines, children, onPress, label, hello }: { /** The card that starts a bubble says hello first, in bigger words, with soap bubbles to pop beside them. */ hello?: string; bubble: Dressed; title: string; lines: string[]; children?: ReactNode; onPress?(): void; label?: string }) {
+  const welcome = !!hello;
+  const words = [styles.title, nameFont(bubble.look.nameStyle, welcome ? 36 : 32), welcome && styles.shout];
   return (
     <View style={styles.card}>
       <Paper kind="home" />
       <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={[styles.words, welcome && styles.welcome]}>
-        <Text numberOfLines={welcome ? 3 : 2} style={[styles.title, nameFont(bubble.look.nameStyle, welcome ? 36 : 32), welcome && styles.shout]}>
+        {hello ? <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[words, styles.hello]}>{hello}</Text> : null}
+        <Text numberOfLines={welcome ? 3 : 2} style={words}>
           {title}
         </Text>
         {lines.map((line) => (
@@ -94,6 +97,7 @@ const styles = StyleSheet.create({
   welcome: { paddingRight: 118, paddingTop: 26 },
   shout: { fontWeight: '800', letterSpacing: -1.2, lineHeight: 39 },
   title: { color: colors.paperInk, marginBottom: 2 },
+  hello: { marginBottom: -3 },
   line: { color: colors.onPaper, fontSize: 15 },
   foot: { alignItems: 'center', flexDirection: 'row', gap: 8, padding: 18, paddingTop: 14 },
   button: { backgroundColor: '#ffffff', borderRadius: 20, justifyContent: 'center', minHeight: 40, paddingHorizontal: 18 },
