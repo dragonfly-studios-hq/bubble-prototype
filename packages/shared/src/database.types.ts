@@ -419,6 +419,12 @@ export type Database = {
 "report_words":
 { Args: { "p_author": string,"p_detail"?: string,"p_id": string,"p_kind": string,"p_reason": string }; Returns: Json
                            },
+"report_person":
+{ Args: { "p_detail"?: string,"p_reason": string,"p_user": string }; Returns: Json
+                           },
+"set_person_mute":
+{ Args: { "p_muted": boolean,"p_user": string }; Returns: Json
+                           },
 "request_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

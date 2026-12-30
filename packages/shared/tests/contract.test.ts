@@ -1227,6 +1227,18 @@ describe('Group chat and looks against the real migration', () => {
     expect(await guest.removeNudge(nudge!.id)).toEqual([]);
   });
 
+  it('shows when you connected, quiets a person, and reports them to the operator', async () => {
+    const page = await host.getPerson(uid(2));
+    expect(page.connectedSince).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(page.mutedByMe).toBe(false);
+    expect((await host.getPerson(uid(1))).connectedSince).toBeNull();
+    expect(await host.setPersonMute(uid(2), true)).toEqual({ userId: uid(2), mutedByMe: true });
+    expect((await host.getPerson(uid(2))).mutedByMe).toBe(true);
+    expect((await guest.getPerson(uid(1))).mutedByMe).toBe(false);
+    expect(await host.setPersonMute(uid(2), false)).toEqual({ userId: uid(2), mutedByMe: false });
+    expect(await host.report({ personId: uid(2) }, 'spam', 'Sends junk')).toMatchObject({ status: 'received' });
+  });
+
   it('shows Fizz’s birthday card to everyone in the bubble, and not when the birthday is hidden', async () => {
     expect(await host.listBubbleCards(club)).toEqual([]);
     await guest.setBirthday({ month: 7, day: 14 });

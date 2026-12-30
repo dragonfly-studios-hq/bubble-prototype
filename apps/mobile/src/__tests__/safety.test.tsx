@@ -58,6 +58,8 @@ describe('report wording', () => {
     expect(reportKind({ postId: 'p' })).toBe('post');
     expect(reportKind({ replyId: 'r' })).toBe('reply');
     expect(reportKind({ messageId: 'm' })).toBe('message');
+    expect(reportKind({ personId: 'u' })).toBe('person');
+    expect(receivedCopy('person')).toMatch(/bubbled team only, not to any bubble’s hosts/);
     expect(receivedCopy('message')).toMatch(/Bubble hosts can’t see what’s sent to you privately/);
     expect(receivedCopy('post')).toMatch(/hosts will review/);
     expect(reportKind({ words: 'list', id: 'i' })).toBe('List entry');

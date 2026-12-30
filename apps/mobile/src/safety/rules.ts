@@ -20,12 +20,13 @@ const WORDS = {
   merge_ask: 'merge invite',
 } as const;
 
-export type ReportKind = 'post' | 'reply' | 'chat message' | 'message' | (typeof WORDS)[keyof typeof WORDS];
+export type ReportKind = 'post' | 'reply' | 'chat message' | 'message' | 'person' | (typeof WORDS)[keyof typeof WORDS];
 
 /** Sent to one person, so no bubble's hosts can see it. */
 const PRIVATE: readonly ReportKind[] = ['message', 'introduction', 'merge invite'];
 
 export function reportKind(target: ReportTarget): ReportKind {
+  if ('personId' in target) return 'person';
   if ('words' in target) return WORDS[target.words];
   if ('chatMessageId' in target) return 'chat message';
   return 'postId' in target ? 'post' : 'replyId' in target ? 'reply' : 'message';
@@ -33,6 +34,7 @@ export function reportKind(target: ReportTarget): ReportKind {
 
 /** What happens after a report, in plain words. Something private never reaches bubble admins. */
 export function receivedCopy(kind: ReportKind): string {
+  if (kind === 'person') return 'This goes to the bubbled team only, not to any bubble’s hosts. The person won’t be told it was you.';
   return PRIVATE.includes(kind)
     ? 'Bubble hosts can’t see what’s sent to you privately, so this goes to the bubbled team only. The person won’t be told it was you.'
     : 'Your bubble’s hosts will review it. They won’t be told it was you, and neither will the person who wrote it.';

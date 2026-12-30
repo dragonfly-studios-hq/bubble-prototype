@@ -994,6 +994,7 @@ export const dmList = z.object({
 });
 export const readResult = z.object({ thread: dmThread, unreadTotal: z.number() });
 export const blockResult = z.object({ userId: id, blockedByMe: z.boolean() });
+export const personMuteResult = z.object({ userId: id, mutedByMe: z.boolean() });
 export const contact = z.object({
   userId: id,
   displayName: z.string(),
@@ -1082,6 +1083,10 @@ export const personPage = z.object({
   finds: z.array(z.object({ id, title: z.string(), category: listCategory, bubbleId: id, rank: z.number() })),
   /** Things they said that somebody kept as Lore. */
   said: z.array(z.object({ id, text: z.string(), bubbleId: id })),
+  /** When the two of you became connected. Null on your own page. */
+  connectedSince: timestamp.nullable(),
+  /** Whether you have muted them: their activity no longer notifies you. */
+  mutedByMe: z.boolean(),
 });
 export const listItems = z.array(listItem);
 export const listPair = z.object({ a: listItem, b: listItem }).nullable();
@@ -1178,6 +1183,8 @@ export const reportTarget = z.union([
   z.object({ chatMessageId: id }),
   z.object({ words: wordsKind.exclude(['thanks']), id }),
   z.object({ words: z.literal('thanks'), id, authorId: id }),
+  /** Somebody, rather than something they wrote. Goes to the operator, not to a bubble's hosts. */
+  z.object({ personId: id }),
 ]);
 export const reportReceipt = z.object({ id, status: z.literal('received') });
 export const report = z.object({
