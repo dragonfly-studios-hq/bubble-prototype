@@ -386,9 +386,9 @@ describe('members list', () => {
     render(<PeopleStrip bubble={mine} userId="u-me" busy={false} onSetRole={onSetRole} onRemove={onRemove} onOpen={jest.fn()} onMessage={jest.fn()} />);
     const pick = (label: string) => {
       sheet.mockImplementationOnce((options, callback) => callback(options.options.indexOf(label)));
-      fireEvent.press(screen.getByRole('button', { name: 'Cara' }));
+      fireEvent(screen.getByRole('button', { name: 'Cara' }), 'longPress');
     };
-    pick('Make host');
+    pick('Make co-host');
     expect(onSetRole).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }), 'admin');
     pick('Remove from bubble');
     expect(onRemove).not.toHaveBeenCalled();
@@ -396,5 +396,55 @@ describe('members list', () => {
     expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }));
     pick('Cancel');
     expect(onSetRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves demoting and removing a co-host to the host', () => {
+    const labels: string[][] = [];
+    const mine = {
+      ...bubble,
+      role: 'admin',
+      hostId: 'u-host',
+      members: [{ ...member('u-host', 'Hal'), role: 'admin', host: true }, { ...member('u-me', 'Ada'), role: 'admin' }, { ...member('u-cara', 'Cara'), role: 'admin' }, member('u-dan', 'Dan')],
+    } as unknown as Bubble;
+    const open = (who: string, viewer: string) => {
+      sheet.mockImplementationOnce((options) => labels.push(options.options));
+      render(<PeopleStrip bubble={mine} userId={viewer} busy={false} onSetRole={jest.fn()} onRemove={jest.fn()} onOpen={jest.fn()} onMessage={jest.fn()} />);
+      fireEvent(screen.getByRole('button', { name: new RegExp(`^${who}`) }), 'longPress');
+      screen.unmount();
+      return labels[labels.length - 1]!;
+    };
+    expect(open('Cara', 'u-me')).not.toContain('Make member');
+    expect(open('Cara', 'u-me')).not.toContain('Remove from bubble');
+    expect(open('Hal', 'u-me')).not.toContain('Remove from bubble');
+    expect(open('Dan', 'u-me')).toContain('Remove from bubble');
+    expect(open('Cara', 'u-host')).toEqual(expect.arrayContaining(['Make member', 'Remove from bubble']));
+  });
+
+  it('lets only the host hand the bubble over, after asking', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const onMakeHost = jest.fn();
+    const mine = {
+      ...bubble,
+      role: 'admin',
+      hostId: 'u-host',
+      members: [{ ...member('u-host', 'Hal'), role: 'admin', host: true }, { ...member('u-me', 'Ada'), role: 'admin' }, member('u-dan', 'Dan')],
+    } as unknown as Bubble;
+    const labelsFor = (viewer: string, who: string, answer?: string) => {
+      let seen: string[] = [];
+      sheet.mockImplementationOnce((options, callback) => {
+        seen = options.options;
+        if (answer) callback(options.options.indexOf(answer));
+      });
+      const view = render(<PeopleStrip bubble={mine} userId={viewer} busy={false} onSetRole={jest.fn()} onRemove={jest.fn()} onMakeHost={onMakeHost} onOpen={jest.fn()} onMessage={jest.fn()} />);
+      fireEvent(screen.getByRole('button', { name: new RegExp(`^${who}`) }), 'longPress');
+      view.unmount();
+      return seen;
+    };
+    expect(labelsFor('u-me', 'Dan')).not.toContain('Make host');
+    expect(labelsFor('u-host', 'You')).not.toContain('Make host');
+    labelsFor('u-host', 'Dan', 'Make host');
+    expect(onMakeHost).not.toHaveBeenCalled();
+    alert.mock.lastCall![2]!.find((b) => b.text === 'Make host')!.onPress!();
+    expect(onMakeHost).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-dan' }));
   });
 });

@@ -12,7 +12,7 @@ import { api, media, postReader } from '@/lib/supabase';
 import type { PreparedFile } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), startAlbum: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn() },
+  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), startAlbum: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn(), listBubbleCards: jest.fn(() => Promise.resolve([])), listGames: jest.fn(() => Promise.resolve([])) },
   postReader: { read: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
 }));

@@ -1,15 +1,20 @@
-import { schemas, toBubbleError, type Contact } from '@bubble/shared';
+import { schemas, toBubbleError, type BubbleVibe, type Contact } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
 import { ConnectionPicker } from '@/bubbles/ConnectionPicker';
 import { IssuedCard } from '@/bubbles/InvitePanels';
 import { useNameSuggestions } from '@/bubbles/useNameSuggestions';
+import { VibePicker } from '@/bubbles/VibePicker';
 import { api } from '@/lib/supabase';
+import { pickPhoto } from '@/media/pick';
+import type { PreparedFile } from '@/media/rules';
+import { transferFile } from '@/media/transfer';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -19,13 +24,24 @@ import { useLines } from '@/ui/useLines';
 const DESCRIPTION_MAX = 280;
 
 type Failed = { person: Contact; message: string };
-type Outcome = { bubbleId: string; invited: number; failed: Failed[]; token: string | null; linkProblem: string | null };
+type Outcome = { bubbleId: string; invited: number; failed: Failed[]; token: string | null; linkProblem: string | null; coverProblem: string | null };
 
 // Someone who already has the invitation, or is already in, needs no second attempt.
 const alreadyDone = (code: string) => code === 'already_invited' || code === 'already_member';
 
-/** Invites each person and, when asked, makes one link. Each part reports on its own, so a failure never undoes the rest. */
-async function invite(bubbleId: string, people: Contact[], wantLink: boolean): Promise<Omit<Outcome, 'bubbleId'>> {
+/** Uploads the chosen photo and makes it the cover. A failure is reported, never thrown, so the bubble is kept. */
+async function addCover(bubbleId: string, photo: PreparedFile, requestId: string): Promise<string | null> {
+  try {
+    const upload = await transferFile(bubbleId, photo, requestId, null, () => undefined);
+    await api.setBubbleLook({ bubbleId, theme: null, nameStyle: 'clean', grain: false, cover: 'photo', photoId: upload.mediaId, backdrop: null });
+    return null;
+  } catch (error) {
+    return toBubbleError(error).message;
+  }
+}
+
+/** Invites each person and, unless the link is already made, makes one. Each part reports on its own, so a failure never undoes the rest. */
+async function invite(bubbleId: string, people: Contact[], wantLink: boolean): Promise<Pick<Outcome, 'invited' | 'failed' | 'token' | 'linkProblem'>> {
   const failed: Failed[] = [];
   let invited = 0;
   for (const person of people) {
@@ -60,11 +76,14 @@ export default function CreateBubble() {
   const [name, setName] = useState('');
   const [writing, setWriting] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, Contact>>(new Map());
-  const [wantLink, setWantLink] = useState(false);
+  const [vibe, setVibe] = useState<BubbleVibe>('chill');
+  const [cover, setCover] = useState<PreparedFile | null>(null);
+  const [coverNote, setCoverNote] = useState<string | null>(null);
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // One id per form, so a retry after a dropped connection returns the same bubble instead of a second one.
   const [requestId] = useState(() => randomUUID());
+  const [coverRequestId] = useState(() => randomUUID());
   const { ideas, shuffle } = useNameSuggestions(description);
 
   const chosenName = ideas.length === 0 ? '' : name;
@@ -79,8 +98,19 @@ export default function CreateBubble() {
     });
   }
 
+  async function choosePhoto() {
+    setCoverNote(null);
+    try {
+      const { files, problems } = await pickPhoto();
+      if (problems[0]) setCoverNote(problems[0]);
+      if (files[0]) setCover(files[0]);
+    } catch (error) {
+      setCoverNote(error instanceof Error && error.message ? error.message : 'We couldn’t open that photo. Try another one.');
+    }
+  }
+
   async function submit() {
-    const parsed = schemas.createBubbleInput.safeParse({ name: chosenName, description, requestId });
+    const parsed = schemas.createBubbleInput.safeParse({ name: chosenName, description, vibe, requestId });
     if (!parsed.success) {
       setFieldProblem(parsed.error.issues[0]?.message ?? 'Check the details and try again.');
       return;
@@ -88,12 +118,13 @@ export default function CreateBubble() {
     setFieldProblem(null);
     await action.run(async () => {
       const { bubbleId } = await api.createBubble(parsed.data);
-      const sent = await invite(bubbleId, [...chosen.values()], wantLink);
+      const sent = await invite(bubbleId, [...chosen.values()], true);
+      const coverProblem = cover ? await addCover(bubbleId, cover, coverRequestId) : null;
       await refresh();
-      if (sent.failed.length === 0 && !sent.token && !sent.linkProblem) {
+      if (sent.failed.length === 0 && !sent.token && !sent.linkProblem && !coverProblem) {
         router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
       } else {
-        setOutcome({ bubbleId, ...sent });
+        setOutcome({ bubbleId, ...sent, coverProblem });
       }
     });
   }
@@ -101,11 +132,13 @@ export default function CreateBubble() {
   const open = (bubbleId: string) => router.replace({ pathname: '/front/[id]', params: { id: bubbleId } });
 
   if (outcome) {
-    const { bubbleId, failed, token, linkProblem } = outcome;
+    const { bubbleId, failed, token, linkProblem, coverProblem } = outcome;
     const again = () =>
       void retry.run(async () => {
         const sent = await invite(bubbleId, failed.map((f) => f.person), linkProblem !== null);
-        setOutcome({ bubbleId, invited: outcome.invited + sent.invited, failed: sent.failed, token: sent.token, linkProblem: sent.linkProblem });
+        const coverAgain = coverProblem !== null && cover ? await addCover(bubbleId, cover, coverRequestId) : null;
+        // A link made on the first try stays; only a retry that makes it replaces it.
+        setOutcome({ bubbleId, invited: outcome.invited + sent.invited, failed: sent.failed, token: sent.token ?? token, linkProblem: sent.linkProblem, coverProblem: coverAgain });
         await refresh();
       });
     return (
@@ -129,12 +162,17 @@ export default function CreateBubble() {
               Couldn’t make the invite link: {linkProblem}
             </Text>
           ) : null}
+          {coverProblem ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              Couldn’t set the cover photo: {coverProblem}
+            </Text>
+          ) : null}
           {retry.problem ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {retry.problem}
             </Text>
           ) : null}
-          {failed.length > 0 || linkProblem ? <Button label="Try again" variant="quiet" busy={retry.busy} onPress={again} /> : null}
+          {failed.length > 0 || linkProblem || coverProblem ? <Button label="Try again" variant="quiet" busy={retry.busy} onPress={again} /> : null}
           {token ? (
             <IssuedCard bubbleName={chosenName.trim()} issued={{ email: null, token }} onDone={() => open(bubbleId)} />
           ) : (
@@ -221,12 +259,29 @@ export default function CreateBubble() {
             ) : null}
           </View>
 
-          <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
-
-          <View style={styles.linkRow}>
-            <Text style={styles.linkTitle}>Invite link</Text>
-            <Switch accessibilityLabel="Invite link" onValueChange={setWantLink} trackColor={{ true: colors.brand }} value={wantLink} />
+          <View style={styles.vibes}>
+            <Text style={styles.sectionTitle}>Cover photo</Text>
+            {cover ? (
+              <View>
+                <Image accessibilityLabel="Cover photo preview" source={{ uri: cover.uri }} style={styles.coverPreview} contentFit="cover" />
+                <View style={styles.coverActions}>
+                  <Button label="Change photo" variant="quiet" onPress={() => void choosePhoto()} />
+                  <Button label="Remove photo" variant="quiet" onPress={() => setCover(null)} />
+                </View>
+              </View>
+            ) : (
+              <Button label="Add a cover photo" variant="quiet" onPress={() => void choosePhoto()} />
+            )}
+            {coverNote ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {coverNote}
+              </Text>
+            ) : null}
           </View>
+
+          <VibePicker value={vibe} onChange={setVibe} />
+
+          <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
 
           {problem ? (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -237,7 +292,7 @@ export default function CreateBubble() {
       </KeyboardAvoidingView>
       {/* Outside the keyboard's view, so the names have the room while you type. */}
       <View style={styles.footer}>
-        <Text style={styles.note}>You’ll be its first host. Invitations go out when you create it.</Text>
+        <Text style={styles.note}>You’ll be its first host. An invite link is made for you.</Text>
         <Button label="Create bubble" busy={action.busy} onPress={submit} />
       </View>
     </SafeAreaView>
@@ -284,8 +339,11 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.canvas },
   dim: { opacity: 0.7 },
   ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
-  linkRow: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
+  sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  vibes: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, gap: 12, padding: 16 },
+  coverPreview: { aspectRatio: 16 / 9, borderRadius: 16, width: '100%' },
+  coverActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },
   note: { color: colors.quiet, fontSize: 13, textAlign: 'center' },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24 },

@@ -119,6 +119,16 @@ describe('what a notification says and where it leads', () => {
     });
   });
 
+  it('points a game reminder at the game', () => {
+    const game = '00000000-0000-4000-8000-00000000a001';
+    expect(describeNotification(note({ kind: 'game', detail: game, postId: null, replyId: null, actor: null }))).toEqual({
+      title: 'Today’s round is waiting in Book club',
+      detail: 'Play before the day ends',
+      href: { pathname: '/game/[id]', params: { id: game } },
+    });
+    expect(pushDestination({ kind: 'game', bubbleId: 'b1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b1' } });
+  });
+
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');

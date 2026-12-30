@@ -90,7 +90,7 @@ export type Database = {
 { Args: { "p_byte_size": number,"p_duration_ms": number,"p_media": string }; Returns: undefined
                            },
 "create_bubble":
-{ Args: { "p_description": string,"p_name": string,"p_request": string }; Returns: Json
+{ Args: { "p_description": string,"p_name": string,"p_request": string,"p_vibe"?: string }; Returns: Json
                            },
 "create_event":
 { Args: { "p_bubble": string,"p_choices"?: (string)[],"p_count"?: number,"p_cover"?: string,"p_dates": (string)[],"p_description"?: string,"p_duration_minutes"?: number,"p_durations"?: (number)[],"p_link"?: string,"p_location_kind": string,"p_note"?: string,"p_place"?: string,"p_place_lat"?: number,"p_place_lng"?: number,"p_places"?: (string)[],"p_places_lat"?: (number)[],"p_places_lng"?: (number)[],"p_poll_closes"?: string,"p_reminder"?: number,"p_repeat"?: string,"p_request": string,"p_time": string,"p_time_zone": string,"p_times"?: (string)[],"p_title": string }; Returns: Json
@@ -299,6 +299,39 @@ export type Database = {
 "list_mutes":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"list_bubble_cards":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
+"list_games":
+{ Args: { "p_bubble": string,"p_today": string }; Returns: Json
+                           },
+"get_round":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
+"check_in":
+{ Args: { "p_amount": number | null,"p_done": boolean,"p_game": string,"p_today": string }; Returns: Json
+                           },
+"answer_game_question":
+{ Args: { "p_choice": number,"p_question": string,"p_today": string }; Returns: Json
+                           },
+"get_leaderboard":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
+"create_game":
+{ Args: { "p_activity": string | null,"p_bubble": string,"p_kind": string,"p_request": string,"p_starts_on": string,"p_theme": string | null,"p_title": string,"p_today": string,"p_unit": string | null,"p_weeks": number }; Returns: Json
+                           },
+"end_game":
+{ Args: { "p_game": string }; Returns: Json
+                           },
+"delete_game":
+{ Args: { "p_game": string }; Returns: undefined
+                           },
+"queue_question":
+{ Args: { "p_answer": number,"p_game": string,"p_options": string[],"p_question": string }; Returns: Json
+                           },
+"swap_question":
+{ Args: { "p_game": string,"p_today": string }; Returns: Json
+                           },
 "list_notifications":
 { Args: { "p_before_at"?: string,"p_before_id"?: string,"p_limit"?: number }; Returns: Json
                            },
@@ -410,6 +443,12 @@ export type Database = {
 "report_words":
 { Args: { "p_author": string,"p_detail"?: string,"p_id": string,"p_kind": string,"p_reason": string }; Returns: Json
                            },
+"report_person":
+{ Args: { "p_detail"?: string,"p_reason": string,"p_user": string }; Returns: Json
+                           },
+"set_person_mute":
+{ Args: { "p_muted": boolean,"p_user": string }; Returns: Json
+                           },
 "request_account_deletion":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -458,6 +497,12 @@ export type Database = {
 "set_member_role":
 { Args: { "p_bubble": string,"p_role": string,"p_user": string }; Returns: undefined
                            },
+"mute_bubble":
+{ Args: { "p_bubble": string,"p_hours": number | null }; Returns: Json
+                           },
+"get_mute":
+{ Args: { "p_bubble": string }; Returns: Json
+                           },
 "set_mute":
 { Args: { "p_bubble": string,"p_muted": boolean }; Returns: Json
                            },
@@ -490,6 +535,12 @@ export type Database = {
                            },
 "unregister_device":
 { Args: { "p_token": string }; Returns: undefined
+                           },
+"transfer_host":
+{ Args: { "p_bubble": string,"p_user": string }; Returns: undefined
+                           },
+"update_bubble_details":
+{ Args: { "p_bubble": string,"p_description": string,"p_name": string,"p_vibe": string }; Returns: Json
                            },
 "upload_info":
 { Args: { "p_media": string,"p_user": string }; Returns: Json

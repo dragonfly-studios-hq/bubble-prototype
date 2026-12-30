@@ -14,6 +14,19 @@ function parseInput<T extends z.ZodType>(schema: T, value: unknown): z.output<T>
 }
 
 export function createApi(client: RpcClient) {
+  const gameDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-03-01.');
+  const createGameInput = z.object({
+    bubbleId: z.guid(),
+    kind: z.enum(['checkin', 'question']),
+    title: z.string().trim().min(1, 'Name the game.').max(60, 'Use up to 60 characters for the name.'),
+    theme: z.string().trim().max(40, 'Use up to 40 characters for the theme.').nullish(),
+    activity: z.string().trim().max(80, 'Use up to 80 characters for the activity.').nullish(),
+    unit: z.string().trim().max(20, 'Use up to 20 characters for the unit.').nullish(),
+    startsOn: gameDay,
+    weeks: z.union([z.literal(1), z.literal(2), z.literal(4)], { message: 'Choose 1, 2 or 4 weeks.' }),
+    today: gameDay,
+    requestId: z.guid(),
+  });
   async function call<T extends z.ZodType>(fn: string, args: Record<string, unknown>, output: T): Promise<z.output<T>> {
     let response;
     try {
@@ -41,10 +54,15 @@ export function createApi(client: RpcClient) {
     getPerson: async (userId: string) => call('get_person', { p_user: parseInput(z.guid(), userId) }, s.personPage),
     createBubble: async (input: s.CreateBubbleInput) => {
       const v = parseInput(s.createBubbleInput, input);
-      return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId }, s.bubbleRef);
+      return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId, p_vibe: v.vibe }, s.bubbleRef);
     },
     closeBubble: async (bubbleId: string) => {
       await call('close_bubble', { p_bubble: bubbleId }, done);
+    },
+    /** A host changes the name, description and vibe. */
+    updateBubbleDetails: async (input: s.UpdateBubbleDetailsInput) => {
+      const v = parseInput(s.updateBubbleDetailsInput, input);
+      return call('update_bubble_details', { p_bubble: v.bubbleId, p_name: v.name, p_description: v.description, p_vibe: v.vibe }, s.bubbleDetails);
     },
 
     createInvite: async (bubbleId: string, address: string) =>
@@ -83,6 +101,9 @@ export function createApi(client: RpcClient) {
 
     setMemberRole: async (bubbleId: string, userId: string, newRole: s.Role) => {
       await call('set_member_role', { p_bubble: bubbleId, p_user: userId, p_role: parseInput(s.role, newRole) }, done);
+    },
+    transferHost: async (bubbleId: string, userId: string) => {
+      await call('transfer_host', { p_bubble: bubbleId, p_user: userId }, done);
     },
     leaveBubble: async (bubbleId: string, successorId?: string) => {
       await call('leave_bubble', { p_bubble: bubbleId, p_successor: successorId ?? null }, done);
@@ -529,6 +550,9 @@ export function createApi(client: RpcClient) {
       ),
     setBlock: async (userId: string, blocked: boolean) =>
       call('set_block', { p_user: parseInput(z.guid(), userId), p_blocked: blocked }, s.blockResult),
+    /** Quiets someone: their activity stops notifying you. They are not told, and nothing else changes. */
+    setPersonMute: async (userId: string, muted: boolean) =>
+      call('set_person_mute', { p_user: parseInput(z.guid(), userId), p_muted: muted }, s.personMuteResult),
     /** People you are connected to, through a shared bubble or an introduction. */
     listContacts: async (limit = 100) =>
       call('list_contacts', { p_limit: parseInput(s.contactLimit, limit) }, s.contactList),
@@ -646,6 +670,13 @@ export function createApi(client: RpcClient) {
     /** Reports something somebody else wrote: a post, a message, or words anywhere in a bubble. Reporting the same thing again changes nothing. */
     report: async (target: s.ReportTarget, reason: s.ReportReason, detail?: string) => {
       const v = parseInput(s.reportTarget, target);
+      if ('personId' in v) {
+        return call(
+          'report_person',
+          { p_user: v.personId, p_reason: parseInput(s.reportReason, reason), p_detail: parseInput(s.reportDetail.optional(), detail) || null },
+          s.reportReceipt,
+        );
+      }
       if ('words' in v) {
         return call(
           'report_words',
@@ -692,6 +723,86 @@ export function createApi(client: RpcClient) {
     /** Returns every bubble you have muted. */
     setMute: async (bubbleId: string, muted: boolean) =>
       call('set_mute', { p_bubble: parseInput(z.guid(), bubbleId), p_muted: muted }, s.mutedBubbles),
+    /** Mutes for 1–720 hours, or until you turn it back on when `hours` is null. */
+    muteBubble: async (bubbleId: string, hours: number | null) =>
+      call('mute_bubble', { p_bubble: parseInput(z.guid(), bubbleId), p_hours: parseInput(z.number().int().min(1).max(720).nullable(), hours) }, s.muteState),
+    getMute: async (bubbleId: string) => call('get_mute', { p_bubble: parseInput(z.guid(), bubbleId) }, s.muteState),
+    /** Cards Fizz posted in the last week, newest first: a member's birthday today. */
+    listBubbleCards: async (bubbleId: string) => call('list_bubble_cards', { p_bubble: parseInput(z.guid(), bubbleId) }, s.fizzCards),
+    /** Games this bubble runs, finished ones included. `today` is the phone's date (YYYY-MM-DD); it must be within a day of the server's. */
+    listGames: async (bubbleId: string, today: string) =>
+      call('list_games', { p_bubble: parseInput(z.guid(), bubbleId), p_today: parseInput(gameDay, today) }, s.games),
+    /** Today's check-in or question for a game, the answers to past questions and, for hosts, the queue. */
+    getRound: async (gameId: string, today: string) =>
+      call('get_round', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.gameRound),
+    /** Says whether you did it today; `amount` counts only when the game has a unit. Asking again today replaces your answer. */
+    checkIn: async (gameId: string, done: boolean, amount: number | null, today: string) =>
+      call(
+        'check_in',
+        { p_game: parseInput(z.guid(), gameId), p_done: done, p_amount: parseInput(z.number().min(0).max(100000).nullable(), amount), p_today: parseInput(gameDay, today) },
+        s.gameRound,
+      ),
+    /** Answers today's question once; `choice` is the index of the option. */
+    answerGameQuestion: async (questionId: string, choice: number, today: string) =>
+      call(
+        'answer_game_question',
+        { p_question: parseInput(z.guid(), questionId), p_choice: parseInput(z.number().int().min(0).max(5), choice), p_today: parseInput(gameDay, today) },
+        s.gameRound,
+      ),
+    getLeaderboard: async (gameId: string, today: string) =>
+      call('get_leaderboard', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.leaderboard),
+    /** Hosts and co-hosts only. Pass the same requestId when retrying so no second game is made. */
+    createGame: async (input: {
+      bubbleId: string;
+      kind: 'checkin' | 'question';
+      title: string;
+      theme?: string | null;
+      activity?: string | null;
+      unit?: string | null;
+      startsOn: string;
+      weeks: 1 | 2 | 4;
+      today: string;
+      requestId: string;
+    }) => {
+      const v = parseInput(createGameInput, input);
+      return call(
+        'create_game',
+        {
+          p_bubble: v.bubbleId,
+          p_kind: v.kind,
+          p_title: v.title,
+          p_theme: v.theme ?? null,
+          p_activity: v.activity ?? null,
+          p_unit: v.unit ?? null,
+          p_starts_on: v.startsOn,
+          p_weeks: v.weeks,
+          p_today: v.today,
+          p_request: v.requestId,
+        },
+        s.game,
+      );
+    },
+    /** Hosts and co-hosts only. Scores stay and the winner card posts. */
+    endGame: async (gameId: string) => call('end_game', { p_game: parseInput(z.guid(), gameId) }, s.game),
+    /** Hosts and co-hosts only. Removes the game and its scores. */
+    deleteGame: async (gameId: string) => {
+      await call('delete_game', { p_game: parseInput(z.guid(), gameId) }, done);
+    },
+    /** Hosts and co-hosts only. Queued questions are asked before the bank's. */
+    queueQuestion: async (gameId: string, question: string, options: string[], answer: number) =>
+      call(
+        'queue_question',
+        {
+          p_game: parseInput(z.guid(), gameId),
+          p_question: parseInput(z.string().trim().min(1).max(200), question),
+          p_options: parseInput(z.array(z.string().trim().min(1).max(80)).min(2).max(4), options),
+          p_answer: parseInput(z.number().int().min(0).max(3), answer),
+        },
+        s.gameRound,
+      ),
+    /** Hosts and co-hosts only. Replaces today's question while nobody has answered it. */
+    swapQuestion: async (gameId: string, today: string) =>
+      call('swap_question', { p_game: parseInput(z.guid(), gameId), p_today: parseInput(gameDay, today) }, s.gameRound),
     /** Your pending request to delete your account, or null. */
     getAccountDeletion: async () => call('get_account_deletion', {}, s.accountDeletion),
     /** Starts a seven day grace period; asking again keeps the original date. */
@@ -1058,7 +1169,35 @@ export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
   return {
     /** False until the service has a key and is switched on. */
     isOn: async () => (await invoke({ action: 'status' })).available,
-    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null }) => (await invoke(input)).step ?? null,
+    /** `can` says what this person may do here, so Fizz only suggests those steps. The server still checks when the step is carried out. */
+    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null; can?: { place?: boolean; game?: boolean } }) =>
+      (await invoke(input)).step ?? null,
   };
 }
 export type AgentApi = ReturnType<typeof createAgentApi>;
+
+/** AI-written questions for a question game, through the game-questions function. Only hosts and co-hosts get any. */
+export function createGameQuestionsApi(client: Pick<MediaClient, 'functions'>) {
+  async function invoke(body: Record<string, unknown>) {
+    let response;
+    try {
+      response = await client.functions.invoke('game-questions', { body });
+    } catch (error) {
+      throw toBubbleError(error);
+    }
+    if (response.error) throw await functionError(response.error);
+    const parsed = s.gameQuestionsReply.safeParse(response.data);
+    if (!parsed.success) throw new BubbleError('invalid_response', 'Unexpected response from game-questions.');
+    return parsed.data;
+  }
+  return {
+    /** False until the service has a key and is switched on. */
+    isOn: async () => (await invoke({ action: 'status' })).available,
+    /** Queues a few new questions on the game's theme. Resolves to how many were added, or null when the service is off. */
+    write: async (gameId: string): Promise<number | null> => {
+      const reply = await invoke({ gameId: parseInput(z.guid(), gameId) });
+      return reply.available ? (reply.added ?? 0) : null;
+    },
+  };
+}
+export type GameQuestionsApi = ReturnType<typeof createGameQuestionsApi>;

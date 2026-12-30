@@ -2,7 +2,7 @@ import type { Bubble } from '@bubble/shared';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { leaveAction, orderMembers, successorCandidates } from '@/bubbles/rules';
+import { hostsBubble, leaveAction, orderMembers, successorCandidates } from '@/bubbles/rules';
 import type { Act } from '@/bubbles/InvitePanels';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -13,7 +13,6 @@ type Props = { bubble: Bubble; userId: string; busy: boolean; act: Act };
 export function LeavePanel({ bubble, userId, busy, act }: Props) {
   const [choosing, setChoosing] = useState(false);
   const action = leaveAction(bubble, userId);
-  const isAdmin = bubble.role === 'admin';
 
   function confirmLeave(successorId?: string) {
     Alert.alert(`Leave ${bubble.name}?`, 'You will lose access to its history. You can only rejoin if someone invites you again.', [
@@ -60,7 +59,7 @@ export function LeavePanel({ bubble, userId, busy, act }: Props) {
         <Text style={styles.copy}>You’re the only member, so closing the bubble is the way to leave it.</Text>
       ) : null}
 
-      {isAdmin ? <Button label="Close bubble" variant="danger" disabled={busy} onPress={confirmClose} /> : null}
+      {hostsBubble(bubble, userId) ? <Button label="Close bubble" variant="danger" disabled={busy} onPress={confirmClose} /> : null}
     </View>
   );
 }

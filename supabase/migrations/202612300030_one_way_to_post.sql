@@ -17,7 +17,7 @@ create index on bubble_private.post_offers (user_id);
 alter table bubble_private.post_offers enable row level security;
 
 alter table bubble_private.notifications drop constraint notifications_kind_check;
-alter table bubble_private.notifications add constraint notifications_kind_check check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'mention', 'chat', 'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album', 'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'photos', 'offer'));
+alter table bubble_private.notifications add constraint notifications_kind_check check (kind in ('invitation', 'message', 'reply', 'reminder', 'reaction', 'member_joined', 'event_created', 'event_updated', 'mention', 'chat', 'cohost', 'host_said', 'door_open', 'arrived', 'thanks', 'introduction', 'connected', 'matched', 'sunday', 'lore', 'bet_said', 'bet_settled', 'down', 'merge_ask', 'merge_yes', 'merge_on', 'merge_popped', 'album', 'thread', 'suggested', 'suggestion_yes', 'birthday', 'nudge', 'game', 'photos', 'offer'));
 
 CREATE OR REPLACE FUNCTION bubble_private.notification_visible(n bubble_private.notifications)
  RETURNS boolean

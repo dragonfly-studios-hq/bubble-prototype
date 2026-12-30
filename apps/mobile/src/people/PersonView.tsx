@@ -12,7 +12,8 @@ import { colors } from '@/theme';
 import { titleName } from '@/titles/rules';
 import { Avatar } from '@/ui/Avatar';
 import { Section } from '@/ui/Section';
-import { birthdayLine, hostLine, togetherLine } from './rules';
+import { birthdayLine, connectedLine, hostLine, togetherLine } from './rules';
+import { Venn } from './Venn';
 
 /** A person, told through what they've done: their photos, nights, titles, and what people wrote down. Nobody fills this in, and nobody is counted against anybody. */
 export function PersonView({ person }: { person: PersonPage }) {
@@ -21,6 +22,7 @@ export function PersonView({ person }: { person: PersonPage }) {
   const find = (id: string) => account?.bubbles.find((b) => b.id === id);
   const shared = person.bubbles.flatMap((id) => find(id) ?? []);
   const hosted = hostLine(person);
+  const connected = connectedLine(person);
   const brought = (id: string) => person.broughtBy.find((b) => b.bubbleId === id)?.name;
   return (
     <View style={styles.page}>
@@ -37,7 +39,10 @@ export function PersonView({ person }: { person: PersonPage }) {
         </Text>
         <Text style={styles.story}>{[togetherLine(person), hosted].filter(Boolean).join(' ')}</Text>
         {person.birthday ? <Text style={styles.line}>Birthday {birthdayLine(person.birthday)}</Text> : null}
+        {connected ? <Text style={styles.line}>{connected}</Text> : null}
       </View>
+
+      {person.mine ? null : <Venn name={person.displayName} common={person.bubbles.length} />}
 
       {person.titles.length > 0 ? (
         <Section title={person.mine ? 'You hold' : 'Holds'}>

@@ -1,9 +1,10 @@
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccount } from '@/account/AccountProvider';
+import { SharedPhotos } from '@/albums/SharedPhotos';
 import { useAuth } from '@/auth/AuthProvider';
 import { IssuedCard, ReferralReview, type Issued } from '@/bubbles/InvitePanels';
 import { LeavePanel } from '@/bubbles/LeavePanel';
@@ -18,8 +19,6 @@ import { nameFont, themeOf } from '@/looks/looks';
 import { MutePanel } from '@/safety/MutePanel';
 import { ReportsPanel } from '@/safety/ReportsPanel';
 import { colors } from '@/theme';
-import { titlesByPerson } from '@/titles/rules';
-import { useTitles } from '@/titles/useTitles';
 import { AccountRefresh } from '@/ui/AccountRefresh';
 import { Backdrop } from '@/ui/Backdrop';
 import { Icon } from '@/ui/Icon';
@@ -34,8 +33,6 @@ export default function BubbleInfo() {
   const userId = useAuth().session?.user.id;
   const { act, busy, problem } = useBubbleAct();
   const [issued, setIssued] = useState<Issued | null>(null);
-  const { page: titles, refresh: refreshTitles } = useTitles(id);
-  useFocusEffect(useCallback(() => void refreshTitles(), [refreshTitles]));
 
   const bubble = account?.bubbles.find((b) => b.id === id);
   // Leaving, closing or being removed makes the bubble disappear from the account.
@@ -59,10 +56,16 @@ export default function BubbleInfo() {
           </Text>
           {bubble.description ? <Text style={styles.description}>{bubble.description}</Text> : null}
           {isAdmin && own ? (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
-              <Icon name="paintbrush" size={15} color={colors.ink} />
-              <Text style={styles.lookText}>Make it yours</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/edit-bubble/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
+                <Icon name="pencil" size={15} color={colors.ink} />
+                <Text style={styles.lookText}>Edit bubble</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
+                <Icon name="paintbrush" size={15} color={colors.ink} />
+                <Text style={styles.lookText}>Make it yours</Text>
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -73,14 +76,14 @@ export default function BubbleInfo() {
         ) : null}
         {issued ? <IssuedCard bubbleName={bubble.name} issued={issued} onDone={() => setIssued(null)} /> : null}
 
-        <Section title="People">
+        <Section title={`People · ${bubble.members.length}`}>
           <PeopleStrip
             bubble={bubble}
             userId={userId}
             busy={busy}
-            titles={titles && own ? titlesByPerson(titles.titles) : undefined}
             onSetRole={(member, role) => void act(() => api.setMemberRole(bubble.id, member.userId, role))}
             onRemove={(member) => void act(() => api.removeMember(bubble.id, member.userId))}
+            onMakeHost={(member) => void act(() => api.transferHost(bubble.id, member.userId))}
             onOpen={(member) => router.push({ pathname: '/person/[userId]', params: { userId: member.userId } })}
             onMessage={(member) => router.push({ pathname: '/messages/[userId]', params: { userId: member.userId } })}
             onBring={own ? () => router.push({ pathname: '/bring/[bubbleId]', params: { bubbleId: id } }) : undefined}
@@ -89,15 +92,16 @@ export default function BubbleInfo() {
 
         {own ? (
           <View>
-            <InfoRow icon="list.number" label="The List" onPress={() => router.push({ pathname: '/front/[id]', params: { id, s: 'lists' } })} />
             <InfoRow icon="calendar" label="Plans" onPress={() => router.push({ pathname: '/plans', params: { bubbleId: id } })} />
-            <InfoRow icon="photo.on.rectangle" label="Lore" onPress={() => router.push({ pathname: '/front/[id]', params: { id, s: 'lore' } })} />
             <InfoRow icon="rosette" label="Titles" onPress={() => router.push({ pathname: '/titles/[bubbleId]', params: { bubbleId: id } })} />
             <InfoRow icon="questionmark.bubble" label="Daily question" onPress={() => router.push({ pathname: '/question/[bubbleId]', params: { bubbleId: id } })} />
+            <InfoRow icon="trophy" label="Games" onPress={() => router.push({ pathname: '/games/[bubbleId]', params: { bubbleId: id } })} />
           </View>
         ) : (
           <InfoRow icon="calendar" label="Plans" onPress={() => go('plans')} />
         )}
+
+        {own ? <SharedPhotos bubbleId={bubble.id} /> : null}
 
         {waiting ? (
           <Section title="Asking to join">
@@ -124,6 +128,7 @@ const styles = StyleSheet.create({
   name: { color: colors.ink, textAlign: 'center' },
   description: { color: colors.quiet, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   look: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 36 },
+  actions: { flexDirection: 'row', gap: 22 },
   lookText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   back: { alignItems: 'center', height: 44, justifyContent: 'center', left: 4, position: 'absolute', width: 44 },
   pressed: { opacity: 0.6 },

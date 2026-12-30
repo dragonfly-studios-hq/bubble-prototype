@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { Alert, Share } from 'react-native';
 import type { Bubble, ChatMessage, EventSummary, PersonPage } from '@bubble/shared';
 
 import Bring from '@/app/(signed-in)/bring/[bubbleId]';
@@ -7,12 +7,13 @@ import Person from '@/app/(signed-in)/person/[userId]';
 import Thread from '@/app/(signed-in)/thread/[messageId]';
 import { hostNotes } from '@/bubbles/host';
 import { api } from '@/lib/supabase';
-import { birthdayLine, hostLine, togetherLine } from '@/people/rules';
+import { birthdayLine, commonLine, connectedLine, hostLine, inviteBubbles, togetherLine } from '@/people/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: {
     getThread: jest.fn(), sendChat: jest.fn(), setChatReaction: jest.fn(), deleteChatMessage: jest.fn(),
     listSuggestions: jest.fn(), suggestFriend: jest.fn(), friendLink: jest.fn(), getPerson: jest.fn(), mediaUrls: jest.fn(async () => []),
+    setPersonMute: jest.fn(), setBlock: jest.fn(), inviteConnection: jest.fn(),
   },
 }));
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
@@ -35,7 +36,7 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 const mockApi = jest.mocked(api);
 const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
 const bubble = (role: 'admin' | 'member' = 'member'): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
+  id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, { userId: 'u-mary', displayName: 'Mary', role: 'member' }],
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -43,7 +44,7 @@ const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage
   replyTo: null, threadId: null, thread: null, reactions: [], lore: false, bet: null, update: null, plan: null, attachments: [], ...overrides,
 });
 const person = (overrides: Partial<PersonPage> = {}): PersonPage => ({
-  userId: 'u-mary', displayName: 'Mary', mine: false, nights: 2, last: null, hosted: 0, thanks: 0, introduced: 0, introducedBy: null, titles: [], photos: [], said: [], finds: [], bubbles: [], birthday: null, broughtBy: [], ...overrides,
+  userId: 'u-mary', displayName: 'Mary', mine: false, nights: 2, last: null, hosted: 0, thanks: 0, introduced: 0, introducedBy: null, titles: [], photos: [], said: [], finds: [], bubbles: [], birthday: null, broughtBy: [], connectedSince: null, mutedByMe: false, ...overrides,
 });
 
 beforeEach(() => {
@@ -116,7 +117,59 @@ describe('a person', () => {
     expect(screen.getByText('with Dev')).toBeTruthy();
   });
 
+  it('shows when you connected and what you share, and lets you mute them', async () => {
+    mockParams = { userId: 'u-mary' };
+    mockApi.getPerson.mockResolvedValue(person({ connectedSince: new Date(2027, 2, 10).toISOString(), bubbles: ['b-1'] }));
+    mockApi.setPersonMute.mockResolvedValue({ userId: 'u-mary', mutedByMe: true });
+    render(<Person />);
+    expect(await screen.findByText('Connected since March 2027')).toBeTruthy();
+    expect(screen.getByText('1 bubble in common')).toBeTruthy();
+    mockApi.getPerson.mockResolvedValue(person({ mutedByMe: true }));
+    fireEvent.press(screen.getByRole('button', { name: 'Mute Mary' }));
+    await waitFor(() => expect(mockApi.setPersonMute).toHaveBeenCalledWith('u-mary', true));
+    expect(await screen.findByRole('button', { name: 'Unmute Mary' })).toBeTruthy();
+  });
+
+  it('invites them to a bubble you host that they are not in', async () => {
+    mockParams = { userId: 'u-mary' };
+    mockBubbles = [bubble('admin')];
+    mockApi.getPerson.mockResolvedValue(person());
+    mockApi.inviteConnection.mockResolvedValue({ invitationId: 'i-1', expiresAt: new Date(2030, 0, 1).toISOString() });
+    render(<Person />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Invite Mary to a bubble' }));
+    await waitFor(() => expect(mockApi.inviteConnection).toHaveBeenCalledWith('b-1', 'u-mary'));
+    expect(await screen.findByRole('button', { name: 'Invited to Supper' })).toBeTruthy();
+  });
+
+  it('offers no invitation where you are not a host or they are already in', async () => {
+    mockParams = { userId: 'u-mary' };
+    mockApi.getPerson.mockResolvedValue(person());
+    render(<Person />);
+    await screen.findByRole('button', { name: 'Block Mary' });
+    expect(screen.queryByRole('button', { name: 'Invite Mary to a bubble' })).toBeNull();
+    expect(inviteBubbles(person({ bubbles: ['b-1'] }), [bubble('admin')])).toEqual([]);
+    expect(inviteBubbles(person({ mine: true }), [bubble('admin')])).toEqual([]);
+  });
+
+  it('blocks only after asking, then leaves their page', async () => {
+    mockParams = { userId: 'u-mary' };
+    mockApi.getPerson.mockResolvedValue(person());
+    mockApi.setBlock.mockResolvedValue({ userId: 'u-mary', blockedByMe: true });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    render(<Person />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Block Mary' }));
+    expect(mockApi.setBlock).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0]![2]!;
+    await act(async () => buttons.find((b) => b.text === 'Block')!.onPress!());
+    expect(mockApi.setBlock).toHaveBeenCalledWith('u-mary', true);
+    expect(mockRouter.back).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
   it('puts what you have done together in words', () => {
+    expect(connectedLine(person())).toBeNull();
+    expect(connectedLine(person({ connectedSince: 'nonsense' }))).toBeNull();
+    expect([commonLine(0), commonLine(1), commonLine(3)]).toEqual(['No bubbles in common right now', '1 bubble in common', '3 bubbles in common']);
     expect(togetherLine(person())).toBe('Two nights together.');
     expect(togetherLine(person({ nights: 0, introducedBy: { userId: 'd', displayName: 'Dev' } }))).toBe('Dev introduced you. No nights together yet.');
     expect(togetherLine(person({ mine: true, nights: 3, introduced: 1 }))).toBe('Three nights out with your people. One introduction of yours worked out.');

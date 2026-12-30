@@ -222,7 +222,7 @@ select is((select r->>'role' from jsonb_array_elements(public.get_account()->'bu
 insert into tests.kv select 'late', (public.create_invite(tests.get('bubble'), 'late@example.test'))->>'invitationId';
 reset role;
 select tests.act_as(4);
-select throws_ilike($$select public.close_bubble(tests.get('bubble'))$$, '%Only a bubble admin%', 'a member cannot close the bubble');
+select throws_ilike($$select public.close_bubble(tests.get('bubble'))$$, '%Only the host%', 'a member cannot close the bubble');
 reset role;
 select tests.act_as(2);
 select lives_ok($$select public.close_bubble(tests.get('bubble'))$$, 'an admin closes the bubble');

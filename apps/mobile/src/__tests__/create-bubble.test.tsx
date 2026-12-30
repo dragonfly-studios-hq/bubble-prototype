@@ -4,9 +4,16 @@ import { BubbleError } from '@bubble/shared';
 import CreateBubble from '@/app/(signed-in)/create-bubble';
 import { ideasFor } from '@/bubbles/names';
 import { api } from '@/lib/supabase';
+import { pickPhoto } from '@/media/pick';
+import { transferFile } from '@/media/transfer';
 
-jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), createInviteLink: jest.fn(), inviteConnection: jest.fn(), listContacts: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ api: { createBubble: jest.fn(), createInviteLink: jest.fn(), inviteConnection: jest.fn(), listContacts: jest.fn(), setBubbleLook: jest.fn() } }));
 const mockApi = jest.mocked(api);
+jest.mock('@/media/pick', () => ({ pickPhoto: jest.fn() }));
+jest.mock('@/media/transfer', () => ({ transferFile: jest.fn() }));
+const mockPick = jest.mocked(pickPhoto);
+const mockTransfer = jest.mocked(transferFile);
+const photo = { uri: 'file:///cover.jpg', contentType: 'image/jpeg', byteSize: 1000, durationMs: null, width: 800, height: 600 } as const;
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
@@ -21,7 +28,13 @@ const blocked = { userId: '44444444-4444-4444-8444-444444444444', displayName: '
 beforeEach(() => {
   jest.clearAllMocks();
   mockApi.listContacts.mockResolvedValue([mary, cara, blocked]);
+  mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token: 'tok', expiresAt: '2030-01-01T00:00:00Z' });
 });
+
+// Every new bubble gets an invite link, so the hand-over screen always comes before the bubble opens.
+const finish = async () => {
+  fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+};
 
 const pressCreate = () => fireEvent.press(screen.getByRole('button', { name: 'Create bubble' }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
@@ -64,7 +77,8 @@ describe('CreateBubble', () => {
     pressCreate();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not reach/);
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-9' } }));
+    await finish();
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-9' } });
     const ids = mockApi.createBubble.mock.calls.map(([input]) => input.requestId);
     expect(ids).toEqual(['11111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111']);
     expect(mockRefresh).toHaveBeenCalled();
@@ -83,8 +97,21 @@ describe('CreateBubble', () => {
     type('Description', 'Hiking friends who love a Saturday trail');
     fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
-    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail' }));
+    await finish();
+    expect(mockReplace).toHaveBeenCalled();
+    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail', vibe: 'chill' }));
+  });
+
+  it('creates a Society bubble when you pick that vibe', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    render(<CreateBubble />);
+    type('Description', 'Hiking friends who love a Saturday trail');
+    fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
+    fireEvent.press(screen.getByRole('button', { name: 'Society' }));
+    pressCreate();
+    await finish();
+    expect(mockReplace).toHaveBeenCalled();
+    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ vibe: 'society' }));
   });
 
   it('keeps the name you picked while you go on typing', async () => {
@@ -137,10 +164,11 @@ describe('CreateBubble', () => {
     expect(screen.queryByLabelText('Invite Cara')).toBeNull();
     await nameYourBubble('Brunch');
     pressCreate();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-1' } }));
+    await finish();
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: 'b-1' } });
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(1);
     expect(mockApi.inviteConnection).toHaveBeenCalledWith('b-1', cara.userId);
-    expect(mockApi.createInviteLink).not.toHaveBeenCalled();
+    expect(mockApi.createInviteLink).toHaveBeenCalledWith('b-1');
   });
 
   it('removes a pinned person with a tap', async () => {
@@ -150,11 +178,10 @@ describe('CreateBubble', () => {
     expect(screen.queryByLabelText('Remove Mary')).toBeNull();
   });
 
-  it('makes an invite link when asked and hands it over before opening the bubble', async () => {
+  it('makes an invite link without being asked and hands it over before opening the bubble', async () => {
     mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
-    mockApi.createInviteLink.mockResolvedValue({ invitationId: 'i-1', token: 'tok', expiresAt: '2030-01-01T00:00:00Z' });
     render(<CreateBubble />);
-    fireEvent(screen.getByLabelText('Invite link'), 'valueChange', true);
+    expect(screen.queryByLabelText('Invite link')).toBeNull();
     await nameYourBubble('Brunch');
     pressCreate();
     expect(await screen.findByText('Your bubble is ready')).toBeTruthy();
@@ -182,5 +209,50 @@ describe('CreateBubble', () => {
     expect(mockApi.createBubble).toHaveBeenCalledTimes(1);
     expect(mockApi.inviteConnection).toHaveBeenCalledTimes(3);
     expect(mockApi.inviteConnection).toHaveBeenLastCalledWith('b-1', mary.userId);
+    // The link made the first time is still there after the retry.
+    expect(mockApi.createInviteLink).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('uploads a chosen cover photo and makes it the cover once the bubble exists', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    mockTransfer.mockResolvedValue({ mediaId: '55555555-5555-4555-8555-555555555555' } as Awaited<ReturnType<typeof transferFile>>);
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    expect(await screen.findByLabelText('Cover photo preview')).toBeTruthy();
+    await nameYourBubble('Brunch');
+    pressCreate();
+    await finish();
+    expect(mockTransfer).toHaveBeenCalledWith('b-1', photo, expect.any(String), null, expect.any(Function));
+    expect(mockApi.setBubbleLook).toHaveBeenCalledWith(expect.objectContaining({ bubbleId: 'b-1', cover: 'photo', photoId: '55555555-5555-4555-8555-555555555555' }));
+  });
+
+  it('keeps the bubble when the cover photo fails and retries only the photo', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    mockTransfer.mockRejectedValueOnce(new BubbleError('network', 'Could not reach bubbled.'));
+    mockTransfer.mockResolvedValueOnce({ mediaId: '55555555-5555-4555-8555-555555555555' } as Awaited<ReturnType<typeof transferFile>>);
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    await screen.findByLabelText('Cover photo preview');
+    await nameYourBubble('Brunch');
+    pressCreate();
+    expect(await screen.findByText(/Couldn’t set the cover photo: Could not reach/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mockApi.setBubbleLook).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByText(/Couldn’t set the cover photo/)).toBeNull(), { timeout: 3000 });
+    expect(mockTransfer).toHaveBeenCalledTimes(2);
+    expect(mockApi.createBubble).toHaveBeenCalledTimes(1);
+    expect(mockApi.createInviteLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets you remove the photo before creating', async () => {
+    mockPick.mockResolvedValue({ files: [photo], problems: [] });
+    render(<CreateBubble />);
+    fireEvent.press(screen.getByRole('button', { name: 'Add a cover photo' }));
+    await screen.findByLabelText('Cover photo preview');
+    fireEvent.press(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(screen.queryByLabelText('Cover photo preview')).toBeNull();
   });
 });

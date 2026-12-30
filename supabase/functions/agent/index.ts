@@ -37,6 +37,8 @@ Deno.serve(async (request) => {
   if (!ask || ask.length > MAX_ASK || !today) return reply(422, { message: 'Ask in up to 500 characters.' });
   const clock = typeof input.now === 'string' && /^\d{2}:\d{2}$/.test(input.now) ? input.now : '12:00';
   const plan = readPlan(input.plan);
+  // Only narrows what Fizz may suggest. Carrying a step out is checked again by the database, as the person.
+  const can = { place: input.can?.place === true, game: input.can?.game === true };
 
   const now = Date.now();
   const recent = (log.get(auth.user.id) ?? []).filter((at) => now - at < 3_600_000);
@@ -46,11 +48,11 @@ Deno.serve(async (request) => {
   const response = await fetch(`${BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}` },
-    body: JSON.stringify({ model: MODEL, response_format: { type: 'json_object' }, messages: agentMessages(ask, today, clock, plan) }),
+    body: JSON.stringify({ model: MODEL, response_format: { type: 'json_object' }, messages: agentMessages(ask, today, clock, plan, can) }),
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   const data = response?.ok ? await response.json().catch(() => null) : null;
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== 'string') return reply(502, { message: 'I can’t help right now. Try again in a bit.' });
-  return reply(200, { available: true, step: parseStep(content, today, plan) });
+  return reply(200, { available: true, step: parseStep(content, today, plan, can) });
 });

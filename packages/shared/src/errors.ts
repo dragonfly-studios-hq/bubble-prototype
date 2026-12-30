@@ -18,6 +18,9 @@ export type BubbleErrorCode =
   | 'already_listed'
   | 'not_member'
   | 'version_conflict'
+  | 'game_limit'
+  | 'game_closed'
+  | 'already_answered'
   | 'network'
   | 'invalid_response'
   | 'unknown';
@@ -48,10 +51,13 @@ const byMessage: [RegExp, BubbleErrorCode][] = [
   [/already on the List/i, 'already_listed'],
   [/not an active member/i, 'not_member'],
   [/changed by someone else|pins changed|already has that/i, 'version_conflict'],
+  [/two games at a time/i, 'game_limit'],
+  [/already answered|You already answered/i, 'already_answered'],
+  [/game is already over|game has no check-in|game is not running|game takes no more/i, 'game_closed'],
   [/can't send messages/i, 'cannot_message'],
   [/Only a bubble admin|Only the author|Only the organizer|Only the host|Only the guests|Only the two bubbles|Use leave|row-level security|can only introduce|can’t introduce/i, 'forbidden'],
   [/not found|not available|no longer available|No referral available/i, 'not_found'],
-  [/^(Use a |Use 1–|Use up to |Enter a |Choose |Provide |You can pin |A request id|Keep the |Check the links|Check the people|You can open the door|You can thank|The door isn’t|This get-together is over|You’re the host|This bet is|You called it|One merge at a time)/, 'invalid_input'],
+  [/^(Use a |Use 1–|Use up to |Use up the |Enter a |Choose |Provide |You can pin |A request id|Keep the |Check the links|Check the people|You can open the door|You can thank|The door isn’t|This get-together is over|You’re the host|This bet is|You called it|One merge at a time)/, 'invalid_input'],
 ];
 
 /** Normalizes anything thrown by a Supabase call into a BubbleError with a stable code. */

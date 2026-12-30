@@ -60,4 +60,13 @@ describe('Plans page', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2, s: 'write', k: 'plan' } });
   });
+
+  it('opened for one bubble, says so when it is empty and plans in that bubble without asking', async () => {
+    mockAccount.bubbles = [{ id: B1, name: 'Book club' }, { id: B2, name: 'Hiking' }];
+    mockParams = { bubbleId: B2 };
+    render(<Events />);
+    expect(await screen.findByText('Nothing is planned in this bubble yet.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Make a plan' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2, s: 'write', k: 'plan' } });
+  });
 });

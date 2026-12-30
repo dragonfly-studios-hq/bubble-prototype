@@ -4,11 +4,14 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fromDateString } from '@/events/rules';
+import { GameCards } from '@/games/GameCards';
+import { useGames } from '@/games/useGames';
 import { AnyBubble } from '@/looks/AnyBubble';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { onlyThing, Rec, Tea, Ticket } from './Cards';
+import { FizzCards, useFizzCards } from './FizzCards';
 import { Glass, GLASS } from './Glass';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
@@ -107,12 +110,16 @@ function Added({ room }: { room: string }) {
 
 function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?(): void }) {
   const plans = comingUp(data.posts);
+  const fizz = useFizzCards(room.id, true);
+  const games = useGames(room.id).filter((g) => g.state !== 'complete');
   const rest = data.posts.filter((p) => p.kind !== 'plan').sort((a, b) => b.at - a.at);
-  if (plans.length + rest.length === 0) {
+  const cards = <><GameCards games={games} /><FizzCards bubbleId={room.id} cards={fizz.cards} setReactions={fizz.setReactions} /></>;
+  if (plans.length + rest.length + games.length + fizz.cards.length === 0) {
     return onInvite ? <None action="Invite people" onAction={onInvite} text="It’s better with your people in it. Bring them in, then tell them something." title="Just you so far" /> : <None text="Say what’s going on with you, ask for something, or make a plan." title="Nothing yet" />;
   }
   return (
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
+      {cards}
       {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
       {rest.map((p) => (onlyThing(p, data) ? <Rec data={data} key={p.id} post={p} room={room} /> : <Tea data={data} key={p.id} post={p} room={room} />))}
       {onInvite ? <View style={{ alignItems: 'center', paddingTop: 10 }}><Tap label="Invite people" onPress={onInvite} /></View> : null}
