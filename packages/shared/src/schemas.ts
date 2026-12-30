@@ -159,6 +159,16 @@ export const planCoversReply = z.union([
 export const agentStep = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('move_plan'), date: eventDate, time: eventTime }),
   z.object({ kind: z.literal('remind'), words: z.string().min(1).max(140), date: eventDate, time: eventTime }),
+  z.object({ kind: z.literal('set_place'), place: z.string().min(1).max(200) }),
+  z.object({
+    kind: z.literal('create_game'),
+    game: z.enum(['checkin', 'question']),
+    title: z.string().min(1).max(60),
+    activity: z.string().max(80).nullable(),
+    unit: z.string().max(20).nullable(),
+    theme: z.string().max(40).nullable(),
+    weeks: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  }),
   z.object({ kind: z.literal('say'), words: z.string().min(1).max(200) }),
 ]);
 export const agentReply = z.object({ available: z.boolean(), step: agentStep.optional() });

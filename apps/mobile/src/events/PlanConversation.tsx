@@ -57,12 +57,12 @@ const confirm = (title: string, action: string, onConfirm: () => void) =>
     { text: action, style: 'destructive', onPress: onConfirm },
   ]);
 
-/** A plan's replies, with a box to reply. Starting with @agent asks for a change instead, when the agent is on. */
+/** A plan's replies, with a box to reply. Starting with @fizz asks Fizz for a change instead (move it, set the place, start a game), when Fizz is on. */
 export function PlanConversation({ thread, event, userId, isAdmin, refresh, onChanged }: Props) {
   const router = useRouter();
   const action = useAction();
   const agentOn = useAgentOn();
-  const agent = useAgent(event);
+  const agent = useAgent(event, { bubbleId: event?.bubbleId, isAdmin });
   const [replyingTo, setReplyingTo] = useState<Reply | null>(null);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { post, replies } = thread;

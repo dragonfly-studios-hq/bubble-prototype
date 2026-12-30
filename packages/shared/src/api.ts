@@ -1106,7 +1106,9 @@ export function createAgentApi(client: Pick<MediaClient, 'functions'>) {
   return {
     /** False until the service has a key and is switched on. */
     isOn: async () => (await invoke({ action: 'status' })).available,
-    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null }) => (await invoke(input)).step ?? null,
+    /** `can` says what this person may do here, so Fizz only suggests those steps. The server still checks when the step is carried out. */
+    ask: async (input: { ask: string; today: string; now: string; plan: { title: string; date: string; time: string } | null; can?: { place?: boolean; game?: boolean } }) =>
+      (await invoke(input)).step ?? null,
   };
 }
 export type AgentApi = ReturnType<typeof createAgentApi>;
