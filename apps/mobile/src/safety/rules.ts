@@ -55,3 +55,23 @@ export function deletionDate(iso: string): string {
   const when = new Date(iso);
   return Number.isNaN(when.getTime()) ? '' : when.toLocaleDateString(undefined, { dateStyle: 'long' });
 }
+
+/** How long a bubble can be muted for. `hours: null` lasts until you turn alerts back on. */
+export const MUTE_FOR: { label: string; hours: number | null }[] = [
+  { label: 'For 1 hour', hours: 1 },
+  { label: 'For 8 hours', hours: 8 },
+  { label: 'For 1 day', hours: 24 },
+  { label: 'For 1 week', hours: 168 },
+  { label: 'Until I turn it back on', hours: null },
+];
+
+/** "until 9:30 PM" today, "until Fri 9:30 PM" within the week, else a date. Empty for a mute with no end. */
+export function mutedUntil(iso: string | null, now = new Date()): string {
+  if (!iso) return '';
+  const end = new Date(iso);
+  if (Number.isNaN(end.getTime())) return '';
+  const time = end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (end.toDateString() === now.toDateString()) return `until ${time}`;
+  if (end.getTime() - now.getTime() < 6 * 24 * 3600 * 1000) return `until ${end.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  return `until ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}

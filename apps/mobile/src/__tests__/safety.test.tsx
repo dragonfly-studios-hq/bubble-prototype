@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BubbleError, type DmMessage, type Report } from '@bubble/shared';
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 
 import { MessageBubble } from '@/messages/MessageBubble';
 import { api } from '@/lib/supabase';
@@ -8,12 +8,14 @@ import { DeletionPanel } from '@/safety/DeletionPanel';
 import { MutePanel } from '@/safety/MutePanel';
 import { ReportsPanel } from '@/safety/ReportsPanel';
 import { ReportSheet } from '@/safety/ReportSheet';
-import { receivedCopy, reportHeadline, reportKind } from '@/safety/rules';
+import { mutedUntil, receivedCopy, reportHeadline, reportKind } from '@/safety/rules';
 
 jest.mock('@/lib/supabase', () => ({
   api: {
     report: jest.fn(),
     listMutes: jest.fn(),
+    getMute: jest.fn(),
+    muteBubble: jest.fn(),
     setMute: jest.fn(),
     listReports: jest.fn(),
     resolveReport: jest.fn(),
@@ -123,30 +125,60 @@ describe('reporting', () => {
 });
 
 describe('muting a bubble', () => {
-  it('reflects the current setting and toggles it', async () => {
-    mockApi.listMutes.mockResolvedValue([]);
-    mockApi.setMute.mockResolvedValueOnce([BUBBLE]).mockResolvedValueOnce([]);
+  it('asks how long to mute for, and turns alerts back on in one tap', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_, done) => done(2));
+    const UNTIL = '2030-01-02T09:00:00.000Z';
+    mockApi.getMute.mockResolvedValue({ muted: false, until: null });
+    mockApi.muteBubble.mockResolvedValue({ muted: true, until: UNTIL });
+    mockApi.setMute.mockResolvedValue([]);
     render(<MutePanel bubbleId={BUBBLE} />);
 
     fireEvent.press(await screen.findByRole('button', { name: 'Mute this bubble' }));
-    fireEvent.press(await screen.findByRole('button', { name: 'Turn alerts back on' }));
+    await screen.findByRole('button', { name: 'Turn alerts back on' });
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(['For 1 hour', 'For 8 hours', 'For 1 day', 'For 1 week', 'Until I turn it back on', 'Cancel']);
+    expect(mockApi.muteBubble).toHaveBeenCalledWith(BUBBLE, 24);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Turn alerts back on' }));
     await screen.findByRole('button', { name: 'Mute this bubble' });
-    expect(mockApi.setMute.mock.calls).toEqual([
-      [BUBBLE, true],
-      [BUBBLE, false],
-    ]);
+    expect(mockApi.setMute).toHaveBeenCalledWith(BUBBLE, false);
+    sheet.mockRestore();
+  });
+
+  it('mutes for good when that is chosen, and does nothing on cancel', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_, done) => done(5));
+    mockApi.getMute.mockResolvedValue({ muted: false, until: null });
+    render(<MutePanel bubbleId={BUBBLE} />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Mute this bubble' }));
+    expect(mockApi.muteBubble).not.toHaveBeenCalled();
+
+    sheet.mockImplementation((_, done) => done(4));
+    mockApi.muteBubble.mockResolvedValue({ muted: true, until: null });
+    fireEvent.press(screen.getByRole('button', { name: 'Mute this bubble' }));
+    await screen.findByRole('button', { name: 'Turn alerts back on' });
+    expect(mockApi.muteBubble).toHaveBeenCalledWith(BUBBLE, null);
+    sheet.mockRestore();
   });
 
   it('starts muted when the bubble is already muted, and hides itself if it cannot tell', async () => {
-    mockApi.listMutes.mockResolvedValue([BUBBLE]);
+    mockApi.getMute.mockResolvedValue({ muted: true, until: null });
     const view = render(<MutePanel bubbleId={BUBBLE} />);
     await screen.findByRole('button', { name: 'Turn alerts back on' });
     view.unmount();
 
-    mockApi.listMutes.mockRejectedValue(new Error('offline'));
+    mockApi.getMute.mockRejectedValue(new Error('offline'));
     render(<MutePanel bubbleId={BUBBLE} />);
     await act(async () => {});
     expect(screen.queryByRole('button', { name: /Mute this bubble|Turn alerts back on/ })).toBeNull();
+  });
+});
+
+describe('how long a mute lasts', () => {
+  it('says when it ends', () => {
+    const now = new Date(2030, 0, 2, 8, 0);
+    expect(mutedUntil(null, now)).toBe('');
+    expect(mutedUntil(new Date(2030, 0, 2, 21, 30).toISOString(), now)).toMatch(/^until .*9:30/);
+    expect(mutedUntil(new Date(2030, 0, 4, 21, 30).toISOString(), now)).toMatch(/^until \w+ .*9:30/);
+    expect(mutedUntil(new Date(2030, 1, 20, 21, 30).toISOString(), now)).toMatch(/^until \w+ 20$/);
   });
 });
 

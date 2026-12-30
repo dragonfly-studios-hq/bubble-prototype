@@ -839,6 +839,15 @@ describe('safety against the real migration', () => {
     expect(await bob.listMutes()).toEqual([club]);
     expect(await bob.setMute(club, false)).toEqual([]);
     expect(await code(alice.setMute(club, true))).toBe('not_found');
+    expect(await bob.getMute(club)).toEqual({ muted: false, until: null });
+    const timed = await bob.muteBubble(club, 8);
+    expect(timed.muted).toBe(true);
+    expect(timed.until).not.toBeNull();
+    expect(await bob.listMutes()).toEqual([club]);
+    expect(await bob.muteBubble(club, null)).toEqual({ muted: true, until: null });
+    expect(await code(bob.muteBubble(club, 0))).toBe('invalid_input');
+    await bob.setMute(club, false);
+    expect(await code(alice.muteBubble(club, 1))).toBe('not_found');
   });
 
   it('reports to admins without naming the reporter, and lets them remove or keep the content', async () => {
