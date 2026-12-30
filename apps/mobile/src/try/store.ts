@@ -10,7 +10,7 @@ import { withReaction, type Reacts } from './react';
 export const PEOPLE = ['Mira', 'Dev', 'Zoe', 'Theo', 'Kabir'] as const;
 export const ME = 'You';
 export type Reply = { id: string; by: string; text: string };
-export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** One to five, only on tea that recommends something. */ stars?: number; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
+export type Post = { id: string; kind: 'tea' | 'rec' | 'plan' | 'album'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; reacts: Reacts; /** One to five, only on tea that recommends something. */ stars?: number; /** An activity key, so the card can wear its icon. */ activity?: string; itemId?: string; albumId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[] };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string; ratings: Rating[]; want: string[] };
 export type Photo = { id: string; src: string; by: string };
@@ -120,13 +120,13 @@ export const removePost = (room: string, id: string) =>
   });
 export const keepLine = (room: string, line: Omit<Line, 'id' | 'at'>) => change(room, (d) => ({ ...d, lines: [{ ...line, id: newId(), at: Date.now() }, ...d.lines] }));
 
-type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: string[]; list: string; rating: number; stars?: number; date: string; time: string; place: string };
+type NewPost = { kind: 'tea' | 'rec' | 'plan'; title: string; body: string; photos: string[]; list: string; rating: number; stars?: number; activity?: string; date: string; time: string; place: string };
 /** Posts it, and files a rec under its list. Something already on that list gets your rating instead of a second entry. */
 export function publish(room: string, input: NewPost) {
   change(room, (d) => {
     const base = post({ id: newId(), kind: input.kind, by: ME, at: Date.now(), title: input.title, body: input.body, photos: input.photos });
     if (input.kind === 'plan') return { ...d, posts: [{ ...base, date: input.date, time: input.time, place: input.place, going: [ME] }, ...d.posts] };
-    if (input.kind === 'tea') return { ...d, posts: [{ ...base, ...(input.stars ? { stars: input.stars } : {}) }, ...d.posts] };
+    if (input.kind === 'tea') return { ...d, posts: [{ ...base, ...(input.stars ? { stars: input.stars } : {}), ...(input.activity ? { activity: input.activity } : {}) }, ...d.posts] };
     const same = (a: string, b: string) => bare(a) === bare(b);
     const known = d.items.find((i) => same(i.list, input.list) && same(i.title, input.title));
     const item = rate(known ?? { id: newId(), list: input.list, title: input.title, by: ME, ratings: [], want: [] }, input.rating, input.body);
