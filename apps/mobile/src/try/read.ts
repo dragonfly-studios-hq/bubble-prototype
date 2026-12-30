@@ -64,3 +64,16 @@ export function headlines(text: string): string[] {
   const weight = (part: string) => (part.includes('!') ? 3 : 0) + (/^(i|we|my|i’m|i'm)\b/i.test(part) ? 1 : 0);
   return [...new Set(parts)].map((part, i) => ({ part, i })).sort((a, b) => weight(b.part) - weight(a.part) || a.i - b.i).slice(0, 3).map(({ part }) => part);
 }
+
+/** What goes on the tea card from the two boxes: the title if there is one, otherwise the loudest line of the words. Null when both are empty. */
+export function teaFields(title: string, text: string): { title: string; body: string } | null {
+  const words = text.trim();
+  const head = title.trim();
+  if (head) return { title: head, body: words };
+  if (!words) return null;
+  if (words.length <= 60) return { title: words, body: '' };
+  const loud = headlines(words)[0];
+  if (loud) return { title: loud, body: words };
+  const cut = words.slice(0, 60).replace(/\s+\S*$/, '');
+  return { title: `${cut || words.slice(0, 60)}…`, body: words };
+}

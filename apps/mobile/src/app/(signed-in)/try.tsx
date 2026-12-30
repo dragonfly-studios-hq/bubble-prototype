@@ -11,6 +11,7 @@ import { ItemPage } from '@/try/ItemPage';
 import { PostPage } from '@/try/PostPage';
 import { ROOMS, type Room } from '@/try/parts';
 import type { Params } from '@/try/shared';
+import { TeaPage } from '@/try/TeaPage';
 import { LinePage, Write } from '@/try/Write';
 
 export default function Try() {
@@ -24,6 +25,7 @@ export default function Try() {
   const { account } = useAccount();
   const own = account?.bubbles.find((bubble) => bubble.id === p.id);
   const room: Room = own ? { id: own.id, name: own.name, look: own.look, theme: themeOf(own.id, own.look) } : ROOMS.friends!;
+  if (p.s === 'tea') return <TeaPage room={room} />;
   if (p.s === 'write') return <Write room={room} first={p.k as 'rec'} />;
   if (p.s === 'line') return <LinePage room={room} text={p.x} by={p.k} />;
   if (p.s === 'post') return <PostPage room={room} id={p.x!} />;

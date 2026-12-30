@@ -1,4 +1,4 @@
-// TRIAL: one box for everything. It works out what kind of post it is as you write, and one tap changes it.
+// TRIAL: one box for recs and plans. It works out which one as you write, and one tap changes it.
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,6 @@ import { Chip, t, useGo } from './shared';
 import { choosePhotos, keepLine, ME, PEOPLE, publish, useData } from './store';
 
 const KINDS: { key: Kind; label: string; icon: string; send: string; ask: string }[] = [
-  { key: 'tea', label: 'Tea', icon: 'cup.and.saucer', send: 'Spill it', ask: 'What’s the tea?' },
   { key: 'rec', label: 'Rec', icon: 'star', send: 'Post', ask: 'What should everyone try?' },
   { key: 'plan', label: 'Plan', icon: 'calendar', send: 'Post', ask: 'What’s the plan?' },
 ];
@@ -36,7 +35,8 @@ export function Write({ room, first }: { room: Room; first?: Kind }) {
   const [place, setPlace] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
 
-  const kind = picked ?? kindOf(text);
+  // Tea has its own window now, so this box is for recs and plans.
+  const kind: Kind = picked && picked !== 'tea' ? picked : kindOf(text) === 'plan' ? 'plan' : 'rec';
   const look = KINDS.find((k) => k.key === kind)!;
   const plan = readPlan(text, toDateString(new Date()));
   const ideas = kind === 'plan' ? titleIdeas(text) : headlines(text);

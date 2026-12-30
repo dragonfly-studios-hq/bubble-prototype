@@ -34,10 +34,10 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
     pager.current?.scrollTo({ x: i * width, animated: true });
   };
   const album = () => Alert.prompt('New album', 'A trip, a party, one good night.', (name) => name.trim() && go({ s: 'album', x: openAlbum(room.id, name.trim()) }));
-  const write = () => go(tab === 'lore' ? { s: 'line' } : { s: 'write', k: tab === 'lists' ? 'rec' : undefined });
+  const write = () => go(tab === 'lore' ? { s: 'line' } : tab === 'lists' ? { s: 'write', k: 'rec' } : { s: 'tea' });
   const more = () =>
     menu([
-      { label: 'Spill some tea', run: () => go({ s: 'write', k: 'tea' }) },
+      { label: 'Spill some tea', run: () => go({ s: 'tea' }) },
       { label: 'Recommend something', run: () => go({ s: 'write', k: 'rec' }) },
       { label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
       { label: 'Start an album', run: album },

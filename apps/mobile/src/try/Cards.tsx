@@ -9,6 +9,7 @@ import { Pic, Tap, teaOf, Who, type Room } from './parts';
 import { sortOf } from './read';
 import { ReactRow } from './ReactRow';
 import { line, postMenu, Said, t, useGo } from './shared';
+import { StarRow } from './Stars';
 import { ago, editItem, editPost, ME, names, scoreOf, toggle, type Data, type Post } from './store';
 
 /** A plan is a ticket: a date you can answer. */
@@ -51,6 +52,7 @@ export function Tea({ post, room, full }: { post: Post; room: Room; full?: boole
       <View style={s.by}><Who name={post.by} size={30} /><Text style={[t.name, { color: on }]}>{post.by}</Text><Text style={[s.faint, { color: on }]}>{ago(post.at)}</Text></View>
       <Text style={[s.shout, { color: on, fontSize: size, lineHeight: size * 1.1 }]}>{post.title}</Text>
       {post.body ? <Text numberOfLines={full ? undefined : 4} style={[t.body, { color: on, opacity: 0.9 }]}>{post.body}</Text> : null}
+      {post.stars ? <StarRow n={post.stars} on={on} /> : null}
       {post.photos.length > 0 ? <Photos ids={post.photos} /> : null}
       <ReactRow post={post} room={room.id} on={on} />
     </Pressable>
