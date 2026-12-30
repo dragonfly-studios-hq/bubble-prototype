@@ -35,7 +35,7 @@ describe('sectionBubbles', () => {
   });
 });
 
-describe('chat counts as news', () => {
+describe('chat counts as news only on a merge', () => {
   const talk = (at: string, unread: number, text = 'who’s driving'): BubbleActivity['chat'] => ({
     unread, last: { at, text, attachmentCount: text ? 0 : 1, mine: false, actor: { userId: B1, displayName: 'Mary' } },
   });
@@ -46,7 +46,8 @@ describe('chat counts as news', () => {
     expect(latestOf({ ...posted, chat: talk('2026-01-01T10:00:00Z', 4) })).toMatchObject({ line: 'Mary: Hi', tab: 'posts' });
     expect(latestOf({ ...posted, chat: talk('2026-01-03T10:00:00Z', 1, '') })!.line).toBe('Mary sent a photo or video');
     expect(latestOf(undefined)).toBeNull();
-    expect(newsCount(posted)).toBe(5);
+    expect(newsCount(posted)).toBe(1);
+    expect(newsCount(posted, true)).toBe(5);
   });
 });
 

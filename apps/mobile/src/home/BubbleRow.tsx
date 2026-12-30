@@ -22,7 +22,7 @@ export function BubbleRow({ bubbles, activity, pinnedIds, onOpen, onHold }: Prop
       showsHorizontalScrollIndicator={false}
       style={styles.strip}>
       {bubbles.map((bubble, i) => {
-        const count = newsCount(activity.get(bubble.id));
+        const count = newsCount(activity.get(bubble.id), !!bubble.merge);
         const pinned = pinnedIds.includes(bubble.id);
         return (
           <Drift key={bubble.id} turn={i % 6} style={styles.spot}>

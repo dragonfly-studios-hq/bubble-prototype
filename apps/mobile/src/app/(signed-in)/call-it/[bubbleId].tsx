@@ -31,7 +31,7 @@ export default function CallIt() {
   const call = () =>
     void action.run(async () => {
       await api.callBet({ bubbleId, claim, stake, hours: Number(time) as BetHours, requestId: request.id });
-      router.dismissTo({ pathname: '/feed/[id]', params: { id: bubbleId } });
+      router.dismissTo({ pathname: '/front/[id]', params: { id: bubbleId } });
     });
 
   return (

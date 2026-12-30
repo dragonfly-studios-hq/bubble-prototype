@@ -262,7 +262,7 @@ describe('new event form', () => {
     fireEvent.changeText(screen.getByLabelText('Title'), 'Dinner');
     addPlace('Luigi’s');
     fireEvent.press(screen.getByRole('button', { name: 'Create plan' }));
-    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/feed/[id]', params: { id: '00000000-0000-4000-8000-00000000b001', tab: 'chat' } }));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/front/[id]', params: { id: '00000000-0000-4000-8000-00000000b001' } }));
     const sent = mockApi.createEvent.mock.calls[0]![0];
     expect(sent).toMatchObject({ bubbleId: '00000000-0000-4000-8000-00000000b001', title: 'Dinner', locationKind: 'in_person', place: 'Luigi’s', link: null, choices: [], time: '18:00' });
     expect(sent.dates).toHaveLength(1);

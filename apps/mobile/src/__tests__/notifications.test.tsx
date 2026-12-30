@@ -115,14 +115,14 @@ describe('what a notification says and where it leads', () => {
     expect(describeNotification(note({ kind: 'chat', postId: null, replyId: null }))).toEqual({
       title: 'New messages in Book club',
       detail: null,
-      href: { pathname: '/feed/[id]', params: { id: 'b1' } },
+      href: { pathname: '/front/[id]', params: { id: 'b1' } },
     });
   });
 
   it('routes a tapped alert by its kind and ignores anything unexpected', () => {
     expect(pushDestination({ kind: 'message', notificationId: 'n' })).toBe('/inbox');
     expect(pushDestination({ kind: 'invitation' })).toBe('/');
-    expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/feed/[id]', params: { id: 'b1' } });
+    expect(pushDestination({ kind: 'chat', bubbleId: 'b1' })).toEqual({ pathname: '/front/[id]', params: { id: 'b1' } });
     expect(pushDestination({ kind: 'chat' })).toBe('/');
     expect(pushDestination({ kind: 'reply' })).toBe('/notifications');
     expect(pushDestination({ kind: 'member_joined' })).toBe('/notifications');

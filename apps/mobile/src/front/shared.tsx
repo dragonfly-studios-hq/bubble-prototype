@@ -18,7 +18,6 @@ export function useGo() {
   return {
     go: (params: Params) => router.push({ pathname: '/front/[id]', params: { ...params, id } }),
     back: () => (router.canGoBack() ? router.back() : router.replace('/')),
-    chat: () => router.push({ pathname: '/feed/[id]', params: { id } }),
     about: () => router.push({ pathname: '/bubble/[id]', params: { id } }),
     plan: (eventId: string) => router.push({ pathname: '/event/[eventId]', params: { eventId } }),
     person: (userId: string) => userId !== ME && router.push({ pathname: '/person/[userId]', params: { userId } }),

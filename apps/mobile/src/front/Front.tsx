@@ -21,7 +21,7 @@ const ASK: Record<Tab, string> = { lately: 'What’s new?', lists: 'Rate somethi
 
 export function Front({ room, data, tab: first, onRefresh }: { room: Room; data: Data; tab: Tab; onRefresh(): Promise<void> }) {
   const inset = useSafeAreaInsets();
-  const { go, back, chat, about } = useGo();
+  const { go, back, about } = useGo();
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -52,7 +52,6 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
         <AnyBubble bubble={room} size={42} />
         <Text numberOfLines={1} style={[{ color: colors.ink, flex: 1 }, nameFont(room.look.nameStyle, 22)]}>{room.name}</Text>
       </Pressable>
-      <Pressable accessibilityLabel="Group chat" accessibilityRole="button" hitSlop={8} onPress={chat}><Icon name="bubble.left.and.bubble.right" size={24} color={colors.ink} /></Pressable>
     </View>
   );
   return (

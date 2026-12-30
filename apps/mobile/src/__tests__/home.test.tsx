@@ -387,7 +387,7 @@ describe('home screen', () => {
       },
     ]);
     render(<Landing />);
-    expect(await screen.findByRole('button', { name: 'Open Hiking, 14 new' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Open Hiking, 1 new' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveProp('accessibilityLabel', 'Open Book club');
     expect(screen.getAllByTestId('news', { includeHiddenElements: true })).toHaveLength(1);
   });

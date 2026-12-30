@@ -20,7 +20,7 @@ const plan = (n: Notification) => n.event?.title ?? 'a get-together';
 const toPlan = (n: Notification): Href => (n.event ? { pathname: '/event/[eventId]', params: { eventId: n.event.id } } : '/');
 
 const toPost = (n: Notification): Href => (n.postId ? (n.bubble ? { pathname: '/front/[id]', params: { id: n.bubble.id, s: 'post', x: n.postId } } : { pathname: '/post/[postId]', params: { postId: n.postId } }) : '/');
-const toBubble = (n: Notification): Href => (n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/');
+const toBubble = (n: Notification): Href => (n.bubble ? { pathname: '/front/[id]', params: { id: n.bubble.id } } : '/');
 const toBets = (n: Notification): Href => (n.bubble ? { pathname: '/bets/[bubbleId]', params: { bubbleId: n.bubble.id } } : '/');
 /** 'starts in 2 hours' from a reminder's detail: minutes ('120m'), or the older '1h' and '24h'. */
 function reminderPhrase(detail: string | null) {
@@ -46,7 +46,7 @@ export function describeNotification(n: Notification): NotificationLine {
       return {
         title: `New messages in ${bubbleName(n)}`,
         detail: null,
-        href: n.bubble ? { pathname: '/feed/[id]', params: { id: n.bubble.id } } : '/',
+        href: n.bubble ? { pathname: '/front/[id]', params: { id: n.bubble.id } } : '/',
       };
     case 'reply':
       return {
@@ -154,7 +154,7 @@ export function describeNotification(n: Notification): NotificationLine {
       return {
         title: `${who(n)} replied in a thread`,
         detail: bubbleName(n),
-        href: n.bubble && n.detail ? { pathname: '/thread/[messageId]', params: { messageId: n.detail, bubbleId: n.bubble.id } } : toBubble(n),
+        href: toBubble(n),
       };
     case 'suggested':
       return {
@@ -192,12 +192,12 @@ export const unreadNotificationsLabel = (count: number) =>
 
 /** Where a tapped push alert goes. Alerts carry only a kind and an id, so most open the matching list. */
 export function pushDestination(data: unknown): Href | null {
-  const { kind, bubbleId, eventId, messageId } = (data && typeof data === 'object' ? data : {}) as { kind?: unknown; bubbleId?: unknown; eventId?: unknown; messageId?: unknown };
+  const { kind, bubbleId, eventId } = (data && typeof data === 'object' ? data : {}) as { kind?: unknown; bubbleId?: unknown; eventId?: unknown };
   switch (kind) {
     case 'message':
       return '/inbox';
     case 'chat':
-      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/';
+      return typeof bubbleId === 'string' ? { pathname: '/front/[id]', params: { id: bubbleId } } : '/';
     case 'sunday':
       return typeof bubbleId === 'string' ? { pathname: '/sunday/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'lore':
@@ -207,7 +207,7 @@ export function pushDestination(data: unknown): Href | null {
       return typeof bubbleId === 'string' ? { pathname: '/bets/[bubbleId]', params: { bubbleId } } : '/notifications';
     case 'down':
     case 'merge_yes':
-      return typeof bubbleId === 'string' ? { pathname: '/feed/[id]', params: { id: bubbleId } } : '/notifications';
+      return typeof bubbleId === 'string' ? { pathname: '/front/[id]', params: { id: bubbleId } } : '/notifications';
     case 'merge_popped':
       return typeof bubbleId === 'string' ? { pathname: '/merged/[mergeId]', params: { mergeId: bubbleId } } : '/notifications';
     case 'merge_ask':
@@ -222,7 +222,7 @@ export function pushDestination(data: unknown): Href | null {
     case 'thanks':
       return typeof eventId === 'string' ? { pathname: '/event/[eventId]', params: { eventId } } : '/notifications';
     case 'thread':
-      return typeof bubbleId === 'string' && typeof messageId === 'string' ? { pathname: '/thread/[messageId]', params: { messageId, bubbleId } } : '/notifications';
+      return typeof bubbleId === 'string' ? { pathname: '/front/[id]', params: { id: bubbleId } } : '/notifications';
     case 'suggested':
       return typeof bubbleId === 'string' ? { pathname: '/bubble/[id]', params: { id: bubbleId } } : '/notifications';
     case 'suggestion_yes':
