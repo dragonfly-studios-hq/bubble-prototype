@@ -59,10 +59,16 @@ export default function BubbleInfo() {
           </Text>
           {bubble.description ? <Text style={styles.description}>{bubble.description}</Text> : null}
           {isAdmin && own ? (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
-              <Icon name="paintbrush" size={15} color={colors.ink} />
-              <Text style={styles.lookText}>Make it yours</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/edit-bubble/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
+                <Icon name="pencil" size={15} color={colors.ink} />
+                <Text style={styles.lookText}>Edit bubble</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push({ pathname: '/customise/[id]', params: { id } })} style={({ pressed }) => [styles.look, pressed && styles.pressed]}>
+                <Icon name="paintbrush" size={15} color={colors.ink} />
+                <Text style={styles.lookText}>Make it yours</Text>
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -124,6 +130,7 @@ const styles = StyleSheet.create({
   name: { color: colors.ink, textAlign: 'center' },
   description: { color: colors.quiet, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   look: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 36 },
+  actions: { flexDirection: 'row', gap: 22 },
   lookText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   back: { alignItems: 'center', height: 44, justifyContent: 'center', left: 4, position: 'absolute', width: 44 },
   pressed: { opacity: 0.6 },

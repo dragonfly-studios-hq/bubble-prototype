@@ -10,6 +10,7 @@ import { useAccount } from '@/account/AccountProvider';
 import { ConnectionPicker } from '@/bubbles/ConnectionPicker';
 import { IssuedCard } from '@/bubbles/InvitePanels';
 import { useNameSuggestions } from '@/bubbles/useNameSuggestions';
+import { VibePicker } from '@/bubbles/VibePicker';
 import { api } from '@/lib/supabase';
 import { pickPhoto } from '@/media/pick';
 import type { PreparedFile } from '@/media/rules';
@@ -17,15 +18,10 @@ import { transferFile } from '@/media/transfer';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { InfoButton } from '@/ui/InfoButton';
 import { useAction } from '@/ui/useAction';
 import { useLines } from '@/ui/useLines';
 
 const DESCRIPTION_MAX = 280;
-const VIBES: { key: BubbleVibe; label: string; line: string }[] = [
-  { key: 'chill', label: 'Chill', line: 'Easygoing' },
-  { key: 'society', label: 'Society', line: 'A bit more formal' },
-];
 
 type Failed = { person: Contact; message: string };
 type Outcome = { bubbleId: string; invited: number; failed: Failed[]; token: string | null; linkProblem: string | null; coverProblem: string | null };
@@ -283,29 +279,7 @@ export default function CreateBubble() {
             ) : null}
           </View>
 
-          <View style={styles.vibes}>
-            <View style={styles.namesHead}>
-              <Text style={styles.linkTitle}>Vibe</Text>
-              <InfoButton title="Vibe" message="Chill is for friends hanging out. Society is for clubs and circles that like a bit more order. It sets the tone of the bubble." />
-            </View>
-            <View style={styles.vibeRow}>
-              {VIBES.map((option) => {
-                const on = vibe === option.key;
-                return (
-                  <Pressable
-                    key={option.key}
-                    accessibilityRole="button"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setVibe(option.key)}
-                    style={({ pressed }) => [styles.vibe, on && styles.vibeOn, pressed && styles.dim]}>
-                    <Text style={[styles.vibeName, on && styles.chipTextOn]}>{option.label}</Text>
-                    <Text style={[styles.vibeLine, on && styles.chipTextOn]}>{option.line}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <VibePicker value={vibe} onChange={setVibe} />
 
           <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
 
@@ -368,13 +342,8 @@ const styles = StyleSheet.create({
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
   sectionTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   vibes: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, gap: 12, padding: 16 },
-  vibeRow: { flexDirection: 'row', gap: 10 },
   coverPreview: { aspectRatio: 16 / 9, borderRadius: 16, width: '100%' },
   coverActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  vibe: { backgroundColor: colors.wash, borderRadius: 16, flex: 1, gap: 2, minHeight: 64, padding: 14 },
-  vibeOn: { backgroundColor: colors.ink },
-  vibeName: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  vibeLine: { color: colors.quiet, fontSize: 13 },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },
   note: { color: colors.quiet, fontSize: 13, textAlign: 'center' },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24 },

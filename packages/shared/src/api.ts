@@ -46,6 +46,11 @@ export function createApi(client: RpcClient) {
     closeBubble: async (bubbleId: string) => {
       await call('close_bubble', { p_bubble: bubbleId }, done);
     },
+    /** A host changes the name, description and vibe. */
+    updateBubbleDetails: async (input: s.UpdateBubbleDetailsInput) => {
+      const v = parseInput(s.updateBubbleDetailsInput, input);
+      return call('update_bubble_details', { p_bubble: v.bubbleId, p_name: v.name, p_description: v.description, p_vibe: v.vibe }, s.bubbleDetails);
+    },
 
     createInvite: async (bubbleId: string, address: string) =>
       call('create_invite', { p_bubble: bubbleId, p_email: parseInput(s.email, address) }, s.issuedInvitation),
