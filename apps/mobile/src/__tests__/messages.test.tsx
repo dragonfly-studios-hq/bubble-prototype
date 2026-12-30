@@ -386,7 +386,7 @@ describe('members list', () => {
     render(<PeopleStrip bubble={mine} userId="u-me" busy={false} onSetRole={onSetRole} onRemove={onRemove} onOpen={jest.fn()} onMessage={jest.fn()} />);
     const pick = (label: string) => {
       sheet.mockImplementationOnce((options, callback) => callback(options.options.indexOf(label)));
-      fireEvent.press(screen.getByRole('button', { name: 'Cara' }));
+      fireEvent(screen.getByRole('button', { name: 'Cara' }), 'longPress');
     };
     pick('Make co-host');
     expect(onSetRole).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-cara' }), 'admin');
@@ -409,7 +409,7 @@ describe('members list', () => {
     const open = (who: string, viewer: string) => {
       sheet.mockImplementationOnce((options) => labels.push(options.options));
       render(<PeopleStrip bubble={mine} userId={viewer} busy={false} onSetRole={jest.fn()} onRemove={jest.fn()} onOpen={jest.fn()} onMessage={jest.fn()} />);
-      fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${who}`) }));
+      fireEvent(screen.getByRole('button', { name: new RegExp(`^${who}`) }), 'longPress');
       screen.unmount();
       return labels[labels.length - 1]!;
     };

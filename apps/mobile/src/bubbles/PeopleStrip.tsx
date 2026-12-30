@@ -67,7 +67,7 @@ export function PeopleStrip({ bubble, userId, busy, titles, onSetRole, onRemove,
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onLongPress={() => options(member)}
-            onPress={() => (isAdmin && !self ? options(member) : onOpen(member))}
+            onPress={() => onOpen(member)}
             style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
             <Avatar initial={initialOf(member.displayName)} seed={member.userId} size={62} />
             <Text numberOfLines={1} style={styles.name}>
