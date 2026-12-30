@@ -315,7 +315,9 @@ export const editPlanInput = z
     if ((v.resendDates || v.resendPlaces) && !v.pollCloses) ctx.addIssue({ code: 'custom', message: 'Choose when voting closes.' });
   });
 
-export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId });
+/** Chill is the easygoing kind of bubble, Society the formal one. */
+export const bubbleVibe = z.enum(['chill', 'society']);
+export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId, vibe: bubbleVibe.default('chill') });
 export const acceptInviteInput = z.union([
   z.object({ token: z.string().min(1) }),
   z.object({ invitationId: id }),
@@ -385,6 +387,7 @@ export const bubble = z.object({
   id,
   name: z.string(),
   description: z.string(),
+  vibe: bubbleVibe,
   look: bubbleLook,
   /** Set when this is two bubbles sharing one night. It pops at `popsAt`. The bubble has the first one's look; `other` is the second's. */
   merge: z.object({ night: z.string(), popsAt: timestamp, from: z.array(z.string()).length(2), other: bubbleLook.nullable() }).nullable(),
@@ -1267,6 +1270,7 @@ export type FeedCursor = z.infer<typeof feedCursor>;
 export type FeedPage = z.infer<typeof feedPage>;
 export type PostThread = z.infer<typeof postThread>;
 export type BubbleTheme = z.infer<typeof bubbleTheme>;
+export type BubbleVibe = z.infer<typeof bubbleVibe>;
 export type NameStyle = z.infer<typeof nameStyle>;
 export type BubbleBackdrop = z.infer<typeof bubbleBackdrop>;
 export type BubbleCover = z.infer<typeof bubbleCover>;

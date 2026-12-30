@@ -41,7 +41,7 @@ export function createApi(client: RpcClient) {
     getPerson: async (userId: string) => call('get_person', { p_user: parseInput(z.guid(), userId) }, s.personPage),
     createBubble: async (input: s.CreateBubbleInput) => {
       const v = parseInput(s.createBubbleInput, input);
-      return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId }, s.bubbleRef);
+      return call('create_bubble', { p_name: v.name, p_description: v.description, p_request: v.requestId, p_vibe: v.vibe }, s.bubbleRef);
     },
     closeBubble: async (bubbleId: string) => {
       await call('close_bubble', { p_bubble: bubbleId }, done);

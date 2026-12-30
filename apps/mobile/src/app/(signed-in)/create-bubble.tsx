@@ -1,4 +1,4 @@
-import { schemas, toBubbleError, type Contact } from '@bubble/shared';
+import { schemas, toBubbleError, type BubbleVibe, type Contact } from '@bubble/shared';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -13,10 +13,15 @@ import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { InfoButton } from '@/ui/InfoButton';
 import { useAction } from '@/ui/useAction';
 import { useLines } from '@/ui/useLines';
 
 const DESCRIPTION_MAX = 280;
+const VIBES: { key: BubbleVibe; label: string; line: string }[] = [
+  { key: 'chill', label: 'Chill', line: 'Easygoing' },
+  { key: 'society', label: 'Society', line: 'A bit more formal' },
+];
 
 type Failed = { person: Contact; message: string };
 type Outcome = { bubbleId: string; invited: number; failed: Failed[]; token: string | null; linkProblem: string | null };
@@ -61,6 +66,7 @@ export default function CreateBubble() {
   const [writing, setWriting] = useState(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, Contact>>(new Map());
   const [wantLink, setWantLink] = useState(false);
+  const [vibe, setVibe] = useState<BubbleVibe>('chill');
   const [fieldProblem, setFieldProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   // One id per form, so a retry after a dropped connection returns the same bubble instead of a second one.
@@ -80,7 +86,7 @@ export default function CreateBubble() {
   }
 
   async function submit() {
-    const parsed = schemas.createBubbleInput.safeParse({ name: chosenName, description, requestId });
+    const parsed = schemas.createBubbleInput.safeParse({ name: chosenName, description, vibe, requestId });
     if (!parsed.success) {
       setFieldProblem(parsed.error.issues[0]?.message ?? 'Check the details and try again.');
       return;
@@ -223,6 +229,30 @@ export default function CreateBubble() {
 
           <ConnectionPicker locked={action.busy} onToggle={toggle} selected={chosen} />
 
+          <View style={styles.vibes}>
+            <View style={styles.namesHead}>
+              <Text style={styles.linkTitle}>Vibe</Text>
+              <InfoButton title="Vibe" message="Chill is for friends hanging out. Society is for clubs and circles that like a bit more order. It sets the tone of the bubble." />
+            </View>
+            <View style={styles.vibeRow}>
+              {VIBES.map((option) => {
+                const on = vibe === option.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setVibe(option.key)}
+                    style={({ pressed }) => [styles.vibe, on && styles.vibeOn, pressed && styles.dim]}>
+                    <Text style={[styles.vibeName, on && styles.chipTextOn]}>{option.label}</Text>
+                    <Text style={[styles.vibeLine, on && styles.chipTextOn]}>{option.line}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           <View style={styles.linkRow}>
             <Text style={styles.linkTitle}>Invite link</Text>
             <Switch accessibilityLabel="Invite link" onValueChange={setWantLink} trackColor={{ true: colors.brand }} value={wantLink} />
@@ -286,6 +316,12 @@ const styles = StyleSheet.create({
   ownInput: { color: colors.ink, flex: 1, fontSize: 18, fontWeight: '700', minHeight: 48 },
   linkRow: { alignItems: 'center', backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   linkTitle: { color: colors.ink, flex: 1, fontSize: 17, fontWeight: '700' },
+  vibes: { backgroundColor: colors.card, borderColor: colors.edge, borderRadius: 18, borderWidth: 1, gap: 12, padding: 16 },
+  vibeRow: { flexDirection: 'row', gap: 10 },
+  vibe: { backgroundColor: colors.wash, borderRadius: 16, flex: 1, gap: 2, minHeight: 64, padding: 14 },
+  vibeOn: { backgroundColor: colors.ink },
+  vibeName: { color: colors.ink, fontSize: 17, fontWeight: '800' },
+  vibeLine: { color: colors.quiet, fontSize: 13 },
   footer: { backgroundColor: colors.canvas, borderTopColor: colors.edge, borderTopWidth: 1, gap: 8, padding: 16 },
   note: { color: colors.quiet, fontSize: 13, textAlign: 'center' },
   copy: { color: colors.quiet, fontSize: 17, lineHeight: 24 },

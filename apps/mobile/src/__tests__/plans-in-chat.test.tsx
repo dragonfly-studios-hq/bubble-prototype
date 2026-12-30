@@ -22,7 +22,7 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 
 const mockApi = jest.mocked(api);
 const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
-const bubble: Bubble = { id: 'b-1', name: 'Supper', description: '', look, role: 'member', invitations: [], inviteReplies: [], referrals: [], merge: null, members: [] };
+const bubble: Bubble = { id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look, role: 'member', invitations: [], inviteReplies: [], referrals: [], merge: null, members: [] };
 const plan = (over: Partial<EventSummary> = {}): EventSummary => ({
   id: 'e-1', bubbleId: 'b-1', title: 'Dinner at Lucali', status: 'confirmed', startsAt: '2040-01-07T03:00:00Z', timeZone: 'America/Los_Angeles', localDate: '2040-01-06', localTime: '19:00', durationMinutes: 120, locationKind: 'in_person', place: 'Lucali', placeOpen: false, placeLat: null, placeLng: null, organizerId: 'dev', organizerName: 'Dev', postId: null, cover: null, series: null, phase: null, hosting: false, myResponse: null, counts: { yes: 0, maybe: 0, no: 0 }, ...over,
 });

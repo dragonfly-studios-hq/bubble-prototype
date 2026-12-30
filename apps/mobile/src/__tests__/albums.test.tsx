@@ -57,7 +57,7 @@ beforeEach(() => {
   mockIds = 0;
   mockParams = { eventId: 'e-1' };
   mockAccount.bubbles = [{
-    id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: false, cover: null, photo: null, backdrop: null }, role: 'member', invitations: [], inviteReplies: [], referrals: [], merge: null,
+    id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look: { theme: null, nameStyle: 'clean', grain: false, cover: null, photo: null, backdrop: null }, role: 'member', invitations: [], inviteReplies: [], referrals: [], merge: null,
     members: [{ ...ME, role: 'member' }, { ...DEV, role: 'admin' }],
   }];
   jest.mocked(media.signedUrls).mockImplementation(async (paths: string[]) => Object.fromEntries(paths.map((path) => [path, `https://files/${path}`])));

@@ -46,7 +46,7 @@ jest.mock('@/account/AccountProvider', () => ({ useAccount: () => ({ account: { 
 const mockApi = jest.mocked(api);
 const look = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
 const bubble = (role: 'admin' | 'member'): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
+  id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ userId: 'u-me', displayName: 'Ada', role }, { userId: 'u-mary', displayName: 'Mary', role: 'member' }],
 });
 const message = (seq: number, overrides: Partial<ChatMessage> = {}): ChatMessage => ({

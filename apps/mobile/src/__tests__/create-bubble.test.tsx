@@ -84,7 +84,18 @@ describe('CreateBubble', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
     pressCreate();
     await waitFor(() => expect(mockReplace).toHaveBeenCalled());
-    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail' }));
+    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summit Seekers', description: 'Hiking friends who love a Saturday trail', vibe: 'chill' }));
+  });
+
+  it('creates a Society bubble when you pick that vibe', async () => {
+    mockApi.createBubble.mockResolvedValue({ bubbleId: 'b-1' });
+    render(<CreateBubble />);
+    type('Description', 'Hiking friends who love a Saturday trail');
+    fireEvent.press(await screen.findByRole('button', { name: 'Name it Summit Seekers' }, { timeout: 2000 }));
+    fireEvent.press(screen.getByRole('button', { name: 'Society' }));
+    pressCreate();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockApi.createBubble).toHaveBeenCalledWith(expect.objectContaining({ vibe: 'society' }));
   });
 
   it('keeps the name you picked while you go on typing', async () => {

@@ -60,7 +60,7 @@ const DEV = { userId: 'dev', displayName: 'Dev' };
 const LOOK = { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null } as const;
 const card = (id: string, name: string) => ({ id, name, look: LOOK });
 const bubble = (overrides: Partial<Bubble> = {}): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look: LOOK, merge: null, role: 'admin', invitations: [], inviteReplies: [], referrals: [],
+  id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look: LOOK, merge: null, role: 'admin', invitations: [], inviteReplies: [], referrals: [],
   members: [{ ...ME, role: 'admin' }, { ...ANA, role: 'member' }, { ...DEV, role: 'member' }], ...overrides,
 });
 const TOMORROW = toDateString(new Date(Date.now() + 86_400_000));

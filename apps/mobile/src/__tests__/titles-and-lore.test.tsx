@@ -53,7 +53,7 @@ const ME = { userId: 'me', displayName: 'Ada' };
 const ANA = { userId: 'ana', displayName: 'Ana' };
 const DEV = { userId: 'dev', displayName: 'Dev' };
 const bubble = (role: 'admin' | 'member' = 'member'): Bubble => ({
-  id: 'b-1', name: 'Supper', description: '', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
+  id: 'b-1', name: 'Supper', description: '', vibe: 'chill', look: { theme: null, nameStyle: 'clean', grain: true, cover: null, photo: null, backdrop: null }, role, invitations: [], inviteReplies: [], referrals: [], merge: null,
   members: [{ ...ME, role }, { ...ANA, role: 'member' }, { ...DEV, role: 'member' }],
 });
 const title = (overrides: Partial<Title> = {}): Title => ({ key: 'host', name: null, active: true, needs: 1, holder: ANA, passed: false, standings: [{ ...ANA, count: 3 }, { ...DEV, count: 1 }], ...overrides });
