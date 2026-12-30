@@ -467,6 +467,9 @@ export type Database = {
 "unregister_device":
 { Args: { "p_token": string }; Returns: undefined
                            },
+"update_bubble_details":
+{ Args: { "p_bubble": string,"p_description": string,"p_name": string,"p_vibe": string }; Returns: Json
+                           },
 "upload_info":
 { Args: { "p_media": string,"p_user": string }; Returns: Json
                            },

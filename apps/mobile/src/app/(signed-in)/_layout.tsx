@@ -68,6 +68,7 @@ function Gate() {
         <Stack.Screen name="bring/[bubbleId]" options={{ headerShown: true, title: 'Bring someone in', headerBackTitle: 'Back' }} />
         <Stack.Screen name="recommendations/[id]" options={{ headerShown: true, title: 'Recommendations', headerBackTitle: 'Back' }} />
         <Stack.Screen name="customise/[id]" options={{ headerShown: true, title: 'Make it yours', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="edit-bubble/[id]" options={{ headerShown: true, title: 'Edit bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="add-to-list/[bubbleId]" options={{ headerShown: true, title: 'Add to the List', headerBackTitle: 'Cancel' }} />
         <Stack.Screen name="compare/[bubbleId]" />
         <Stack.Screen name="question/[bubbleId]" options={{ headerShown: true, title: 'Daily question', headerBackTitle: 'Back' }} />

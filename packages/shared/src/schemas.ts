@@ -318,6 +318,9 @@ export const editPlanInput = z
 /** Chill is the easygoing kind of bubble, Society the formal one. */
 export const bubbleVibe = z.enum(['chill', 'society']);
 export const createBubbleInput = z.object({ name: bubbleName, description: bubbleDescription, requestId, vibe: bubbleVibe.default('chill') });
+/** What a host can change about a bubble after it is made. The cover is set with `bubbleLookInput`. */
+export const updateBubbleDetailsInput = z.object({ bubbleId: id, name: bubbleName, description: bubbleDescription, vibe: bubbleVibe });
+export const bubbleDetails = z.object({ name: z.string(), description: z.string(), vibe: bubbleVibe });
 export const acceptInviteInput = z.union([
   z.object({ token: z.string().min(1) }),
   z.object({ invitationId: id }),
@@ -1292,6 +1295,7 @@ export type Profile = z.infer<typeof profile>;
 export type IssuedInvitation = z.infer<typeof issuedInvitation>;
 export type ReferralReview = z.infer<typeof referralReview>;
 export type CreateBubbleInput = z.input<typeof createBubbleInput>;
+export type UpdateBubbleDetailsInput = z.input<typeof updateBubbleDetailsInput>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteInput>;
 export type ReportReason = z.infer<typeof reportReason>;
 export type ReportTarget = z.infer<typeof reportTarget>;
