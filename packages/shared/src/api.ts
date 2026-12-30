@@ -704,6 +704,8 @@ export function createApi(client: RpcClient) {
     muteBubble: async (bubbleId: string, hours: number | null) =>
       call('mute_bubble', { p_bubble: parseInput(z.guid(), bubbleId), p_hours: parseInput(z.number().int().min(1).max(720).nullable(), hours) }, s.muteState),
     getMute: async (bubbleId: string) => call('get_mute', { p_bubble: parseInput(z.guid(), bubbleId) }, s.muteState),
+    /** Cards Fizz posted in the last week, newest first: a member's birthday today. */
+    listBubbleCards: async (bubbleId: string) => call('list_bubble_cards', { p_bubble: parseInput(z.guid(), bubbleId) }, s.fizzCards),
     /** Your pending request to delete your account, or null. */
     getAccountDeletion: async () => call('get_account_deletion', {}, s.accountDeletion),
     /** Starts a seven day grace period; asking again keeps the original date. */

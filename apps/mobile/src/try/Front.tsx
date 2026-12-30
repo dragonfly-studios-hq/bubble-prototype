@@ -1,5 +1,5 @@
 // TRIAL: the front page of a bubble: Lately, Lists and Lore.
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fromDateString } from '@/events/rules';
@@ -9,6 +9,7 @@ import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { News, Poll, Rec, Tea, Ticket } from './Cards';
 import { Glass, GLASS, GlassButton } from './Glass';
+import { FizzCards, useFizzCards } from './FizzCards';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
 import { Ball, Page, type Room } from './parts';
@@ -25,6 +26,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
   const { width } = useWindowDimensions();
   const { go, back } = useGo();
   const data = useData(room.id);
+  const fizz = useFizzCards(room.id, own);
   const [tab, setTab] = useState(first);
   const [list, setList] = useState<string | null>(null);
   const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
@@ -101,7 +103,7 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
             ref={(node) => { scrolls.current[key] = node; }}
             showsVerticalScrollIndicator={false}
             style={{ width }}>
-            {key === 'lately' ? <Lately data={data} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
+            {key === 'lately' ? <Lately cards={own ? <FizzCards bubbleId={room.id} cards={fizz.cards} setReactions={fizz.setReactions} /> : null} data={data} room={room} /> : key === 'lists' ? <ListsTab data={data} list={list} onList={setList} room={room} /> : <LoreTab data={data} onNewAlbum={album} room={room} />}
           </ScrollView>
         ))}
       </Animated.ScrollView>
@@ -114,15 +116,18 @@ export function Front({ room, tab: first, y, own }: { room: Room; tab: Tab; y: n
   );
 }
 
-function Lately({ data, room }: { data: Data; room: Room }) {
+function Lately({ data, room, cards }: { data: Data; room: Room; cards: ReactNode }) {
   const today = new Date().setHours(0, 0, 0, 0);
   const plans = data.posts.filter((p) => p.kind === 'plan' && fromDateString(p.date!).getTime() >= today).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const rest = data.posts.filter((p) => p.kind !== 'plan').sort((a, b) => b.at - a.at);
-  if (plans.length + rest.length === 0) return <None title="Nothing yet" text="Say what’s going on with you, recommend something, or make a plan." />;
+  if (plans.length + rest.length === 0) return cards ? <View style={{ paddingTop: 4 }}>{cards}</View> : <None title="Nothing yet" text="Say what’s going on with you, recommend something, or make a plan." />;
   return (
-    <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
+    <View style={{ paddingTop: 4 }}>
+      {cards}
+      <View style={{ gap: 14, paddingHorizontal: 14 }}>
       {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
       {rest.map((p) => (p.kind === 'tea' ? <Tea key={p.id} post={p} room={room} /> : p.kind === 'poll' ? <Poll key={p.id} post={p} room={room} /> : p.kind === 'rec' ? <Rec data={data} key={p.id} post={p} room={room} /> : <News data={data} key={p.id} post={p} />))}
+      </View>
     </View>
   );
 }

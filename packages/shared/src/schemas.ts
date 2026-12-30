@@ -1190,6 +1190,10 @@ export const mutedBubbles = z.array(id);
 /** Whether one bubble is muted right now. `until` is null when the mute lasts until you turn it back on. */
 export const muteState = z.object({ muted: z.boolean(), until: timestamp.nullable() });
 export type MuteState = z.infer<typeof muteState>;
+/** A card Fizz posted in a bubble: a birthday today, or a game's winner. It is a chat message, so it takes replies and reactions. */
+export const fizzCard = z.object({ kind: z.enum(['birthday', 'winner']), subjectId: id.nullable(), message: chatMessage });
+export const fizzCards = z.array(fizzCard);
+export type FizzCard = z.infer<typeof fizzCard>;
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
