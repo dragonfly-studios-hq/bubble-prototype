@@ -44,8 +44,39 @@ export function PlusMenu({ choices, bottom, right, size = 56 }: { choices: Choic
   );
 }
 
+/** The + at the top of the page, and the small glass menu that drops out of it. */
+export function DropMenu({ choices, size = 44 }: { choices: Choice[]; size?: number }) {
+  const [open, setOpen] = useState(false);
+  const [at] = useState(() => new Animated.Value(0));
+  const show = () => {
+    at.setValue(0);
+    setOpen(true);
+    Animated.spring(at, { toValue: 1, friction: 7, tension: 130, useNativeDriver: true }).start();
+  };
+  return (
+    <View style={{ zIndex: 20 }}>
+      {open ? <Pressable accessibilityLabel="Close the menu" accessibilityRole="button" onPress={() => setOpen(false)} style={s.away} /> : null}
+      <GlassButton icon={open ? 'xmark' : 'plus'} label={open ? 'Close' : 'Make something'} onPress={() => (open ? setOpen(false) : show())} size={size} />
+      {open ? (
+        <Animated.View style={[s.drop, { top: size + 8, transform: [{ scale: at.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }]}>
+          <Glass style={s.glass}>
+            {choices.map((choice, i) => (
+              <Pressable accessibilityRole="menuitem" key={choice.label} onPress={() => { setOpen(false); choice.run(); }} style={({ pressed }) => [s.choice, i > 0 && s.rule, pressed && { opacity: 0.5 }]}>
+                <Icon name={choice.icon} size={22} color={colors.ink} />
+                <Text style={s.text}>{choice.label}</Text>
+              </Pressable>
+            ))}
+          </Glass>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   menu: { position: 'absolute', transformOrigin: 'bottom right' },
+  drop: { position: 'absolute', right: 0, transformOrigin: 'top right' },
+  away: { bottom: -1600, left: -400, position: 'absolute', right: -40, top: -300 },
   glass: { borderRadius: 28, minWidth: 226, paddingHorizontal: 8, paddingVertical: 6 },
   choice: { alignItems: 'center', flexDirection: 'row', gap: 14, height: 58, paddingHorizontal: 14 },
   rule: { borderColor: colors.edge, borderTopWidth: line },

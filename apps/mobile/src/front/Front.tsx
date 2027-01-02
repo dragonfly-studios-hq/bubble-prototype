@@ -10,15 +10,20 @@ import { AnyBubble } from '@/looks/AnyBubble';
 import { nameFont } from '@/looks/looks';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { onlyThing, Rec, Tea, Ticket } from './Cards';
+import { Ticket } from './Cards';
+import { Celebrate } from './Celebrate';
 import { FizzCards, useFizzCards } from './FizzCards';
 import { Glass, GLASS } from './Glass';
+import { isLine, Line, postFlavor } from './Line';
 import { ListsTab } from './ListsTab';
 import { LoreTab } from './LoreTab';
-import { PlusMenu } from './Menu';
-import { Sheet, Tap, type Room } from './parts';
+import { DropMenu } from './Menu';
+import { Sheet, Tap, Who, type Room } from './parts';
+import { PollCard } from './Poll';
 import { Fade, None, t, useGo } from './shared';
 import { comingUp, ME, moveThing, putAway, useAdded, type Data } from './store';
+import { ThrowbackCard } from './ThrowbackCard';
+import { throwbackFor } from './throwback';
 
 const TABS = ['lately', 'lists', 'lore'] as const;
 export type Tab = (typeof TABS)[number];
@@ -37,8 +42,7 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
   // Where a tapped tab is sliding to, so the names it passes on the way don't light up.
   const aim = useRef<Tab | null>(null);
   const album = () => go({ s: 'write', k: 'album' });
-  const plan = () => go({ s: 'write', k: 'plan' });
-  const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: tab === 'lists' ? 'rate' : undefined }));
+  const write = () => (tab === 'lore' ? album() : go({ s: 'write', k: 'rate' }));
   const coming = comingUp(data.posts);
   const unanswered = coming.some((p) => !p.going.includes(ME) && !p.unsure.includes(ME));
   const show = (next: Tab) => {
@@ -104,11 +108,30 @@ export function Front({ room, data, tab: first, onRefresh }: { room: Room; data:
       </ScrollView>
       {GLASS ? null : <Fade />}
       <Added room={room.id} />
-      <View style={s.bar}>
-        <Glass press style={{ borderRadius: 28, flex: 1 }}><Pressable accessibilityRole="button" onPress={write} style={{ height: 56, justifyContent: 'center', paddingHorizontal: 22 }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '500' }}>{ASK[tab]}</Text></Pressable></Glass>
-      </View>
-      <PlusMenu bottom={32} choices={[{ icon: 'calendar', label: 'Make a plan', run: plan }, { icon: 'photo.on.rectangle', label: 'Start an album', run: album }]} right={16} />
+      {tab === 'lately' ? null : (
+        <View style={s.bar}>
+          <Glass press style={{ borderRadius: 28, flex: 1 }}><Pressable accessibilityRole="button" onPress={write} style={{ height: 56, justifyContent: 'center', paddingHorizontal: 22 }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '500' }}>{ASK[tab]}</Text></Pressable></Glass>
+        </View>
+      )}
     </Sheet>
+  );
+}
+
+/** Where a post starts: one row at the top, and a + that opens the other things to make. */
+function Compose({ room }: { room: Room }) {
+  const { go } = useGo();
+  return (
+    <View style={s.compose}>
+      <Who id={ME} size={40} />
+      <Pressable accessibilityHint="Opens the post writer" accessibilityLabel="What’s new?" accessibilityRole="button" onPress={() => go({ s: 'write' })} style={({ pressed }) => [s.field, pressed && { opacity: 0.6 }]}>
+        <Text numberOfLines={1} style={s.fieldText}>What’s new in {room.name}?</Text>
+      </Pressable>
+      <DropMenu choices={[
+        { icon: 'calendar', label: 'Make a plan', run: () => go({ s: 'write', k: 'plan' }) },
+        { icon: 'chart.bar.fill', label: 'Create a poll', run: () => go({ s: 'write', k: 'poll' }) },
+        { icon: 'photo.on.rectangle', label: 'Add photos', run: () => go({ s: 'write', k: 'photo' }) },
+      ]} />
+    </View>
   );
 }
 
@@ -144,16 +167,29 @@ function Lately({ data, room, onInvite }: { data: Data; room: Room; onInvite?():
   const fizz = useFizzCards(room.id, true);
   const games = useGames(room.id).filter((g) => g.state !== 'complete');
   const rest = data.posts.filter((p) => p.kind !== 'plan').sort((a, b) => b.at - a.at);
+  const back = throwbackFor(data);
   const cards = <><GameCards games={games} /><FizzCards bubbleId={room.id} cards={fizz.cards} setReactions={fizz.setReactions} /></>;
-  if (plans.length + rest.length + games.length + fizz.cards.length === 0) {
-    return onInvite ? <None action="Invite people" onAction={onInvite} text="It’s better with your people in it. Bring them in, then tell them something." title="Just you so far" /> : <None text="Say what’s going on with you, ask for something, or make a plan." title="Nothing yet" />;
-  }
+  const empty = plans.length + rest.length + games.length + fizz.cards.length === 0;
   return (
     <View style={{ gap: 14, paddingHorizontal: 14, paddingTop: 4 }}>
-      {cards}
-      {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
-      {rest.map((p) => (onlyThing(p, data) ? <Rec data={data} key={p.id} post={p} room={room} /> : <Tea data={data} key={p.id} post={p} room={room} />))}
-      {onInvite ? <View style={{ alignItems: 'center', paddingTop: 10 }}><Tap label="Invite people" onPress={onInvite} /></View> : null}
+      <Compose room={room} />
+      {empty ? (
+        onInvite ? <None action="Invite people" onAction={onInvite} text="It’s better with your people in it. Bring them in, then tell them something." title="Just you so far" /> : <None text="Say what’s going on with you, ask for something, or make a plan." title="Nothing yet" />
+      ) : (
+        <>
+          {cards}
+          {plans.map((p) => <Ticket key={p.id} post={p} room={room} />)}
+          {back ? <ThrowbackCard one={back} /> : null}
+          <View style={{ gap: 14 }}>
+            {rest.map((p) => {
+              if (p.poll) return <PollCard key={p.id} post={p} room={room} />;
+              if (!isLine(p, data)) return <Celebrate flavor={postFlavor(p, data)} key={p.id} post={p} room={room} />;
+              return <Line data={data} key={p.id} post={p} room={room} />;
+            })}
+          </View>
+          {onInvite ? <View style={{ alignItems: 'center', paddingTop: 10 }}><Tap label="Invite people" onPress={onInvite} /></View> : null}
+        </>
+      )}
     </View>
   );
 }
@@ -165,7 +201,10 @@ const s = StyleSheet.create({
   toast: { alignItems: 'center', alignSelf: 'center', backgroundColor: colors.brand, borderRadius: 24, bottom: 100, flexDirection: 'row', gap: 14, height: 48, maxWidth: '86%', paddingLeft: 19, paddingRight: 7, position: 'absolute' },
   toastText: { color: colors.onBrand, flexShrink: 1, fontSize: 15, fontWeight: '600' },
   undo: { backgroundColor: 'rgba(127,127,140,0.3)', borderRadius: 17, height: 34, justifyContent: 'center', paddingHorizontal: 13 },
-  bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 82 },
+  bar: { alignItems: 'center', bottom: 32, flexDirection: 'row', gap: 10, left: 16, position: 'absolute', right: 16 },
+  compose: { alignItems: 'center', flexDirection: 'row', gap: 10, zIndex: 20 },
+  field: { backgroundColor: colors.wash, borderRadius: 22, flex: 1, height: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  fieldText: { color: colors.quiet, fontSize: 16 },
   dot: { backgroundColor: '#ff9ccb', borderRadius: 4.5, height: 9, position: 'absolute', right: -4, top: 1, width: 9 },
   plans: { alignItems: 'center', height: 44, justifyContent: 'center' },
   sticker: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 9, height: 38, justifyContent: 'center', transform: [{ rotate: '-7deg' }], width: 32 },

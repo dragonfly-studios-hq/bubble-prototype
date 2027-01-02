@@ -172,6 +172,12 @@ export const planCoversReply = z.union([
   z.object({ available: z.literal(false) }),
   z.object({ available: z.literal(true), covers: z.array(coverOption).min(1).max(3) }),
 ]);
+export const COVER_ART_KINDS = ['music', 'movie', 'show', 'book', 'podcast'] as const;
+/** The real cover or album art for something someone says they are enjoying, already stored and ready to attach. */
+export const coverArtReply = z.union([
+  z.object({ available: z.literal(false) }),
+  z.object({ available: z.literal(true), covers: z.array(coverOption.extend({ title: z.string(), subtitle: z.string() })).max(3) }),
+]);
 /** One step the agent suggests. Nothing happens until the person agrees to it. */
 export const agentStep = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('move_plan'), date: eventDate, time: eventTime }),
@@ -1266,6 +1272,18 @@ export type Leaderboard = z.infer<typeof leaderboard>;
 export const accountDeletion = z.object({ requestedAt: timestamp, deleteAfter: timestamp }).nullable();
 
 /** What changed, never what it contains. The app refetches under its own access. */
+/** A sticker and a built-in cover look, picked on the post. */
+export const postFlair = z.object({ sticker: z.string().optional(), cover: z.string().optional() });
+/** The flair a post may be written with. */
+export const postFlairInput = z.object({ sticker: z.string().min(1).max(16).optional(), cover: z.string().regex(/^[a-z_]{2,16}$/).optional() }).strict();
+/** Two to six distinct choices for a poll. */
+export const postPollInput = z
+  .array(z.string().trim().min(1, 'Use 1–60 characters for each choice.').max(60, 'Use 1–60 characters for each choice.'))
+  .min(2, 'Give the poll 2–6 choices.')
+  .max(6, 'Give the poll 2–6 choices.')
+  .refine((choices) => new Set(choices.map((c) => c.toLowerCase())).size === choices.length, 'Each choice should be different.');
+/** What a reply recommends, and what its author gave it. */
+const replyRec = z.object({ thingId: id, title: z.string(), list: z.string(), n: z.number() });
 /** A bubble's own page, in one read. Everyone is an id; `people` has the names, including those who left. */
 export const frontPost = z.object({
   id,
@@ -1285,7 +1303,10 @@ export const frontPost = z.object({
   loves: z.array(id),
   /** Who gave each other reaction. */
   reacts: z.partialRecord(chatReactionKey, z.array(id)).default({}),
-  replies: z.array(z.object({ id, by: id, text: z.string() })),
+  replies: z.array(z.object({ id, by: id, text: z.string(), rec: replyRec.nullable().default(null) })),
+  flair: postFlair.nullable().default(null),
+  /** Each choice, and who picked it. Everyone has one vote. */
+  poll: z.object({ options: z.array(z.object({ id, text: z.string(), votes: z.array(id) })) }).nullable().default(null),
   plan: z.object({ eventId: id, date: z.string(), time: z.string(), place: z.string(), going: z.array(id), unsure: z.array(id) }).nullable(),
 });
 export const front = z.object({
@@ -1368,6 +1389,8 @@ export type NotificationList = z.infer<typeof notificationList>;
 export type NotificationListCursor = z.infer<typeof notificationListCursor>;
 export type Front = z.infer<typeof front>;
 export type FrontPost = z.infer<typeof frontPost>;
+export type PostFlair = z.infer<typeof postFlair>;
+export type CoverArtReply = z.infer<typeof coverArtReply>;
 export type LatestCard = z.infer<typeof latestCard>;
 export type MemoryCard = z.infer<typeof memoryCard>;
 export type FrontCards = z.infer<typeof frontCards>;

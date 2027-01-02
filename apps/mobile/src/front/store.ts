@@ -16,18 +16,23 @@ import { uploadAll } from './upload';
 
 /** People are ids everywhere here, except you: whoever is signed in is always ME, so screens can just compare. */
 export const ME = 'me';
-export type Reply = { id: string; by: string; text: string };
+export type Reply = { id: string; by: string; text: string; /** What they recommended, with the score they gave it. */ rec?: { thingId: string; title: string; list: string; n: number } | null };
+export type Flair = { sticker?: string; cover?: string };
+export type Poll = { options: { id: string; text: string; votes: string[] }[] };
 export type Post = {
   id: string; kind: 'tea' | 'rec' | 'plan'; by: string; at: number; title: string; body: string; photos: string[]; replies: Reply[]; loves: string[]; /** Who gave each other reaction. */ reacts: Given; canRemove: boolean; asks: boolean; /** Who said they can help. */ helpers: string[]; /** Who it names, and the words that do. */ tags: Tag[];
+  /** A sticker or a cover the poster put on it, and the options when it is a poll. */ flair: Flair | null; poll: Poll | null;
   itemId?: string; eventId?: string; date?: string; time?: string; place?: string; going: string[]; unsure: string[];
 };
 export type Rating = { by: string; n: number; text: string };
 export type Item = { id: string; list: string; title: string; photo?: string; by: string | null; ratings: Rating[]; want: string[] };
 export type Photo = Attachment & { by: string; at: number };
 export type Album = { id: string; title: string; at: number; canRename: boolean; photos: Photo[] };
-export type Data = { posts: Post[]; items: Item[]; albums: Album[]; members: string[] };
+/** One thing the bubble wrote down about itself. */
+export type Lore = { id: string; text: string; by: string | null; story: string; at: number };
+export type Data = { posts: Post[]; items: Item[]; albums: Album[]; members: string[]; lines: Lore[] };
 
-const EMPTY: Data = { posts: [], items: [], albums: [], members: [] };
+const EMPTY: Data = { posts: [], items: [], albums: [], members: [], lines: [] };
 type Slot = { data: Data | null; problem: string | null; /** Goes up whenever something here is sent, so an older read never undoes it. */ stamp: number; waiting: number; tail: Promise<unknown> };
 type View = { data: Data; status: 'loading' | 'ready' | 'error'; problem: string | null };
 
@@ -69,12 +74,14 @@ export function fromServer(front: Front): Data {
   const albums = front.albums.map((a) => ({ ...a, at: Date.parse(a.at), photos: a.photos.map((p) => ({ ...p, by: mine(p.by), at: Date.parse(p.at) })) }));
   return {
     members: front.people.filter((p) => p.here).map((p) => mine(p.id)).sort((a, b) => Number(b === ME) - Number(a === ME)),
-    posts: front.posts.map(({ plan, thingId, by, at, loves, reacts, helpers, tags, replies, ...post }): Post => ({
+    posts: front.posts.map(({ plan, thingId, by, at, loves, reacts, helpers, tags, replies, poll, ...post }): Post => ({
       ...post, by: mine(by), at: Date.parse(at), loves: all(loves), reacts: Object.fromEntries(Object.entries(reacts).map(([key, who]) => [key, all(who ?? [])])), helpers: all(helpers), tags: tags.map((tag) => ({ ...tag, id: mine(tag.id) })), replies: replies.map((r) => ({ ...r, by: mine(r.by) })), itemId: thingId ?? undefined,
+      poll: poll && { options: poll.options.map((o) => ({ ...o, votes: all(o.votes) })) },
       going: all(plan?.going ?? []), unsure: all(plan?.unsure ?? []), eventId: plan?.eventId, date: plan?.date, time: plan?.time, place: plan?.place,
     })),
     items: front.things.map(({ scores, wants, by, photo, ...thing }) => ({ ...thing, by: by && mine(by), photo: photo ?? undefined, ratings: scores.map((r) => ({ ...r, by: mine(r.by) })), want: all(wants) })),
     albums,
+    lines: front.lines.map(({ id, text, by, story, at }) => ({ id, text, story, by: by && mine(by), at: Date.parse(at) })),
   };
 }
 
@@ -168,6 +175,19 @@ export const say = (room: string, id: string, text: string) => {
   return send(room, onPost(id, (p) => ({ ...p, replies: [...p.replies, { id: requestId, by: ME, text }] })), () => api.addReply({ postId: id, body: text, requestId }));
 };
 export const removePost = (room: string, id: string) => send(room, (d) => ({ ...d, posts: d.posts.filter((p) => p.id !== id) }), () => api.deletePost(id));
+/** One vote each. Tapping the option you chose takes it back, and any other one moves it. */
+export const vote = (room: string, post: Post, optionId: string) => {
+  const was = post.poll?.options.find((o) => o.votes.includes(ME))?.id;
+  const on = was !== optionId;
+  const edit = onPost(post.id, (p) => ({ ...p, poll: p.poll && { options: p.poll.options.map((o) => ({ ...o, votes: toggle(o.votes, on && o.id === optionId) })) } }));
+  return send(room, edit, () => api.voteInPoll(optionId, on));
+};
+/** A reply that also recommends something, so it lands on a list with the score they give it. */
+export const sayWithRec = (room: string, id: string, text: string, rec: { thing: string; list: string; score: number }) => {
+  const requestId = randomUUID();
+  const shown = { thingId: '', title: rec.thing, list: rec.list, n: rec.score };
+  return send(room, onPost(id, (p) => ({ ...p, replies: [...p.replies, { id: requestId, by: ME, text, rec: shown }] })), () => api.replyWithRec({ postId: id, body: text, requestId, rec }));
+};
 export const want = (room: string, item: Item) => {
   const on = !item.want.includes(ME);
   return send(room, onItem(item.id, (i) => ({ ...i, want: toggle(i.want, on) })), () => api.wantThing(item.id, on));
@@ -205,13 +225,13 @@ export async function makePlan(room: string, { title, body, date, time, place }:
   await load(room);
 }
 
-export type NewPost = { text: string; photos: PreparedFile[]; ask: boolean; rec: { thing: string; list: string; score: number } | null; tags: Tag[] };
+export type NewPost = { text: string; photos: PreparedFile[]; /** Stored pictures already on the server, such as cover art found for the post. */ found?: string[]; ask: boolean; rec: { thing: string; list: string; score: number } | null; tags: Tag[]; flair?: Flair | null; /** The options, when the post is a poll. */ poll?: string[] | null };
 /** Sends a post, with its photos first. Throws when it doesn't go through, so the words stay on the screen to try again. */
-export async function publish(room: string, { text: typed, photos, ask, rec, tags: picked }: NewPost) {
+export async function publish(room: string, { text: typed, photos, found = [], ask, rec, tags: picked, flair = null, poll = null }: NewPost) {
   const { text, tags } = sending(typed, picked);
   const { title, body } = split(text);
-  const mediaIds = await uploadAll(room, photos);
-  const id = await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, ask, tags: tags.map(({ id, said }) => ({ userId: id, said })), requestId: requestFor([room, text, mediaIds, rec, ask, tags]) });
+  const mediaIds = [...(await uploadAll(room, photos)), ...found];
+  const id = await api.postToFront({ bubbleId: room, headline: title, body, mediaIds, rec, ask, tags: tags.map(({ id, said }) => ({ userId: id, said })), flair, poll, requestId: requestFor([room, text, mediaIds, rec, ask, tags, flair, poll]) });
   done();
   await load(room);
   const { posts, items } = slotOf(room).data ?? EMPTY;

@@ -70,13 +70,13 @@ export function Tea({ post, room, data, full }: { post: Post; room: Room; data: 
 }
 
 /** Words with the people in them underlined. Each opens that person. */
-function Named({ text, tags }: { text: string; tags: Tag[] }) {
+export function Named({ text, tags }: { text: string; tags: Tag[] }) {
   const { person } = useGo();
   return pieces(text, tagMarks(text, tags)).map(({ text: part, what: id }, i) => (id ? <Text accessibilityRole="link" key={i} onPress={id === ME ? undefined : () => person(id)} style={s.named}>{part}</Text> : part));
 }
 
 /** What everyone in a rated post gave it. If you are in it and haven't said, it asks you first. */
-function Together({ item, post, room }: { item: Item; post: Post; room: Room }) {
+export function Together({ item, post, room }: { item: Item; post: Post; room: Room }) {
   const all = [post.by, ...post.tags.map((tag) => tag.id).filter((id) => id !== post.by)];
   const gave = (id: string) => item.ratings.find((r) => r.by === id);
   if (post.by !== ME && all.includes(ME) && !gave(ME)) {
@@ -98,7 +98,7 @@ function Together({ item, post, room }: { item: Item; post: Post; room: Room }) 
 }
 
 /** Under a post that asks: one tap to help, or to answer, and who already has. */
-function Help({ post, room, talk }: { post: Post; room: Room; /** Opens the post to write an answer. Missing when it is already open. */ talk?(): void }) {
+export function Help({ post, room, talk }: { post: Post; room: Room; /** Opens the post to write an answer. Missing when it is already open. */ talk?(): void }) {
   const on = post.helpers.includes(ME);
   const others = post.helpers.filter((id) => id !== ME);
   const hand = needsHand(`${post.title} ${post.body}`);

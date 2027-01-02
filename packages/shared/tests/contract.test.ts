@@ -1540,3 +1540,59 @@ describe('bets, Down tonight and merges against the real migration', () => {
     expect((await guest.listNotifications()).items.map((n) => n.kind)).toEqual(expect.arrayContaining(['merge_popped', 'connected']));
   });
 });
+
+describe('smart posts against the real migration', () => {
+  const host = createApi(clientFor(1));
+  const guest = createApi(clientFor(2));
+  const outsider = createApi(clientFor(3));
+  let club: string;
+
+  beforeAll(async () => {
+    await db.query('delete from bubble_private.blocks');
+    club = (await db.query<{ id: string }>("insert into bubble_private.bubbles (name, created_by) values ('Posters', $1) returning id", [uid(1)])).rows[0]!.id;
+    await db.query("insert into bubble_private.members (bubble_id, user_id, role) values ($1, $2, 'admin'), ($1, $3, 'member')", [club, uid(1), uid(2)]);
+  });
+
+  it('posts with flair and a poll, and the page shows them', async () => {
+    const base = { bubbleId: club, headline: 'Dinner?', body: '', mediaIds: [] };
+    const requestId = newRequestId();
+    const input = { ...base, flair: { sticker: '🍕', cover: 'sunset' }, poll: ['Tacos', 'Pizza'], requestId };
+    const id = await host.postToFront(input);
+    expect(await host.postToFront(input)).toBe(id);
+    expect(await code(host.postToFront({ ...base, poll: ['Tacos'], requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(host.postToFront({ ...base, poll: ['Tacos', 'tacos'], requestId: newRequestId() }))).toBe('invalid_input');
+    expect(await code(host.postToFront({ ...base, flair: { cover: 'Not A Look' }, requestId: newRequestId() }))).toBe('invalid_input');
+    const plain = await host.postToFront({ ...base, headline: 'Plain', requestId: newRequestId() });
+    const posts = (await guest.getFront(club)).posts;
+    const post = posts.find((p) => p.id === id)!;
+    expect(post.flair).toEqual({ sticker: '🍕', cover: 'sunset' });
+    expect(post.poll!.options.map((o) => [o.text, o.votes])).toEqual([['Tacos', []], ['Pizza', []]]);
+    expect(posts.find((p) => p.id === plain)).toMatchObject({ flair: null, poll: null });
+  });
+
+  it('gives each member one vote that can move or be taken back', async () => {
+    const find = async (who: typeof host) => (await who.getFront(club)).posts.find((p) => p.title === 'Dinner?')!.poll!.options;
+    const [tacos, pizza] = await find(host);
+    await guest.voteInPoll(tacos!.id);
+    await guest.voteInPoll(pizza!.id);
+    expect((await find(host)).map((o) => o.votes)).toEqual([[], [uid(2)]]);
+    await guest.voteInPoll(tacos!.id, false);
+    expect((await find(host)).map((o) => o.votes)).toEqual([[], [uid(2)]]);
+    await guest.voteInPoll(pizza!.id, false);
+    expect((await find(host)).map((o) => o.votes)).toEqual([[], []]);
+    expect(await code(outsider.voteInPoll(tacos!.id))).toBe('not_found');
+    expect(await code(guest.voteInPoll('nope'))).toBe('invalid_input');
+  });
+
+  it('replies with a recommendation that is saved once and shown on the reply', async () => {
+    const post = (await host.getFront(club)).posts.find((p) => p.title === 'Plain')!;
+    const input = { postId: post.id, body: 'Try this', requestId: newRequestId(), rec: { thing: 'Hot Ones', list: 'Shows', score: 4 } };
+    const reply = await guest.replyWithRec(input);
+    expect((await guest.replyWithRec(input)).id).toBe(reply.id);
+    expect(await code(guest.replyWithRec({ ...input, requestId: newRequestId(), rec: { ...input.rec, score: 9 } }))).toBe('invalid_input');
+    expect(await code(outsider.replyWithRec({ ...input, requestId: newRequestId() }))).toBe('not_found');
+    const shown = (await host.getFront(club)).posts.find((p) => p.id === post.id)!.replies;
+    expect(shown).toMatchObject([{ id: reply.id, text: 'Try this', rec: { title: 'Hot Ones', list: 'Shows', n: 4 } }]);
+    expect((await host.getFront(club)).things.filter((t) => t.title === 'Hot Ones')).toHaveLength(1);
+  });
+});

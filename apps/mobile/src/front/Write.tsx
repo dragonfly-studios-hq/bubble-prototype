@@ -1,5 +1,5 @@
 // The one way to post. You just write. When you pause, it offers what fits, and nothing joins the post until you tap it.
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CANDY } from '@/looks/cardLook';
@@ -8,12 +8,15 @@ import type { PreparedFile } from '@/media/rules';
 import { colors } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Five } from './Bubbles';
+import { useCoverArt } from './coverArt';
+import { flavorOf } from './flavor';
 import { Page, Pic, Tap, Who, type Room } from './parts';
 import { known, nearly, sortOf, type Offer } from './read';
 import { useReading, type Reading } from './reading';
 import { useSend } from './sending';
 import { t, useGo } from './shared';
-import { ME, nameOf, names, publish, useData } from './store';
+import { CoverOffer, PollBuilder, Smart, Stickers, type Art, type Suggestion } from './Smart';
+import { ME, nameOf, names, publish, useData, type Flair } from './store';
 import { matching, naming, pieces, tagged, tagMarks, whereIs, type Mark, type Tag } from './tags';
 import { WriteAlbum } from './WriteAlbum';
 import { WritePlan } from './WritePlan';
@@ -26,10 +29,10 @@ type Rating = { thing: string; /** What to ask the name of, such as "movie". */ 
 export function Write({ room, first, day }: { room: Room; first?: string; /** Picked on the calendar. */ day?: string }) {
   const [plan, setPlan] = useState<string | null>(first === 'plan' ? '' : null);
   if (first === 'album') return <WriteAlbum room={room} />;
-  return plan === null ? <WritePost onPlan={setPlan} rating={first === 'rate'} room={room} /> : <WritePlan day={day} room={room} words={plan} />;
+  return plan === null ? <WritePost onPlan={setPlan} open={first} rating={first === 'rate'} room={room} /> : <WritePlan day={day} room={room} words={plan} />;
 }
 
-function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPlan(words: string): void }) {
+function WritePost({ room, rating, open, onPlan }: { room: Room; rating: boolean; /** What the + menu asked for: a poll already started, or photos to pick first. */ open?: string; onPlan(words: string): void }) {
   const inset = useSafeAreaInsets();
   const { back } = useGo();
   const { items, members } = useData(room.id);
@@ -38,6 +41,12 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const [rate, setRate] = useState<Rating | null>(rating ? { thing: '', n: 0, list: '', names: [], open: false } : null);
   const [ask, setAsk] = useState(false);
   const [photos, setPhotos] = useState<PreparedFile[]>([]);
+  const [poll, setPoll] = useState<string[] | null>(open === 'poll' ? ['', ''] : null);
+  const [flair, setFlair] = useState<Flair | null>(null);
+  const [art, setArt] = useState<Art | null>(null);
+  const [noArt, setNoArt] = useState(false);
+  // Once someone takes the poll out, typing doesn't bring it back.
+  const [noPoll, setNoPoll] = useState(false);
   const { busy, send } = useSend(back);
   const [picked, setPicked] = useState<Tag[]>([]);
   /** Where they are typing. Unknown until they do, and then it is the end. */
@@ -60,7 +69,19 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   const words = text.trim();
   const thing = rate?.thing.trim() ?? '';
   const list = rate?.list.trim() ?? '';
-  const ready = (words || thing) && (!rate?.n || thing);
+  const flavor = flavorOf(words, photos.length);
+  const choices = poll?.map((one) => one.trim()).filter(Boolean) ?? [];
+  const pollReady = !poll || (choices.length >= 2 && new Set(choices.map((one) => one.toLowerCase())).size === choices.length);
+  const ready = (words || thing) && (!rate?.n || thing) && pollReady;
+  const wantsCover = flavor.next.includes('cover') && !noArt;
+  const covers = useCoverArt(room.id, flavor.media, thing || flavor.subject || '', wantsCover);
+  const celebrating = flavor.next.includes('sticker');
+
+  useEffect(() => {
+    if (open === 'photo') void addPhotos();
+    // Only when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function ratingFor({ spot, unnamed, list: fits, names }: Reading, text: string): Rating {
     const item = known(text, items);
@@ -84,6 +105,8 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
   }
   function write(next: string) {
     setText(next);
+    // Writing a poll's question starts the poll. Its choices stay until the person takes it out.
+    if (!noPoll && flavorOf(next.trim(), photos.length).kind === 'poll') setPoll((now) => now ?? ['', '']);
     if (next.trim()) return;
     // With the words gone, so is everything that came from them.
     setRate((now) => (now?.from ? null : now));
@@ -109,7 +132,19 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
     setCaret(start.length + 1);
   }
   const tap = (offer: Offer) => (offer === 'rate' ? startRating() : offer === 'ask' ? setAsk(true) : onPlan(text));
-  const post = () => void send(() => publish(room.id, { text: words || thing, photos, ask: ask && !!words, tags, rec: rate?.n ? { thing, list, score: rate.n } : null }));
+  const post = () => void send(() => publish(room.id, { text: words || thing, photos, found: art && wantsCover ? [art.mediaId] : [], ask: ask && !!words, tags, rec: rate?.n ? { thing, list, score: rate.n } : null, flair: celebrating ? flair : null, poll: poll ? choices : null }));
+  const offerPlan = () => onPlan(text);
+  const offerRating = () => {
+    if (!rate) startRating();
+    // The offline reading may not know what it is. The post's verb and subject do.
+    setRate((now) => (now && !now.thing && flavor.subject ? { ...now, thing: flavor.subject, kind: '', from: false } : now));
+  };
+  const suggestions: Suggestion[] = flavor.next.flatMap((next): Suggestion[] => {
+    if (next === 'poll') return poll ? [] : [{ key: next, icon: 'chart.bar.fill', label: 'Add a poll', onPress: () => { setNoPoll(false); setPoll(['', '']); } }];
+    if (next === 'plan') return left.includes('plan') ? [] : [{ key: next, icon: 'calendar', label: 'Make it a plan', onPress: offerPlan }];
+    if (next === 'rate') return rate || left.includes('rate') || !flavor.subject ? [] : [{ key: next, icon: 'star.fill', label: `Rate ${flavor.subject}`, onPress: offerRating }];
+    return [];
+  });
 
   const lit = spot && !rate?.n && text.slice(spot.at, spot.at + spot.said.length) === spot.said ? spot : null;
   const marks: Mark<string>[] = [...tagMarks(text, tags), ...(lit ? [{ at: lit.at, said: lit.said, what: '' }] : [])];
@@ -123,10 +158,14 @@ function WritePost({ room, rating, onPlan }: { room: Room; rating: boolean; onPl
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ gap: 18, padding: 20 }} keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
-          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={write} onSelectionChange={({ nativeEvent }) => setCaret(nativeEvent.selection.end)} placeholder={rating ? 'Say something about it' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
+          <TextInput accessibilityLabel="What’s new?" autoFocus={!rating} maxLength={2000} multiline onChangeText={write} onSelectionChange={({ nativeEvent }) => setCaret(nativeEvent.selection.end)} placeholder={rating ? 'Say something about it' : open === 'poll' ? 'What do you want to ask?' : 'What’s new?'} placeholderTextColor={colors.quiet} scrollEnabled={false} style={s.words}>
             <Text>{pieces(text, marks).map(({ text: part, what }, i) => (what === undefined ? part : <Text key={i} style={what ? s.tag : s.lit}>{part}</Text>))}</Text>
           </TextInput>
+          {words ? <Smart flavor={flavor} suggestions={suggestions} /> : null}
           {left.length + named.length > 0 ? <View style={s.offers}>{named.map((tag) => <Tap key={tag.id} label={`Tag ${nameOf(tag.id)}`} onPress={() => choose(tag)} />)}{left.map((offer) => <Tap icon={label[offer][0]} key={offer} label={label[offer][1]} onPress={() => tap(offer)} />)}</View> : null}
+          {poll ? <PollBuilder ink="#0b7a8a" onChange={setPoll} onClose={() => { setPoll(null); setNoPoll(true); }} options={poll} wash="#d2f3f5" /> : null}
+          {celebrating ? <Stickers flair={flair} flavor={flavor} onChange={setFlair} /> : null}
+          {wantsCover && covers.length > 0 ? <CoverOffer art={covers} chosen={art?.mediaId ?? null} ink={flavor.ink} media={flavor.media ?? ''} onPick={(id) => setArt(covers.find((one) => one.mediaId === id) ?? null)} onSkip={() => { setNoArt(true); setArt(null); }} wash={flavor.wash} /> : null}
           {photos.length > 0 ? <View style={s.offers}>{photos.map((p) => <Pressable accessibilityLabel="Take this photo out" accessibilityRole="button" key={p.uri} onPress={() => setPhotos(photos.filter((x) => x !== p))}><Pic id={p.uri} style={{ borderRadius: 14, height: 84, width: 84 }} /><View style={s.off}><Icon name="xmark" size={10} color="#ffffff" /></View></Pressable>)}</View> : null}
           {rate ? <RateCard lists={lists} onChange={setRate} rate={rate} /> : null}
         </ScrollView>

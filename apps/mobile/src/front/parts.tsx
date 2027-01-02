@@ -51,7 +51,7 @@ export function Tap({ label, icon, quiet, veil, onPress, wide, off }: { label: s
 }
 
 const s = StyleSheet.create({
-  sheet: { backgroundColor: colors.canvas, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, marginTop: 14, overflow: 'hidden', paddingTop: 8 },
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 36, borderTopRightRadius: 36, flex: 1, marginTop: 14, overflow: 'hidden', paddingTop: 8 },
   tap: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 21, flexDirection: 'row', gap: 7, justifyContent: 'center', minHeight: 42, paddingHorizontal: 18 },
   quiet: { backgroundColor: colors.wash },
   paper: { backgroundColor: colors.paperInk },

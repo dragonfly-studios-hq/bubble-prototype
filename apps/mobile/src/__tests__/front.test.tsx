@@ -12,7 +12,8 @@ import { api, media, postReader } from '@/lib/supabase';
 import type { PreparedFile } from '@/media/rules';
 
 jest.mock('@/lib/supabase', () => ({
-  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), startAlbum: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), writeLore: jest.fn(), listBubbleCards: jest.fn(() => Promise.resolve([])), listGames: jest.fn(() => Promise.resolve([])) },
+  api: { getFront: jest.fn(), markBubbleSeen: jest.fn(), setReaction: jest.fn(), startAlbum: jest.fn(), postToFront: jest.fn(), createEvent: jest.fn(), setRsvp: jest.fn(), addReply: jest.fn(), beginUpload: jest.fn(), wantThing: jest.fn(), scoreThing: jest.fn(), setThingList: jest.fn(), offerHelp: jest.fn(), voteInPoll: jest.fn(), replyWithRec: jest.fn(), writeLore: jest.fn(), listBubbleCards: jest.fn(() => Promise.resolve([])), listGames: jest.fn(() => Promise.resolve([])) },
+  coverArt: { find: jest.fn(() => Promise.resolve({ available: false })) },
   postReader: { read: jest.fn() },
   media: { uploadFile: jest.fn(), finishUpload: jest.fn(), signedUrls: jest.fn(() => Promise.resolve({})) },
 }));
@@ -49,7 +50,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `11111111-1111-4111-8111-${S
 
 const mockApi = jest.mocked(api);
 const mockMedia = jest.mocked(media);
-const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], reacts: {}, replies: [], plan: null, ...over });
+const tea = (over = {}): Front['posts'][number] => ({ id: POST, kind: 'tea', by: BOB, at: new Date().toISOString(), title: 'I got the job', body: '', photos: [], thingId: null, tags: [], asks: false, helpers: [], canRemove: false, loves: [], reacts: {}, replies: [], plan: null, flair: null, poll: null, ...over });
 const front = (over: Partial<Front> = {}): Front => ({ people: [{ id: ANA, name: 'Ana', here: true }, { id: BOB, name: 'Bob', here: true }], posts: [], things: [], albums: [], lines: [], ...over });
 
 beforeEach(() => {
@@ -176,15 +177,21 @@ describe('tagging', () => {
 });
 
 describe('the + button and plans', () => {
-  it('opens a menu, and naming an album opens it', async () => {
+  it('drops a menu from the top to make a plan, a poll or add photos, and naming an album opens it', async () => {
     mockApi.startAlbum.mockResolvedValue(EVENT);
     const { unmount } = render(<FrontScreen />);
     fireEvent.press(await screen.findByRole('button', { name: 'Make something' }));
     fireEvent.press(screen.getByRole('button', { name: 'Close the menu' }));
-    expect(screen.queryByText('Start an album')).toBeNull();
+    expect(screen.queryByText('Create a poll')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Make something' }));
-    fireEvent.press(screen.getByText('Start an album'));
-    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'album' } }));
+    fireEvent.press(screen.getByText('Create a poll'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'poll' } }));
+    fireEvent.press(screen.getByRole('button', { name: 'Make something' }));
+    fireEvent.press(screen.getByText('Add photos'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'photo' } }));
+    fireEvent.press(screen.getByRole('button', { name: 'Make something' }));
+    fireEvent.press(screen.getByText('Make a plan'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { id: B, s: 'write', k: 'plan' } }));
     unmount();
     mockParams = { id: B, s: 'write', k: 'album' };
     render(<FrontScreen />);
@@ -356,6 +363,74 @@ describe('writing', () => {
     expect(screen.queryByText(/There in five/)).toBeNull();
     expect(screen.queryByText('Most Quoted')).toBeNull();
     expect(screen.getByText('Start an album')).toBeTruthy();
+  });
+});
+
+describe('smart posts', () => {
+  const type = async (words: string) => fireEvent.changeText(await screen.findByLabelText('What’s new?'), words);
+
+  it('labels a post as you write it, and offers a poll and a plan for a question', async () => {
+    mockParams = { id: B, s: 'write' };
+    render(<FrontScreen />);
+    await type('Who wants to go to the park on Sunday?');
+    expect(await screen.findByText('Question')).toBeTruthy();
+    expect(screen.getByText('Add a poll')).toBeTruthy();
+    expect(screen.getByText('Make it a plan')).toBeTruthy();
+  });
+
+  it('starts a poll on its own for a best-of question, and sends its choices', async () => {
+    mockParams = { id: B, s: 'write' };
+    mockApi.postToFront.mockResolvedValue(POST);
+    render(<FrontScreen />);
+    await type('Best ramen in the city');
+    fireEvent.changeText(await screen.findByLabelText('Choice 1'), 'Ramen Nagi');
+    expect(screen.getByRole('button', { name: 'Post' }).props.accessibilityState.disabled).toBe(true);
+    fireEvent.changeText(screen.getByLabelText('Choice 2'), ' Ippudo ');
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ poll: ['Ramen Nagi', 'Ippudo'] })));
+  });
+
+  it('opens a poll ready to fill in from the + menu, and keeps the poll out when it is taken away', async () => {
+    mockParams = { id: B, s: 'write', k: 'poll' };
+    render(<FrontScreen />);
+    expect(await screen.findByLabelText('Choice 1')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Take the poll out' }));
+    expect(screen.queryByLabelText('Choice 1')).toBeNull();
+    await type('Best tacos in town?');
+    expect(screen.queryByLabelText('Choice 1')).toBeNull();
+  });
+
+  it('offers stickers for a celebration and sends the one picked', async () => {
+    mockParams = { id: B, s: 'write' };
+    mockApi.postToFront.mockResolvedValue(POST);
+    render(<FrontScreen />);
+    await type('Happy birthday Bob!');
+    fireEvent.press(await screen.findByRole('button', { name: 'Balloons cover' }));
+    fireEvent.press(screen.getByText('Post'));
+    await waitFor(() => expect(mockApi.postToFront).toHaveBeenCalledWith(expect.objectContaining({ flair: { cover: 'balloons' } })));
+  });
+
+  it('votes in a poll right away, and moves your vote', async () => {
+    const options = (votes: string[][]) => ({ options: votes.map((v, i) => ({ id: `00000000-0000-4000-8000-00000000c00${i}`, text: ['Ippudo', 'Nagi'][i]!, votes: v })) });
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ title: 'Best ramen in the city?', poll: options([[BOB], []]) })] }));
+    mockApi.voteInPoll.mockResolvedValue(undefined as never);
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('Nagi'));
+    await waitFor(() => expect(mockApi.voteInPoll).toHaveBeenCalledWith('00000000-0000-4000-8000-00000000c001', true));
+    await act(async () => undefined);
+  });
+
+  it('answers a question with a recommendation that goes on a list', async () => {
+    mockParams = { id: B, s: 'post', x: POST };
+    mockApi.getFront.mockResolvedValue(front({ posts: [tea({ title: 'What’s the best place to get my nails done?' })] }));
+    mockApi.replyWithRec.mockResolvedValue({} as never);
+    render(<FrontScreen />);
+    fireEvent.press(await screen.findByText('Recommend something'));
+    fireEvent.changeText(screen.getByLabelText('What are you recommending?'), 'Lotus Nails');
+    for (let n = 0; n < 5; n += 1) fireEvent(screen.getByLabelText('Your rating'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    fireEvent.changeText(screen.getByLabelText('Start a new list'), 'Nails');
+    fireEvent.press(screen.getByText('Send recommendation'));
+    await waitFor(() => expect(mockApi.replyWithRec).toHaveBeenCalledWith(expect.objectContaining({ postId: POST, rec: { thing: 'Lotus Nails', list: 'Nails', score: 5 } })));
   });
 });
 

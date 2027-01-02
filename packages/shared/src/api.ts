@@ -902,9 +902,10 @@ export function createApi(client: RpcClient) {
     getFront: async (bubbleId: string) => call('get_front', { p_bubble: parseInput(z.guid(), bubbleId) }, s.front),
     /** For the main page: the latest from all your bubbles, and photos from a while ago. */
     getFrontCards: async () => call('get_front_cards', {}, s.frontCards),
-    /** Any post. With `rec` it also gives one to five bubbles to a thing, on a list or on none; `ask` lets people say they can help, and `tags` tells the people it names. Pass the same requestId when retrying. Returns the post's id. */
-    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { thing: string; list: string; score: number } | null; ask?: boolean; tags?: { userId: string; said: string }[]; requestId: string }) =>
-      call(
+    /** Any post. With `rec` it also gives one to five bubbles to a thing, on a list or on none; `ask` lets people say they can help, `tags` tells the people it names, `flair` adds a sticker and a cover look, and `poll` adds two to six choices to vote on. Pass the same requestId when retrying. Returns the post's id. */
+    postToFront: async (input: { bubbleId: string; headline: string; body: string; mediaIds: string[]; rec?: { thing: string; list: string; score: number } | null; ask?: boolean; tags?: { userId: string; said: string }[]; flair?: s.PostFlair | null; poll?: string[] | null; requestId: string }) => {
+      const flair = input.flair ? parseInput(s.postFlairInput, input.flair) : null;
+      return call(
         'post_to_front',
         {
           p_bubble: parseInput(z.guid(), input.bubbleId),
@@ -915,13 +916,32 @@ export function createApi(client: RpcClient) {
           ...(input.rec ? { p_thing: input.rec.thing, p_list: input.rec.list, p_score: input.rec.score } : {}),
           ...(input.ask ? { p_ask: true } : {}),
           ...(input.tags?.length ? { p_tags: input.tags } : {}),
+          p_flair: flair && Object.keys(flair).length ? flair : null,
+          p_poll: input.poll?.length ? parseInput(s.postPollInput, input.poll) : null,
         },
         z.guid(),
-      ),
+      );
+    },
     scoreThing: async (thingId: string, score: number, words: string) =>
       call('score_thing', { p_thing: parseInput(z.guid(), thingId), p_score: score, p_words: words }, done),
     /** Says you can help with what a post asks for, or takes it back. */
     offerHelp: async (postId: string, on: boolean) => call('offer_help', { p_post: parseInput(z.guid(), postId), p_on: on }, done),
+    /** Picks a choice in a post's poll, moving any vote you already had on it; `on` false takes the vote back. */
+    voteInPoll: async (optionId: string, on = true) => call('vote_in_poll', { p_option: parseInput(z.guid(), optionId), p_on: on }, done),
+    /** A reply that also recommends something, with your one to five bubbles for it. Pass the same requestId when retrying. */
+    replyWithRec: async (input: { postId: string; body: string; requestId: string; rec: { thing: string; list: string; score: number } }) =>
+      call(
+        'reply_with_rec',
+        {
+          p_post: parseInput(z.guid(), input.postId),
+          p_body: parseInput(s.replyBody, input.body),
+          p_request: parseInput(s.requestId, input.requestId),
+          p_thing: input.rec.thing,
+          p_list: input.rec.list.trim() || null,
+          p_score: input.rec.score,
+        },
+        s.reply,
+      ),
     /** Moves something you added to another list, or off all of them with an empty name. */
     setThingList: async (thingId: string, list: string) => call('set_thing_list', { p_thing: parseInput(z.guid(), thingId), p_list: list }, done),
     wantThing: async (thingId: string, on: boolean) => call('want_thing', { p_thing: parseInput(z.guid(), thingId), p_on: on }, done),
@@ -1097,6 +1117,23 @@ export function createPlanAssistApi(client: Pick<MediaClient, 'functions'>) {
   };
 }
 export type PlanAssistApi = ReturnType<typeof createPlanAssistApi>;
+
+/** Real cover or album art for what someone says they are listening to, reading or watching, through the cover-art function. */
+export function createCoverArtApi(client: Pick<MediaClient, 'functions'>) {
+  return {
+    /** Up to three covers, already stored and ready to attach to a post. Resolves `{ available: false }` when there is none or the service can't be reached. */
+    find: async (input: { bubbleId: string; query: string; kind: (typeof s.COVER_ART_KINDS)[number] }): Promise<s.CoverArtReply> => {
+      try {
+        const response = await client.functions.invoke('cover-art', { body: input });
+        const parsed = s.coverArtReply.safeParse(response.error ? null : response.data);
+        return parsed.success ? parsed.data : { available: false };
+      } catch {
+        return { available: false };
+      }
+    },
+  };
+}
+export type CoverArtApi = ReturnType<typeof createCoverArtApi>;
 
 /** Reads a post while it is being written, through the read-post function. */
 export function createPostReaderApi(client: Pick<MediaClient, 'functions'>) {

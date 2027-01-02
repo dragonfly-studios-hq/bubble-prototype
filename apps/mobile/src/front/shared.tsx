@@ -54,7 +54,17 @@ export const Back = ({ onPress, center }: { onPress(): void; center?: boolean })
 export const Said = ({ reply, size = 22 }: { reply: Reply; size?: number }) => (
   <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: 9 }}>
     <Who id={reply.by} size={size} />
-    <Text style={[t.said, { paddingTop: (size - 21) / 2 }]}><Text style={{ fontWeight: '700' }}>{nameOf(reply.by)}</Text>  {reply.text}</Text>
+    <View style={{ flex: 1, gap: 8 }}>
+      <Text style={[t.said, { paddingTop: (size - 21) / 2 }]}><Text style={{ fontWeight: '700' }}>{nameOf(reply.by)}</Text>  {reply.text}</Text>
+      {reply.rec ? (
+        <View accessibilityLabel={`Recommends ${reply.rec.title}, ${reply.rec.n} out of 5${reply.rec.list ? `, in ${reply.rec.list}` : ''}`} accessible style={{ alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#fff4d6', borderRadius: 16, flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}>
+          <Icon name="star.fill" size={14} color="#b7791f" />
+          <Text style={{ color: '#7b4f0a', fontSize: 15, fontWeight: '700' }}>{reply.rec.title}</Text>
+          <Text style={{ color: '#7b4f0a', fontSize: 15, fontVariant: ['tabular-nums'] }}>{reply.rec.n}/5</Text>
+          {reply.rec.list ? <Text style={{ color: '#a16207', fontSize: 13 }}>· {reply.rec.list}</Text> : null}
+        </View>
+      ) : null}
+    </View>
   </View>
 );
 
