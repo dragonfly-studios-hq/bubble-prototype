@@ -14,7 +14,6 @@ import { dailyLine, hey } from '@/home/dailyLine';
 import { holdMenu } from '@/home/holdMenu';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { CoverButton, CoverCard } from '@/home/NextPlan';
-import { PendingInvites } from '@/home/PendingInvites';
 import { cardOrder } from '@/home/rules';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
@@ -190,8 +189,6 @@ export default function Home() {
             <CoverButton label="Create a bubble" onPress={() => router.push('/create-bubble')} />
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>
-
-          <PendingInvites invitations={account.invitations} onJoined={(id) => router.push({ pathname: '/front/[id]', params: { id } })} />
 
           {bubbles.length > 0 ? (
             <View style={styles.section}>
