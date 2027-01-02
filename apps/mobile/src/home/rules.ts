@@ -1,6 +1,7 @@
-import type { EventSummary, HomeAction } from '@bubble/shared';
+import type { Bubble, BubbleActivity, EventSummary, HomeAction } from '@bubble/shared';
 import type { Href } from 'expo-router';
 
+import { sectionBubbles } from '@/bubbles/rules';
 import { deviceTimeZone, formatClock, formatDay } from '@/events/rules';
 
 /** The day and clock time an instant has in a time zone, as 'YYYY-MM-DD' and 'HH:MM'. */
@@ -60,3 +61,12 @@ export function describeAction(action: HomeAction, zone = deviceTimeZone()): Act
 }
 
 export const actionsHidden = (count: number, shown: number) => Math.max(0, count - shown);
+
+/** "1 member", "5 members". */
+export const memberLine = (count: number) => (count === 1 ? '1 member' : `${count} members`);
+
+/** Pinned bubbles first, in the order they were pinned, then the ones with something new, then the rest. */
+export function cardOrder(bubbles: Bubble[], pinnedIds: string[], activity: Map<string, BubbleActivity>): Bubble[] {
+  const { pinned, unread, rest } = sectionBubbles(bubbles, pinnedIds, activity);
+  return [...pinned, ...unread, ...rest];
+}

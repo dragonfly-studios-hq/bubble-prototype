@@ -454,12 +454,13 @@ describe('home screen', () => {
     mockAccount.invitations = [];
   });
 
-  it('keeps the invitation from an opened link on the page', async () => {
+  it('shows the invitations waiting as one card that reopens them, and no longer lists them on Home', async () => {
     mockAccount.invitations = [invited({ fromLink: true })];
     mockApi.getHome.mockResolvedValue(home());
     render(<Landing />);
-    fireEvent.press(await screen.findByRole('button', { name: 'Chess. Invited by Grace' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/invite-to/[invitationId]', params: { invitationId: C1 } });
+    expect(screen.queryByRole('button', { name: 'Chess. Invited by Grace' })).toBeNull();
+    fireEvent.press(await screen.findByRole('button', { name: 'Review invitations, 1 invitation' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/invite-cards', params: { all: '1' } });
     mockAccount.invitations = [];
   });
 
