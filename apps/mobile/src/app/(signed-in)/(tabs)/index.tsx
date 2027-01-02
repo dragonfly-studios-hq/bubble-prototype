@@ -7,13 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAccount } from '@/account/AccountProvider';
 import { hasUnusableLink } from '@/account/invitations';
 import { useAuth } from '@/auth/AuthProvider';
-import { leaveAction, rowOrder } from '@/bubbles/rules';
+import { leaveAction } from '@/bubbles/rules';
 import { useBubbleActivity } from '@/bubbles/useBubbleActivity';
-import { BubbleRow } from '@/home/BubbleRow';
+import { BubbleCards } from '@/home/BubbleCards';
 import { dailyLine, hey } from '@/home/dailyLine';
 import { holdMenu } from '@/home/holdMenu';
 import { InvitesBlock } from '@/home/InvitesBlock';
 import { CoverButton, CoverCard } from '@/home/NextPlan';
+import { cardOrder } from '@/home/rules';
 import { useHome } from '@/home/useHome';
 import { useIntroductions } from '@/introductions/useIntroductions';
 import { useLive } from '@/live/LiveProvider';
@@ -144,7 +145,7 @@ export default function Home() {
     ]);
   }
 
-  const ordered = rowOrder(bubbles, pinnedIds, activity, now);
+  const ordered = cardOrder(bubbles, pinnedIds, activity);
   // A bubble made for one night, just after it pops: this is the way back to it.
   const popped = bubbles.length > 0 ? together.merges.popped[0] : undefined;
   const invited = account.invitations.length;
@@ -190,16 +191,22 @@ export default function Home() {
           </CoverCard>
 
           {bubbles.length > 0 ? (
-            <BubbleRow
-              activity={activity}
-              bubbles={ordered}
-              pinnedIds={pinnedIds}
-              onHold={hold}
-              onOpen={(id) => router.push({ pathname: '/front/[id]', params: { id } })}
-            />
+            <View style={styles.section}>
+              <Text accessibilityRole="header" style={styles.heading}>
+                Your bubbles
+              </Text>
+              <BubbleCards
+                activity={activity}
+                bubbles={ordered}
+                pinnedIds={pinnedIds}
+                onHold={hold}
+                onOpen={(id) => router.push({ pathname: '/front/[id]', params: { id } })}
+                onPin={(id, pin) => void togglePin(id, pin)}
+              />
+            </View>
           ) : null}
 
-          <InvitesBlock invitations={account.invitations.filter((invitation) => invitation.fromLink)} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
+          <InvitesBlock invitations={[]} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 
           {bubbles.length > 0 ? <Newest bubbles={ordered} /> : null}
 
@@ -231,4 +238,6 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: colors.dangerWash, borderRadius: 16, gap: 4, marginHorizontal: 16, padding: 16 },
   noticeText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 15, paddingHorizontal: 16 },
+  section: { gap: 12 },
+  heading: { color: colors.ink, fontSize: 24, fontWeight: '700', letterSpacing: -0.5, paddingHorizontal: 16 },
 });

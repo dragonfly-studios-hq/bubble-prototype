@@ -1,13 +1,16 @@
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/account/AccountProvider';
+import { InviteLauncher } from '@/account/InviteLauncher';
 import { useAuth } from '@/auth/AuthProvider';
 import { LiveProvider } from '@/live/LiveProvider';
 import { PushEffects } from '@/notifications/PushEffects';
 import { colors } from '@/theme';
 import { Button } from '@/ui/Button';
+import { TourProvider, useTour } from '@/welcome/TourProvider';
 
 /** A link or notification that opens the app straight onto a page still gets the main page underneath it. */
 export const unstable_settings = { anchor: '(tabs)' };
@@ -25,9 +28,17 @@ const fromPlan = (params: object | undefined) => !!params && 'among' in params;
 
 function Gate() {
   const { status, account, problem, refresh } = useAccount();
-  const { signOut } = useAuth();
+  const { signOut, session } = useAuth();
+  const tour = useTour();
+  const hasBubbles = (account?.bubbles.length ?? 0) > 0;
+  const { state: tourState, finish: finishTour } = tour;
 
-  if (!account) {
+  // Someone who is already in a bubble has no need for the welcome pages, so they are not shown later either.
+  useEffect(() => {
+    if (tourState === 'pending' && hasBubbles) finishTour();
+  }, [tourState, hasBubbles, finishTour]);
+
+  if (!account || tourState === 'checking') {
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.body}>
@@ -49,17 +60,23 @@ function Gate() {
   }
 
   const needsName = account.displayName === null;
+  const needsTour = !needsName && tourState === 'pending' && !hasBubbles;
+  const ready = !needsName && !needsTour;
   return (
     <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Protected guard={needsName}>
         <Stack.Screen name="name" />
       </Stack.Protected>
-      <Stack.Protected guard={!needsName}>
+      <Stack.Protected guard={needsTour}>
+        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="invites" options={{ headerShown: true, title: 'Join a bubble', headerBackTitle: 'Back' }} />
         <Stack.Screen name="invite-to/[invitationId]" options={{ presentation: 'formSheet', contentStyle: { backgroundColor: colors.canvas }, sheetAllowedDetents: [0.62, 1], sheetGrabberVisible: true, sheetCornerRadius: 28 }} />
-        <Stack.Screen name="create-bubble" options={{ headerShown: true, title: 'New bubble', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="invite-cards" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="create-bubble" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="bubble/[id]" />
         <Stack.Screen name="person/[userId]" />
         <Stack.Screen name="thread/[messageId]" />
@@ -127,7 +144,8 @@ function Gate() {
         <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications', headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>
-    {needsName ? null : <PushEffects />}
+    {ready && session ? <InviteLauncher userId={session.user.id} /> : null}
+    {ready ? <PushEffects /> : null}
     </>
   );
 }
@@ -138,7 +156,9 @@ export default function Layout() {
   return (
     <LiveProvider userId={session.user.id}>
       <AccountProvider>
-        <Gate />
+        <TourProvider userId={session.user.id}>
+          <Gate />
+        </TourProvider>
       </AccountProvider>
     </LiveProvider>
   );

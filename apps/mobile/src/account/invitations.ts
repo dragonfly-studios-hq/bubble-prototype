@@ -14,3 +14,10 @@ export function hasUnusableLink(account: Account, token: string | null): boolean
 export function orderInvitations(invitations: ReceivedInvitation[]): ReceivedInvitation[] {
   return [...invitations].sort((a, b) => Number(Boolean(b.fromLink)) - Number(Boolean(a.fromLink)));
 }
+
+// Invitations not yet shown as cards, and not already handled in this run of the app.
+export function freshInvitations(invitations: ReceivedInvitation[], seen: ReadonlySet<string>): ReceivedInvitation[] {
+  return orderInvitations(invitations).filter((invitation) => !seen.has(invitation.id));
+}
+
+export const invitationCount = (count: number) => (count === 1 ? '1 invitation' : `${count} invitations`);
