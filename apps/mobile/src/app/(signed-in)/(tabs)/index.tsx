@@ -191,6 +191,8 @@ export default function Home() {
             <CoverButton label={invited > 0 ? `Join a bubble (${invited})` : 'Join a bubble'} name={invited > 0 ? `Join a bubble, ${invited} waiting` : undefined} quiet onPress={() => router.push('/invites')} />
           </CoverCard>
 
+          <PendingInvites invitations={account.invitations} onJoined={(id) => router.push({ pathname: '/front/[id]', params: { id } })} />
+
           {bubbles.length > 0 ? (
             <View style={styles.section}>
               <Text accessibilityRole="header" style={styles.heading}>
@@ -206,8 +208,6 @@ export default function Home() {
               />
             </View>
           ) : null}
-
-          <PendingInvites invitations={account.invitations} onReview={() => router.push({ pathname: '/invite-cards', params: { all: '1' } })} />
 
           <InvitesBlock invitations={[]} introductions={intros.introductions} merges={together.merges} bubbles={bubbles} onAnswered={intros.refresh} onMergeAnswered={refreshMerges} onJoined={refreshAccount} />
 

@@ -448,19 +448,32 @@ describe('home screen', () => {
     mockApi.getHome.mockRejectedValue(new BubbleError('network', 'Could not reach bubbled.'));
     render(<Landing />);
     expect(await screen.findByText('Could not reach bubbled.')).toBeTruthy();
-    expect(screen.queryByText('Chess')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Join a bubble, 1 waiting' }));
     expect(mockPush).toHaveBeenLastCalledWith('/invites');
     mockAccount.invitations = [];
   });
 
-  it('shows the invitations waiting as one card that reopens them, and no longer lists them on Home', async () => {
+  it('lists the invitations waiting as pending invites that can be joined or declined', async () => {
     mockAccount.invitations = [invited({ fromLink: true })];
     mockApi.getHome.mockResolvedValue(home());
+    mockApi.acceptInvite.mockResolvedValue({ bubbleId: B2 } as Awaited<ReturnType<typeof api.acceptInvite>>);
     render(<Landing />);
-    expect(screen.queryByRole('button', { name: 'Chess. Invited by Grace' })).toBeNull();
-    fireEvent.press(await screen.findByRole('button', { name: 'Review invitations, 1 invitation' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/invite-cards', params: { all: '1' } });
+    expect(await screen.findByText(/Pending invites/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Join Chess' }));
+    await waitFor(() => expect(mockApi.acceptInvite).toHaveBeenCalled());
+    await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/front/[id]', params: { id: B2 } }));
+    mockAccount.invitations = [];
+  });
+
+  it('declines a pending invite after asking', async () => {
+    mockAccount.invitations = [invited()];
+    mockApi.getHome.mockResolvedValue(home());
+    mockApi.declineInvite.mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.find((b) => b.text === 'Decline')?.onPress?.());
+    render(<Landing />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Decline Chess' }));
+    await waitFor(() => expect(mockApi.declineInvite).toHaveBeenCalledWith(C1));
+    alert.mockRestore();
     mockAccount.invitations = [];
   });
 

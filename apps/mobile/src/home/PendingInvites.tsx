@@ -1,52 +1,91 @@
 import type { ReceivedInvitation } from '@bubble/shared';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { invitationCount } from '@/account/invitations';
+import { useAccount } from '@/account/AccountProvider';
+import { acceptTarget, invitationCount } from '@/account/invitations';
 import { Glass } from '@/front/Glass';
+import { api } from '@/lib/supabase';
 import { SoapBubble } from '@/looks/SoapBubble';
 import { colors } from '@/theme';
-import { Icon } from '@/ui/Icon';
+import { useAction } from '@/ui/useAction';
 
-/** Invitations that are still waiting, including the ones skipped on the cards. Opens the cards again, all of them. */
-export function PendingInvites({ invitations, onReview }: { invitations: ReceivedInvitation[]; onReview(): void }) {
+/** Invitations still waiting, including the ones skipped on the cards. Each can be joined or declined right here. */
+export function PendingInvites({ invitations, onJoined }: { invitations: ReceivedInvitation[]; onJoined(bubbleId: string): void }) {
+  const { linkToken, dismissLink, refresh } = useAccount();
+  const { busy, problem, run } = useAction();
   if (invitations.length === 0) return null;
-  const shown = invitations.slice(0, 3);
+
+  const join = (invitation: ReceivedInvitation) =>
+    void run(async () => {
+      await api.acceptInvite(acceptTarget(invitation, linkToken));
+      if (invitation.fromLink) await dismissLink();
+      await refresh();
+      onJoined(invitation.bubble.id);
+    });
+
+  const decline = (invitation: ReceivedInvitation) =>
+    Alert.alert(`Decline ${invitation.bubbleName}?`, invitation.invitedBy ? `${invitation.invitedBy} will be able to see that you said no.` : undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Decline',
+        style: 'destructive',
+        onPress: () =>
+          void run(async () => {
+            await api.declineInvite(invitation.id);
+            await refresh();
+          }),
+      },
+    ]);
+
   return (
     <View style={styles.wrap}>
-      <Glass press style={styles.card}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Review invitations, ${invitationCount(invitations.length)}`} onPress={onReview} style={styles.row}>
-          <View style={[styles.stack, { width: 44 + (shown.length - 1) * 26 }]}>
-            {shown.map((invitation, i) => (
-              <View key={invitation.id} style={[styles.bubble, { left: i * 26, zIndex: shown.length - i }]}>
-                <SoapBubble bubble={{ id: invitation.bubble.id, look: invitation.bubble.look }} size={44} />
-              </View>
-            ))}
+      <Text accessibilityRole="header" style={styles.heading}>
+        Pending invites
+        <Text style={styles.count}>{`  ${invitationCount(invitations.length)}`}</Text>
+      </Text>
+      {invitations.map((invitation) => (
+        <Glass key={invitation.id} style={styles.card}>
+          <View style={styles.row}>
+            <SoapBubble bubble={{ id: invitation.bubble.id, look: invitation.bubble.look }} size={48} />
+            <View style={styles.words}>
+              <Text numberOfLines={1} style={styles.title}>
+                {invitation.bubbleName}
+              </Text>
+              <Text numberOfLines={1} style={styles.meta}>
+                {invitation.invitedBy ? `Invited by ${invitation.invitedBy}` : 'Invited you'}
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Decline ${invitation.bubbleName}`} disabled={busy} hitSlop={8} onPress={() => decline(invitation)} style={styles.decline}>
+              <Text style={styles.declineText}>Decline</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Join ${invitation.bubbleName}`} disabled={busy} onPress={() => join(invitation)} style={({ pressed }) => [styles.join, (pressed || busy) && styles.dim]}>
+              <Text style={styles.joinText}>Join</Text>
+            </Pressable>
           </View>
-          <View style={styles.words}>
-            <Text style={styles.title}>{invitationCount(invitations.length)}</Text>
-            <Text numberOfLines={1} style={styles.meta}>
-              {invitations.length === 1 ? `${invitations[0].bubbleName}${invitations[0].invitedBy ? ` · from ${invitations[0].invitedBy}` : ''}` : 'Swipe through and say yes or not now'}
-            </Text>
-          </View>
-          <View style={styles.go}>
-            <Text style={styles.goText}>Review</Text>
-            <Icon name="chevron.right" size={13} color="#ffffff" />
-          </View>
-        </Pressable>
-      </Glass>
+        </Glass>
+      ))}
+      {problem ? (
+        <Text accessibilityRole="alert" style={styles.problem}>
+          {problem}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16 },
+  wrap: { gap: 10, paddingHorizontal: 16 },
+  heading: { color: colors.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  count: { color: colors.quiet, fontSize: 15, fontWeight: '600', letterSpacing: 0 },
   card: { borderRadius: 28 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 14, padding: 14 },
-  stack: { height: 44 },
-  bubble: { position: 'absolute', top: 0 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 10, padding: 12 },
   words: { flex: 1, gap: 2 },
   title: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   meta: { color: colors.quiet, fontSize: 14 },
-  go: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, flexDirection: 'row', gap: 4, height: 36, paddingHorizontal: 14 },
-  goText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
+  decline: { justifyContent: 'center', minHeight: 36, paddingHorizontal: 6 },
+  declineText: { color: colors.quiet, fontSize: 14, fontWeight: '600' },
+  join: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 18, height: 36, justifyContent: 'center', paddingHorizontal: 18 },
+  joinText: { color: colors.onBrand, fontSize: 15, fontWeight: '800' },
+  dim: { opacity: 0.6 },
+  problem: { color: colors.danger, fontSize: 14 },
 });

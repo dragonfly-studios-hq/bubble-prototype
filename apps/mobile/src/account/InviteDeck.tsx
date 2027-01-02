@@ -9,7 +9,6 @@ import { CoverArt } from '@/looks/CoverArt';
 import { nameFont, themeOf, TOPS } from '@/looks/looks';
 import { api } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { Icon } from '@/ui/Icon';
 import { useAccount } from './AccountProvider';
 import { acceptTarget } from './invitations';
 import { markInvitationsSeen } from './seen';
@@ -54,8 +53,8 @@ export function InviteCard({ invitation, height }: { invitation: ReceivedInvitat
 type Props = { invitations: ReceivedInvitation[]; onDone(joined: string[]): void };
 
 /**
- * Invitations one at a time, as cards. Swipe right or tap Join to come in; swipe left or tap Skip to decide later: a skipped
- * invitation stays where pending invitations are kept. Each one is marked as shown as it is answered, so it is not offered again.
+ * Invitations one at a time, as cards. Swipe right or tap Join to come in; swipe left or tap Skip to leave it for later: a skipped
+ * invitation waits with the pending invitations on Home, where it can be joined or declined. Each one is marked as shown as it is answered, so it is not offered again.
  */
 export function InviteDeck({ invitations, onDone }: Props) {
   const { linkToken, dismissLink, refresh } = useAccount();
@@ -121,11 +120,6 @@ export function InviteDeck({ invitations, onDone }: Props) {
     }
   };
 
-  const later = async () => {
-    await mark(invitations.slice(index).map((invitation) => invitation.id));
-    await finish();
-  };
-
   const fling = (direction: 1 | -1) => {
     Animated.timing(pan, { toValue: { x: direction * width * 1.3, y: 0 }, duration: 200, useNativeDriver: false }).start(async () => {
       if (direction === -1) return skip();
@@ -174,11 +168,8 @@ export function InviteDeck({ invitations, onDone }: Props) {
           <Text accessibilityRole="header" style={styles.title}>
             You’re invited
           </Text>
-          <Text style={styles.count}>{invitations.length === 1 ? 'Join, or decide later' : `${index + 1} of ${invitations.length}`}</Text>
+          {invitations.length > 1 ? <Text style={styles.count}>{`${index + 1} of ${invitations.length}`}</Text> : null}
         </View>
-        <Pressable accessibilityHint="Keeps the rest as pending invitations" accessibilityLabel="Decide later" accessibilityRole="button" hitSlop={10} onPress={() => void later()} style={styles.later}>
-          <Text style={styles.laterText}>Later</Text>
-        </Pressable>
       </View>
 
       <View style={styles.stage}>
@@ -193,31 +184,21 @@ export function InviteDeck({ invitations, onDone }: Props) {
             <Text style={[styles.stampText, { color: '#2e8b57' }]}>JOIN</Text>
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampSkip, { opacity: skipOpacity }]}>
-            <Text style={[styles.stampText, { color: '#635b6b' }]}>LATER</Text>
+            <Text style={[styles.stampText, { color: '#635b6b' }]}>SKIP</Text>
           </Animated.View>
         </Animated.View>
       </View>
 
       <Text accessibilityRole={problem ? 'alert' : undefined} style={[styles.hint, problem ? styles.problem : null]}>
-        {problem ?? 'Swipe right to join, left to decide later'}
+        {problem ?? 'Swipe right to join, left to skip'}
       </Text>
 
-      <View style={styles.buttons}>
-        <View style={styles.flex}>
-          <Glass press style={styles.glassButton}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Skip for now" disabled={busy} onPress={() => fling(-1)} style={styles.press}>
-              <Icon name="xmark" size={16} color={colors.ink} />
-              <Text style={styles.skipText}>Skip</Text>
-            </Pressable>
-          </Glass>
-        </View>
-        <View style={styles.flex}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Join ${top.bubbleName}`} accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={() => fling(1)} style={({ pressed }) => [styles.join, (pressed || busy) && styles.dim]}>
-            <Icon name="checkmark" size={16} color={colors.onBrand} />
-            <Text style={styles.joinText}>{busy ? 'Joining…' : 'Join'}</Text>
-          </Pressable>
-        </View>
-      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Join ${top.bubbleName}`} accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={() => fling(1)} style={({ pressed }) => [styles.join, (pressed || busy) && styles.dim]}>
+        <Text style={styles.joinText}>{busy ? 'Joining…' : 'Join'}</Text>
+      </Pressable>
+      <Pressable accessibilityHint="Keeps it with your pending invitations" accessibilityRole="button" accessibilityLabel="Skip for now" disabled={busy} hitSlop={10} onPress={() => fling(-1)} style={styles.skip}>
+        <Text style={styles.skipText}>skip</Text>
+      </Pressable>
     </View>
   );
 }
@@ -228,8 +209,6 @@ const styles = StyleSheet.create({
   headWords: { flex: 1, gap: 2 },
   title: { color: colors.ink, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
   count: { color: colors.ink, fontSize: 16, fontWeight: '600', opacity: 0.65 },
-  later: { backgroundColor: 'rgba(127,127,140,0.22)', borderRadius: 19, justifyContent: 'center', minHeight: 38, paddingHorizontal: 16 },
-  laterText: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   stage: { flex: 1, justifyContent: 'center' },
   layer: { left: 0, position: 'absolute', right: 0 },
   card: { backgroundColor: colors.wash, borderRadius: 36, overflow: 'hidden', shadowColor: '#000', shadowOffset: { height: 10, width: 0 }, shadowOpacity: 0.18, shadowRadius: 22 },
@@ -248,12 +227,9 @@ const styles = StyleSheet.create({
   stampText: { fontSize: 26, fontWeight: '900', letterSpacing: 1 },
   hint: { color: colors.ink, fontSize: 14, fontWeight: '500', opacity: 0.6, paddingVertical: 10, textAlign: 'center' },
   problem: { color: colors.danger, opacity: 1 },
-  buttons: { flexDirection: 'row', gap: 12 },
-  flex: { flex: 1 },
-  glassButton: { borderRadius: 28 },
-  press: { alignItems: 'center', flexDirection: 'row', gap: 8, height: 56, justifyContent: 'center' },
-  skipText: { color: colors.ink, fontSize: 18, fontWeight: '700' },
-  join: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 28, flexDirection: 'row', gap: 8, height: 56, justifyContent: 'center' },
-  joinText: { color: colors.onBrand, fontSize: 18, fontWeight: '700' },
+  join: { alignItems: 'center', backgroundColor: colors.brand, borderRadius: 30, height: 60, justifyContent: 'center' },
+  joinText: { color: colors.onBrand, fontSize: 20, fontWeight: '800' },
+  skip: { alignItems: 'center', alignSelf: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: 24 },
+  skipText: { color: colors.ink, fontSize: 14, fontWeight: '500', opacity: 0.6 },
   dim: { opacity: 0.6 },
 });

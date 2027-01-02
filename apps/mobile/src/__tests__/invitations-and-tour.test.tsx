@@ -107,13 +107,11 @@ describe('InviteDeck', () => {
     expect(await screen.findByText('2 of 2', undefined, { timeout: 3000 })).toBeTruthy();
   });
 
-  it('keeps everything left as pending when you choose Later', async () => {
-    const done = jest.fn();
-    render(<InviteDeck invitations={[invitation('a', 'Chess'), invitation('b', 'Books')]} onDone={done} />);
-    fireEvent.press(screen.getByRole('button', { name: 'Decide later' }));
-    await waitFor(() => expect(done).toHaveBeenCalledWith([]));
-    expect(mockApi.acceptInvite).not.toHaveBeenCalled();
-    expect(await seenInvitations('u-me')).toEqual(new Set(['a', 'b']));
+  it('has no way to put off every card at once: only Join and skip', () => {
+    render(<InviteDeck invitations={[invitation('a', 'Chess'), invitation('b', 'Books')]} onDone={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join Chess' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy();
   });
 });
 
